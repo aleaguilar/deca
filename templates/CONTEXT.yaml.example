@@ -1,0 +1,160 @@
+# CONTEXT.yaml - Auto-generated manifest for AI agents
+# DO NOT EDIT MANUALLY - Run 'npm run manifest:generate' to regenerate
+# Last analyzed: 2025-01-15T10:30:00.000Z
+#
+# This file describes all dependencies for: /checkout
+# AI agents should use ONLY these files when working on this page.
+
+meta:
+  page: src/app/checkout/page.tsx
+  route: /checkout
+  description: "Handles user payment and order finalization"
+  last_analyzed: "2025-01-15T10:30:00.000Z"
+  manifest_version: "2.0"
+  hash: "a3f2b8c9d4e5f6a7"
+
+# ═══════════════════════════════════════════════════════════
+# SECTION 1: THE LEDGER (What IS used - verified by AST)
+# ═══════════════════════════════════════════════════════════
+dependencies:
+  components:
+    - path: src/components/cart/CartSummary.tsx
+      exports_used: [CartSummary, CartItem]
+      usage_count: 2
+    - path: src/components/checkout/PaymentForm.tsx
+      exports_used: [PaymentForm]
+      usage_count: 1
+    - path: src/components/checkout/ShippingSelector.tsx
+      exports_used: [ShippingSelector]
+      usage_count: 1
+    - path: src/components/ui/Button.tsx
+      exports_used: [Button]
+      usage_count: 4
+    - path: src/components/ui/LoadingSpinner.tsx
+      exports_used: [LoadingSpinner]
+      usage_count: 2
+
+  hooks:
+    - path: src/hooks/useCart.ts
+      exports_used: [useCart]
+      usage_count: 3
+    - path: src/hooks/useStripeCheckout.ts
+      exports_used: [useStripeCheckout, StripeError]
+      usage_count: 1
+    - path: src/hooks/useShippingRates.ts
+      exports_used: [useShippingRates]
+      usage_count: 1
+
+  utils:
+    - path: src/lib/format.ts
+      exports_used: [formatCurrency, formatDate]
+      usage_count: 5
+    - path: src/lib/validation.ts
+      exports_used: [validateAddress]
+      usage_count: 2
+    - path: src/lib/tax.ts
+      exports_used: [calculateTax]
+      usage_count: 1
+
+  types:
+    - path: src/types/checkout.ts
+      exports_used: [CheckoutState, PaymentIntent, ShippingOption]
+
+backend:
+  tables:
+    - name: orders
+      operations: [select, insert]
+    - name: order_items
+      operations: [select, insert]
+    - name: shipping_addresses
+      operations: [select, insert, update]
+    - name: coupons
+      operations: [select]
+    - name: payments
+      operations: [insert]
+  
+  edge_functions:
+    - name: process-payment
+      invocations: 1
+    - name: calculate-shipping
+      invocations: 1
+    - name: send-confirmation-email
+      invocations: 1
+
+packages:
+  - react
+  - next
+  - "@stripe/stripe-js"
+  - "@stripe/react-stripe-js"
+  - zod
+  - react-hook-form
+
+# ═══════════════════════════════════════════════════════════
+# SECTION 2: PERMISSIONS (The Electric Fence for AI)
+# ═══════════════════════════════════════════════════════════
+permissions:
+  # AI may MODIFY these files
+  allowed_to_modify:
+    - src/app/checkout/**
+    - src/components/checkout/**
+    - src/hooks/useStripeCheckout.ts
+    - supabase/functions/process-payment/**
+
+  # AI may READ but NOT modify (shared infrastructure)
+  allowed_to_read:
+    - src/components/ui/**
+    - src/components/cart/**
+    - src/lib/**
+    - src/types/**
+    - src/hooks/useCart.ts
+    - src/hooks/useShippingRates.ts
+
+  # AI must NEVER touch (hard boundary)
+  forbidden:
+    - src/app/admin/**
+    - src/lib/auth/**
+    - supabase/migrations/**
+    - "*.config.*"
+    - .env*
+
+  # AI may add NEW imports only from these paths
+  allowed_new_imports:
+    - src/components/ui/*
+    - src/lib/*
+    - src/types/*
+
+# ═══════════════════════════════════════════════════════════
+# SECTION 3: CONSTRAINTS (Architectural Rules)
+# ═══════════════════════════════════════════════════════════
+constraints:
+  # Maximum files AI can create in one session
+  max_new_files: 3
+  
+  # Patterns that trigger mandatory human review
+  require_human_review:
+    - "*.sql"
+    - "**/migrations/**"
+    - "**/*.config.*"
+  
+  # These imports would violate architecture
+  forbidden_imports:
+    - pattern: "src/app/admin/*"
+      reason: "Checkout cannot depend on admin modules"
+    - pattern: "src/legacy/*"
+      reason: "Legacy code is deprecated"
+    - pattern: "@prisma/*"
+      reason: "Use Supabase client, not Prisma"
+
+# ═══════════════════════════════════════════════════════════
+# SECTION 4: ISSUES (Current Technical Debt)
+# ═══════════════════════════════════════════════════════════
+issues:
+  - type: unused_import
+    file: src/app/checkout/page.tsx
+    detail: "LoadingSpinner imported but never used"
+    severity: warning
+    
+  - type: missing_error_boundary
+    file: src/app/checkout/page.tsx
+    detail: "Payment flow should have error boundary"
+    severity: info

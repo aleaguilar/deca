@@ -1,0 +1,124 @@
+# .github/workflows/manifest-audit.yml
+#
+# Accounting-Based Coding CI Workflow
+# Ensures manifests stay in sync with code
+
+name: Manifest Audit
+
+on:
+  pull_request:
+    branches: [main, develop]
+  push:
+    branches: [main]
+
+jobs:
+  fast-checks:
+    name: Fast Checks
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+      
+      - run: npm ci
+      
+      # Fast circular check with madge
+      - name: Check circular dependencies
+        run: npx madge --circular src/
+      
+      # Rule validation with dependency-cruiser
+      - name: Validate architectural rules
+        run: npx depcruise --config .dependency-cruiser.js --output-type err src/
+
+  thorough-checks:
+    name: Thorough Checks
+    runs-on: ubuntu-latest
+    needs: fast-checks
+    steps:
+      - uses: actions/checkout@v4
+      
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+      
+      - run: npm ci
+      
+      # Unused code check
+      - name: Check for unused code
+        run: npx knip --no-exit-code
+        continue-on-error: true
+      
+      # TypeScript unused exports
+      - name: Check unused exports
+        run: npx ts-prune || true
+        continue-on-error: true
+
+  manifest-validation:
+    name: Manifest Validation
+    runs-on: ubuntu-latest
+    needs: fast-checks
+    steps:
+      - uses: actions/checkout@v4
+      
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+      
+      - run: npm ci
+      
+      # Regenerate manifests
+      - name: Generate fresh manifests
+        run: npm run manifest:generate -- --output .manifests-fresh/
+      
+      # Compare with committed
+      - name: Verify manifests match reality
+        id: verify
+        run: |
+          if ! diff -r .manifests/ .manifests-fresh/ > /dev/null 2>&1; then
+            echo "drift=true" >> $GITHUB_OUTPUT
+            echo "❌ MANIFEST DRIFT DETECTED"
+            diff -r .manifests/ .manifests-fresh/ || true
+            exit 1
+          fi
+          echo "✅ Manifests are in sync"
+      
+      # Comment on PR if drift detected
+      - name: Comment on PR
+        if: failure() && github.event_name == 'pull_request'
+        uses: actions/github-script@v7
+        with:
+          script: |
+            github.rest.issues.createComment({
+              issue_number: context.issue.number,
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              body: `## ❌ Manifest Drift Detected
+
+The CONTEXT.yaml manifests don't match the actual code.
+
+### How to fix:
+1. Run \`npm run manifest:generate\` locally
+2. Review the changes
+3. Commit and push
+
+This ensures AI agents have accurate context.`
+            });
+
+  type-check:
+    name: Type Check
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+      
+      - run: npm ci
+      - run: npx tsc --noEmit
