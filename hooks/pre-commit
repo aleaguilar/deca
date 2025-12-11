@@ -1,0 +1,81 @@
+#!/bin/bash
+
+# DECA Pre-Commit Hook
+# 
+# This runs AUTOMATICALLY on every commit attempt.
+# The agent CANNOT bypass this - it's enforced by git itself.
+#
+# Install: cp hooks/pre-commit .git/hooks/pre-commit && chmod +x .git/hooks/pre-commit
+
+set -e
+
+RED='\033[0;31m'
+GREEN='\033[0;32m'
+YELLOW='\033[1;33m'
+NC='\033[0m' # No Color
+
+echo ""
+echo "═══════════════════════════════════════════════════════════════"
+echo " DECA PRE-COMMIT VERIFICATION"
+echo "═══════════════════════════════════════════════════════════════"
+echo ""
+
+# Check 1: Session ID in commit message (will be checked by commit-msg hook)
+# This hook focuses on code verification
+
+# Check 2: Run reconciliation
+echo "📋 Running double-entry reconciliation..."
+echo ""
+
+if ! npm run deca:reconcile --silent 2>/dev/null; then
+    echo ""
+    echo -e "${RED}═══════════════════════════════════════════════════════════════${NC}"
+    echo -e "${RED} ❌ COMMIT BLOCKED: BOOKS DON'T BALANCE${NC}"
+    echo -e "${RED}═══════════════════════════════════════════════════════════════${NC}"
+    echo ""
+    echo "The ledger (CONTEXT.yaml manifests) doesn't match the cash (actual code)."
+    echo ""
+    echo "This means either:"
+    echo "  1. You added imports not recorded in the manifest"
+    echo "  2. You removed imports still listed in the manifest"
+    echo "  3. You added/removed files not reflected in the manifest"
+    echo ""
+    echo "To fix:"
+    echo "  npm run deca:reconcile:fix    # Update manifests to match code"
+    echo "  git add src/**/CONTEXT.yaml   # Stage the updated manifests"
+    echo "  git commit                    # Try again"
+    echo ""
+    exit 1
+fi
+
+echo ""
+echo -e "${GREEN}✅ Reconciliation passed - books are balanced${NC}"
+echo ""
+
+# Check 3: Verify no new violations against baseline
+echo "📋 Checking for new violations..."
+echo ""
+
+if ! npm run deca:verify --silent 2>/dev/null; then
+    echo ""
+    echo -e "${RED}═══════════════════════════════════════════════════════════════${NC}"
+    echo -e "${RED} ❌ COMMIT BLOCKED: NEW VIOLATIONS DETECTED${NC}"
+    echo -e "${RED}═══════════════════════════════════════════════════════════════${NC}"
+    echo ""
+    echo "Your changes introduced new architectural violations."
+    echo "Existing baselined issues are allowed, but NEW issues are not."
+    echo ""
+    echo "Review the violations above and fix them before committing."
+    echo ""
+    exit 1
+fi
+
+echo ""
+echo -e "${GREEN}✅ No new violations - all checks passed${NC}"
+echo ""
+echo "═══════════════════════════════════════════════════════════════"
+echo -e "${GREEN} DECA VERIFICATION COMPLETE - COMMIT ALLOWED${NC}"
+echo "═══════════════════════════════════════════════════════════════"
+echo ""
+
+exit 0

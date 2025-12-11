@@ -95,13 +95,61 @@ npx ts-prune -p tsconfig.json
 
 ## ast-grep
 
-**Purpose:** Structural pattern search.
+**Purpose:** Structural pattern search with custom rules.
+
+### Configuration
+
+ast-grep requires a configuration file (`sgconfig.yml`) and rules in `.ast-grep/rules/`:
+
+```yaml
+# sgconfig.yml
+ruleDirs:
+  - .ast-grep/rules
+```
+
+### Creating Rules
+
+Rules are YAML files in `.ast-grep/rules/`:
+
+```yaml
+# .ast-grep/rules/no-console-log.yml
+id: no-console-log
+message: "Remove console.log before committing"
+severity: warning
+language: typescript
+rule:
+  pattern: console.log($$$ARGS)
+files:
+  - "src/**/*.ts"
+ignores:
+  - "**/*.test.ts"
+```
+
+### Included Rules
+
+| Rule | Severity | Purpose |
+|------|----------|---------|
+| `no-supabase-in-components` | error | No direct DB in React components |
+| `no-direct-fetch` | warning | Use API client, not raw fetch |
+| `no-console-log` | warning | Remove debug logs |
+| `no-service-imports-controller` | error | Services can't import controllers |
+| `no-hardcoded-secrets` | error | No API keys in code |
+| `no-db-in-routes` | error | Routes delegate to services |
 
 ### Usage
 
 ```bash
-npx sg scan                 # Run rules
-npx sg -p 'pattern' src/    # Search
+# Run all rules
+npx sg scan --config sgconfig.yml
+
+# JSON output
+npx sg scan --config sgconfig.yml --json
+
+# Test a specific pattern
+npx sg -p 'console.log($$$)' src/
+
+# Interactive mode
+npx sg scan --interactive
 ```
 
 ---

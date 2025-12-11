@@ -1,0 +1,47 @@
+#!/bin/bash
+
+# DECA Commit Message Hook
+#
+# Enforces that every commit includes a DECA session ID.
+# This creates an audit trail linking commits to AI sessions.
+#
+# Install: cp hooks/commit-msg .git/hooks/commit-msg && chmod +x .git/hooks/commit-msg
+
+COMMIT_MSG_FILE=$1
+COMMIT_MSG=$(cat "$COMMIT_MSG_FILE")
+
+RED='\033[0;31m'
+GREEN='\033[0;32m'
+YELLOW='\033[1;33m'
+NC='\033[0m'
+
+# Check for DECA session ID pattern: [DECA-XXXXXXXX]
+if [[ ! "$COMMIT_MSG" =~ \[DECA-[A-Z0-9]+\] ]]; then
+    echo ""
+    echo -e "${RED}═══════════════════════════════════════════════════════════════${NC}"
+    echo -e "${RED} ❌ COMMIT BLOCKED: MISSING SESSION ID${NC}"
+    echo -e "${RED}═══════════════════════════════════════════════════════════════${NC}"
+    echo ""
+    echo "Every commit must include a DECA session ID for audit trail."
+    echo ""
+    echo "Your message: $COMMIT_MSG"
+    echo ""
+    echo "Required format:"
+    echo "  [DECA-XXXXXXXX] Your commit message here"
+    echo ""
+    echo "Example:"
+    echo "  [DECA-MJ0E84TJ] Added user authentication feature"
+    echo ""
+    echo "The session ID comes from DECA_SESSION_PROMPT.md"
+    echo "If you don't have one, run: npx ts-node deca-init.ts"
+    echo ""
+    
+    # Allow bypass for human-only commits (merge commits, hotfixes)
+    echo "To bypass (human-only, use sparingly):"
+    echo "  git commit --no-verify -m \"[HUMAN] Your message\""
+    echo ""
+    exit 1
+fi
+
+echo -e "${GREEN}✅ Session ID verified: ${COMMIT_MSG}${NC}"
+exit 0

@@ -1,0 +1,288 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>DECA Workflow - Workflow Explorer</title>
+  <script src="https://cdn.jsdelivr.net/npm/mermaid/dist/mermaid.min.js"></script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: #f5f5f5; }
+    .container { display: flex; height: 100vh; }
+    .diagram-panel { flex: 1; overflow: auto; padding: 20px; background: white; }
+    .sidebar { width: 350px; background: #1a1a2e; color: white; overflow-y: auto; }
+    .sidebar-header { padding: 20px; background: #16213e; border-bottom: 1px solid #0f3460; }
+    .sidebar-header h1 { font-size: 18px; margin-bottom: 5px; }
+    .sidebar-header p { font-size: 12px; opacity: 0.7; }
+    .source-info { padding: 10px 20px; background: #0f3460; font-size: 11px; color: #e94560; }
+    .node-info { padding: 20px; }
+    .node-info h2 { font-size: 16px; margin-bottom: 15px; color: #e94560; }
+    .info-section { margin-bottom: 15px; }
+    .info-section h3 { font-size: 12px; text-transform: uppercase; opacity: 0.6; margin-bottom: 8px; }
+    .info-section ul { list-style: none; }
+    .info-section li { padding: 4px 0; font-size: 13px; }
+    .badge { display: inline-block; padding: 2px 8px; border-radius: 4px; font-size: 11px; margin: 2px; }
+    .badge-read { background: #e3f2fd; color: #1565c0; }
+    .badge-write { background: #fff3e0; color: #ef6c00; }
+    .badge-api { background: #f3e5f5; color: #7b1fa2; }
+    .badge-store { background: #e8f5e9; color: #2e7d32; }
+    .badge-perm { background: #ffebee; color: #c62828; }
+    #mermaid-diagram { min-height: 400px; }
+    .controls { padding: 15px 20px; background: #0f3460; display: flex; gap: 10px; }
+    .controls button { padding: 8px 16px; border: none; border-radius: 4px; cursor: pointer; font-size: 12px; }
+    .btn-primary { background: #e94560; color: white; }
+    .btn-secondary { background: #16213e; color: white; border: 1px solid #e94560; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="diagram-panel">
+      <div id="mermaid-diagram"></div>
+    </div>
+    <div class="sidebar">
+      <div class="sidebar-header">
+        <h1>📊 DECA Workflow</h1>
+        <p>Workflow Explorer</p>
+      </div>
+      <div class="source-info">
+        📖 Source: CODEBASE_INDEX.yaml (master ledger)
+      </div>
+      <div class="controls">
+        <button class="btn-primary" onclick="exportPNG()">📷 PNG</button>
+        <button class="btn-secondary" onclick="exportSVG()">📄 SVG</button>
+      </div>
+      <div class="node-info" id="node-details">
+        <h2>Click a node to see details</h2>
+        <p style="opacity: 0.6; font-size: 13px;">Pages → APIs → RPC/Edge → Tables</p>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const nodeContexts = {"/dashboard":{"route":"/dashboard","module":"src/pages/DashboardPage.tsx","modulePath":"src/pages/DashboardPage.tsx","type":"page","description":"Main dashboard with KPIs","tables":{"reads":[],"writes":[]},"api_routes":{"consumes":["GET /api/v1/analytics/dashboard","GET /api/v1/shipments"],"provides":[]},"rpc_functions":[],"edge_functions":[],"stores":{"uses":["auth","dashboard"],"defines":[]},"query_keys":{"uses":[],"defines":[]},"navigates_to":["/customers","/shipments","/analytics"],"permissions":{"requires":[],"defines":[]}},"GET /api/v1/analytics/dashboard":{"route":"GET /api/v1/analytics/dashboard","module":"external","modulePath":"","type":"api","tables":{"reads":["dashboard"],"writes":[]},"api_routes":{"consumes":[],"provides":["GET /api/v1/analytics/dashboard"]},"rpc_functions":[],"edge_functions":[],"stores":{"uses":[],"defines":[]},"query_keys":{"uses":[],"defines":[]},"navigates_to":[],"permissions":{"requires":[],"defines":[]}},"GET /api/v1/shipments":{"route":"GET /api/v1/shipments","module":"external","modulePath":"","type":"api","tables":{"reads":["shipments"],"writes":[]},"api_routes":{"consumes":[],"provides":["GET /api/v1/shipments"]},"rpc_functions":[],"edge_functions":[],"stores":{"uses":[],"defines":[]},"query_keys":{"uses":[],"defines":[]},"navigates_to":[],"permissions":{"requires":[],"defines":[]}},"/customers":{"route":"/customers","module":"src/pages/CustomersPage.tsx","modulePath":"src/pages/CustomersPage.tsx","type":"page","description":"Customer management","tables":{"reads":[],"writes":[]},"api_routes":{"consumes":["GET /api/v1/customers","POST /api/v1/customers",{"\"PATCH /api/v1/customers/":"id\""},{"\"DELETE /api/v1/customers/":"id\""}],"provides":[]},"rpc_functions":[],"edge_functions":[],"stores":{"uses":["auth"],"defines":[]},"query_keys":{"uses":[],"defines":[]},"navigates_to":["/dashboard","/shipments"],"permissions":{"requires":[{"customers":"read"},{"customers":"write"}],"defines":[]}},"GET /api/v1/customers":{"route":"GET /api/v1/customers","module":"external","modulePath":"","type":"api","tables":{"reads":["customers"],"writes":[]},"api_routes":{"consumes":[],"provides":["GET /api/v1/customers"]},"rpc_functions":[],"edge_functions":[],"stores":{"uses":[],"defines":[]},"query_keys":{"uses":[],"defines":[]},"navigates_to":[],"permissions":{"requires":[],"defines":[]}},"POST /api/v1/customers":{"route":"POST /api/v1/customers","module":"external","modulePath":"","type":"api","tables":{"reads":["customers"],"writes":["customers"]},"api_routes":{"consumes":[],"provides":["POST /api/v1/customers"]},"rpc_functions":[],"edge_functions":[],"stores":{"uses":[],"defines":[]},"query_keys":{"uses":[],"defines":[]},"navigates_to":[],"permissions":{"requires":[],"defines":[]}},"/shipments":{"route":"/shipments","module":"src/pages/ShipmentsPage.tsx","modulePath":"src/pages/ShipmentsPage.tsx","type":"page","description":"Shipment tracking","tables":{"reads":[],"writes":[]},"api_routes":{"consumes":["GET /api/v1/shipments",{"\"GET /api/v1/shipments/":"id\""}],"provides":[]},"rpc_functions":[],"edge_functions":[],"stores":{"uses":["auth","shipments"],"defines":[]},"query_keys":{"uses":[],"defines":[]},"navigates_to":["/dashboard","/customers","/parcels"],"permissions":{"requires":[{"shipments":"read"}],"defines":[]}},"/analytics":{"route":"/analytics","module":"src/pages/AnalyticsPage.tsx","modulePath":"src/pages/AnalyticsPage.tsx","type":"page","description":"Analytics dashboard","tables":{"reads":[],"writes":[]},"api_routes":{"consumes":["GET /api/v1/analytics/dashboard"],"provides":[]},"rpc_functions":[],"edge_functions":[],"stores":{"uses":[],"defines":[]},"query_keys":{"uses":[],"defines":[]},"navigates_to":["/reports"],"permissions":{"requires":[],"defines":[]}},"[Table] dashboard":{"route":"[Table] dashboard","module":"database","modulePath":"","type":"api","tables":{"reads":["dashboard"],"writes":[]},"api_routes":{"consumes":[],"provides":[]},"rpc_functions":[],"edge_functions":[],"stores":{"uses":[],"defines":[]},"query_keys":{"uses":[],"defines":[]},"navigates_to":[],"permissions":{"requires":[],"defines":[]}},"[Table] shipments":{"route":"[Table] shipments","module":"database","modulePath":"","type":"api","tables":{"reads":["shipments"],"writes":[]},"api_routes":{"consumes":[],"provides":[]},"rpc_functions":[],"edge_functions":[],"stores":{"uses":[],"defines":[]},"query_keys":{"uses":[],"defines":[]},"navigates_to":[],"permissions":{"requires":[],"defines":[]}},"[Table] customers":{"route":"[Table] customers","module":"database","modulePath":"","type":"api","tables":{"reads":["customers"],"writes":[]},"api_routes":{"consumes":[],"provides":[]},"rpc_functions":[],"edge_functions":[],"stores":{"uses":[],"defines":[]},"query_keys":{"uses":[],"defines":[]},"navigates_to":[],"permissions":{"requires":[],"defines":[]}},"/parcels":{"route":"/parcels","module":"src/pages/ParcelsPage.tsx","modulePath":"src/pages/ParcelsPage.tsx","type":"page","description":"Parcel management","tables":{"reads":[],"writes":[]},"api_routes":{"consumes":["GET /api/v1/parcels"],"provides":[]},"rpc_functions":[],"edge_functions":[],"stores":{"uses":[],"defines":[]},"query_keys":{"uses":[],"defines":[]},"navigates_to":["/shipments"],"permissions":{"requires":[],"defines":[]}},"GET /api/v1/parcels":{"route":"GET /api/v1/parcels","module":"external","modulePath":"","type":"api","tables":{"reads":["parcels"],"writes":[]},"api_routes":{"consumes":[],"provides":["GET /api/v1/parcels"]},"rpc_functions":[],"edge_functions":[],"stores":{"uses":[],"defines":[]},"query_keys":{"uses":[],"defines":[]},"navigates_to":[],"permissions":{"requires":[],"defines":[]}},"/reports":{"route":"/reports","module":"src/pages/ReportsPage.tsx","modulePath":"src/pages/ReportsPage.tsx","type":"page","description":"Report generation","tables":{"reads":[],"writes":[]},"api_routes":{"consumes":["GET /api/v1/analytics/reports"],"provides":[]},"rpc_functions":[],"edge_functions":[],"stores":{"uses":[],"defines":[]},"query_keys":{"uses":[],"defines":[]},"navigates_to":[],"permissions":{"requires":[],"defines":[]}},"GET /api/v1/analytics/reports":{"route":"GET /api/v1/analytics/reports","module":"external","modulePath":"","type":"api","tables":{"reads":["reports"],"writes":[]},"api_routes":{"consumes":[],"provides":["GET /api/v1/analytics/reports"]},"rpc_functions":[],"edge_functions":[],"stores":{"uses":[],"defines":[]},"query_keys":{"uses":[],"defines":[]},"navigates_to":[],"permissions":{"requires":[],"defines":[]}},"[Table] parcels":{"route":"[Table] parcels","module":"database","modulePath":"","type":"api","tables":{"reads":["parcels"],"writes":[]},"api_routes":{"consumes":[],"provides":[]},"rpc_functions":[],"edge_functions":[],"stores":{"uses":[],"defines":[]},"query_keys":{"uses":[],"defines":[]},"navigates_to":[],"permissions":{"requires":[],"defines":[]}},"[Table] reports":{"route":"[Table] reports","module":"database","modulePath":"","type":"api","tables":{"reads":["reports"],"writes":[]},"api_routes":{"consumes":[],"provides":[]},"rpc_functions":[],"edge_functions":[],"stores":{"uses":[],"defines":[]},"query_keys":{"uses":[],"defines":[]},"navigates_to":[],"permissions":{"requires":[],"defines":[]}}};
+    
+    mermaid.initialize({ startOnLoad: false, theme: 'default', flowchart: { useMaxWidth: true, htmlLabels: true, curve: 'basis' } });
+    
+    async function renderDiagram() {
+      const { svg } = await mermaid.render('diagram', `flowchart TD
+
+    subgraph _dashboard["📊 /dashboard"]
+        direction TB
+        N0_route["/dashboard"]
+        N0_ctx["───────────────────\n🔌 api: [2 endpoints]\n🏪 stores: [auth, dashboard]\n📝 Main dashboard with KPIs\n───────────────────"]
+    end
+
+    subgraph GET__api_v1_analytics_dashboard["📥 GET /api/v1/analytics/dashboard"]
+        direction TB
+        N1_route["GET /api/v1/analytics/dashboard"]
+        N1_ctx["───────────────────\n📖 reads: [dashboard]\n🌐 external\n───────────────────"]
+    end
+
+    subgraph GET__api_v1_shipments["📥 GET /api/v1/shipments"]
+        direction TB
+        N2_route["GET /api/v1/shipments"]
+        N2_ctx["───────────────────\n📖 reads: [shipments]\n🌐 external\n───────────────────"]
+    end
+
+    subgraph _customers["👥 /customers"]
+        direction TB
+        N3_route["/customers"]
+        N3_ctx["───────────────────\n🔌 api: [4 endpoints]\n🏪 stores: [auth]\n🛡️ perms: [[object Object], [object Object]]\n📝 Customer management\n───────────────────"]
+    end
+
+    subgraph GET__api_v1_customers["📥 GET /api/v1/customers"]
+        direction TB
+        N4_route["GET /api/v1/customers"]
+        N4_ctx["───────────────────\n📖 reads: [customers]\n🌐 external\n───────────────────"]
+    end
+
+    subgraph POST__api_v1_customers["📤 POST /api/v1/customers"]
+        direction TB
+        N5_route["POST /api/v1/customers"]
+        N5_ctx["───────────────────\n📖 reads: [customers]\n✏️ writes: [customers]\n🌐 external\n───────────────────"]
+    end
+
+    subgraph _shipments["🚚 /shipments"]
+        direction TB
+        N6_route["/shipments"]
+        N6_ctx["───────────────────\n🔌 api: [2 endpoints]\n🏪 stores: [auth, shipments]\n🛡️ perms: [[object Object]]\n📝 Shipment tracking\n───────────────────"]
+    end
+
+    subgraph _analytics["📊 /analytics"]
+        direction TB
+        N7_route["/analytics"]
+        N7_ctx["───────────────────\n🔌 api: [1 endpoints]\n📝 Analytics dashboard\n───────────────────"]
+    end
+
+    subgraph _Table__dashboard["🗄️ [Table] dashboard"]
+        direction TB
+        N8_route["[Table] dashboard"]
+        N8_ctx["───────────────────\n🗄️ dashboard\n📁 database\n───────────────────"]
+    end
+
+    subgraph _Table__shipments["🗄️ [Table] shipments"]
+        direction TB
+        N9_route["[Table] shipments"]
+        N9_ctx["───────────────────\n🗄️ shipments\n📁 database\n───────────────────"]
+    end
+
+    subgraph _Table__customers["🗄️ [Table] customers"]
+        direction TB
+        N10_route["[Table] customers"]
+        N10_ctx["───────────────────\n🗄️ customers\n📁 database\n───────────────────"]
+    end
+
+    subgraph _parcels["📄 /parcels"]
+        direction TB
+        N11_route["/parcels"]
+        N11_ctx["───────────────────\n🔌 api: [1 endpoints]\n📝 Parcel management\n───────────────────"]
+    end
+
+    subgraph GET__api_v1_parcels["📥 GET /api/v1/parcels"]
+        direction TB
+        N12_route["GET /api/v1/parcels"]
+        N12_ctx["───────────────────\n📖 reads: [parcels]\n🌐 external\n───────────────────"]
+    end
+
+    subgraph _reports["📈 /reports"]
+        direction TB
+        N13_route["/reports"]
+        N13_ctx["───────────────────\n🔌 api: [1 endpoints]\n📝 Report generation\n───────────────────"]
+    end
+
+    subgraph GET__api_v1_analytics_reports["📥 GET /api/v1/analytics/reports"]
+        direction TB
+        N14_route["GET /api/v1/analytics/reports"]
+        N14_ctx["───────────────────\n📖 reads: [reports]\n🌐 external\n───────────────────"]
+    end
+
+    subgraph _Table__parcels["🗄️ [Table] parcels"]
+        direction TB
+        N15_route["[Table] parcels"]
+        N15_ctx["───────────────────\n🗄️ parcels\n📁 database\n───────────────────"]
+    end
+
+    subgraph _Table__reports["🗄️ [Table] reports"]
+        direction TB
+        N16_route["[Table] reports"]
+        N16_ctx["───────────────────\n🗄️ reports\n📁 database\n───────────────────"]
+    end
+
+    %% Navigation flows
+    _dashboard -->|"🖱️ Go to /customers"| _customers
+    _dashboard -->|"🖱️ Go to /shipments"| _shipments
+    _dashboard -->|"🖱️ Go to /analytics"| _analytics
+    _dashboard -.->|"📥 Fetch"| GET__api_v1_analytics_dashboard
+    _dashboard -.->|"📥 Fetch"| GET__api_v1_shipments
+    _customers -->|"🖱️ Go to /dashboard"| _dashboard
+    _customers -->|"🖱️ Go to /shipments"| _shipments
+    _customers -.->|"📥 Fetch"| GET__api_v1_customers
+    _customers -.->|"📤 Create"| POST__api_v1_customers
+    _shipments -->|"🖱️ Go to /dashboard"| _dashboard
+    _shipments -->|"🖱️ Go to /customers"| _customers
+    _shipments -->|"🖱️ Go to /parcels"| _parcels
+    _shipments -.->|"📥 Fetch"| GET__api_v1_shipments
+    _analytics -->|"🖱️ Go to /reports"| _reports
+    _analytics -.->|"📥 Fetch"| GET__api_v1_analytics_dashboard
+    GET__api_v1_analytics_dashboard -.->|"📖 Read"| _Table__dashboard
+    GET__api_v1_shipments -.->|"📖 Read"| _Table__shipments
+    GET__api_v1_customers -.->|"📖 Read"| _Table__customers
+    POST__api_v1_customers -.->|"📖 Read"| _Table__customers
+    POST__api_v1_customers -.->|"✏️ Write"| _Table__customers
+    _parcels -->|"🖱️ Go to /shipments"| _shipments
+    _parcels -.->|"📥 Fetch"| GET__api_v1_parcels
+    _reports -.->|"📥 Fetch"| GET__api_v1_analytics_reports
+    GET__api_v1_parcels -.->|"📖 Read"| _Table__parcels
+    GET__api_v1_analytics_reports -.->|"📖 Read"| _Table__reports
+
+    %% Styling
+    style _dashboard fill:#e8f5e9
+    style GET__api_v1_analytics_dashboard fill:#e3f2fd,stroke:#2196f3,stroke-width:2px
+    style GET__api_v1_shipments fill:#e3f2fd,stroke:#2196f3,stroke-width:2px
+    style _customers fill:#e3f2fd
+    style GET__api_v1_customers fill:#e3f2fd,stroke:#2196f3,stroke-width:2px
+    style POST__api_v1_customers fill:#e8f5e9,stroke:#4caf50,stroke-width:2px
+    style _shipments fill:#fce4ec
+    style _analytics fill:#fff3e0
+    style _Table__dashboard fill:#fafafa,stroke:#607d8b,stroke-width:2px
+    style _Table__shipments fill:#fafafa,stroke:#607d8b,stroke-width:2px
+    style _Table__customers fill:#fafafa,stroke:#607d8b,stroke-width:2px
+    style _parcels fill:#f3e5f5
+    style GET__api_v1_parcels fill:#e3f2fd,stroke:#2196f3,stroke-width:2px
+    style _reports fill:#e0f2f1
+    style GET__api_v1_analytics_reports fill:#e3f2fd,stroke:#2196f3,stroke-width:2px
+    style _Table__parcels fill:#fafafa,stroke:#607d8b,stroke-width:2px
+    style _Table__reports fill:#fafafa,stroke:#607d8b,stroke-width:2px`);
+      document.getElementById('mermaid-diagram').innerHTML = svg;
+      document.querySelectorAll('.node').forEach(node => {
+        node.style.cursor = 'pointer';
+        node.addEventListener('click', () => showNodeDetails(node.textContent || ''));
+      });
+    }
+    
+    function showNodeDetails(nodeText) {
+      const route = Object.keys(nodeContexts).find(r => nodeText.includes(r.replace(/[^a-zA-Z0-9/]/g, '')));
+      if (!route) return;
+      const ctx = nodeContexts[route];
+      if (!ctx) return;
+      
+      let html = `<h2>${route}</h2>`;
+      if (ctx.description) html += `<p style="opacity: 0.7; margin-bottom: 15px;">${ctx.description}</p>`;
+      
+      if (ctx.type === 'page' && ctx.api_routes?.consumes?.length) {
+        html += `<div class="info-section"><h3>🔌 APIs</h3><ul>`;
+        ctx.api_routes.consumes.forEach(api => html += `<li><span class="badge badge-api">${api}</span></li>`);
+        html += `</ul></div>`;
+      }
+      if (ctx.stores?.uses?.length) {
+        html += `<div class="info-section"><h3>🏪 Stores</h3><ul>`;
+        ctx.stores.uses.forEach(s => html += `<li><span class="badge badge-store">${s}</span></li>`);
+        html += `</ul></div>`;
+      }
+      if (ctx.tables?.reads?.length) {
+        html += `<div class="info-section"><h3>📖 Tables Read</h3><ul>`;
+        ctx.tables.reads.forEach(t => html += `<li><span class="badge badge-read">${t}</span></li>`);
+        html += `</ul></div>`;
+      }
+      if (ctx.tables?.writes?.length) {
+        html += `<div class="info-section"><h3>✏️ Tables Written</h3><ul>`;
+        ctx.tables.writes.forEach(t => html += `<li><span class="badge badge-write">${t}</span></li>`);
+        html += `</ul></div>`;
+      }
+      if (ctx.permissions?.requires?.length) {
+        html += `<div class="info-section"><h3>🛡️ Permissions</h3><ul>`;
+        ctx.permissions.requires.forEach(p => html += `<li><span class="badge badge-perm">${p}</span></li>`);
+        html += `</ul></div>`;
+      }
+      
+      document.getElementById('node-details').innerHTML = html;
+    }
+    
+    function exportPNG() {
+      const svg = document.querySelector('#mermaid-diagram svg');
+      const svgData = new XMLSerializer().serializeToString(svg);
+      const canvas = document.createElement('canvas');
+      const ctx = canvas.getContext('2d');
+      const img = new Image();
+      img.onload = () => {
+        canvas.width = img.width * 2; canvas.height = img.height * 2;
+        ctx.fillStyle = 'white'; ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+        const a = document.createElement('a'); a.download = 'workflow.png';
+        a.href = canvas.toDataURL('image/png'); a.click();
+      };
+      img.src = 'data:image/svg+xml;base64,' + btoa(unescape(encodeURIComponent(svgData)));
+    }
+    
+    function exportSVG() {
+      const svg = document.querySelector('#mermaid-diagram svg');
+      const svgData = new XMLSerializer().serializeToString(svg);
+      const blob = new Blob([svgData], { type: 'image/svg+xml' });
+      const a = document.createElement('a'); a.download = 'workflow.svg';
+      a.href = URL.createObjectURL(blob); a.click();
+    }
+    
+    renderDiagram();
+  </script>
+</body>
+</html>
