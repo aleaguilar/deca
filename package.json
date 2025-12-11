@@ -5,13 +5,27 @@
   "main": "src/index.ts",
   "scripts": {
     "build": "tsc",
-    
     "manifest:generate": "ts-node src/manifest-generator.ts",
     "manifest:validate": "ts-node src/validator.ts",
-    
     "ai:context": "ts-node src/ai-context.ts",
     "ai:verify": "ts-node src/verify-ai-work.ts",
-    
+    "deca:init": "ts-node deca-init.ts",
+    "deca:init:dry-run": "ts-node deca-init.ts --dry-run",
+    "deca:taskmaster": "ts-node scripts/deca-taskmaster.ts",
+    "deca:install-hooks": "bash scripts/install-hooks.sh",
+    "deca:post-session": "bash scripts/deca-post-session.sh",
+    "deca:reconcile": "ts-node scripts/deca-reconcile.ts",
+    "deca:reconcile:fix": "ts-node scripts/deca-reconcile.ts --fix",
+    "deca:reconcile:full": "ts-node scripts/deca-reconcile-full.ts",
+    "deca:ledger": "ts-node scripts/generate-ledger.ts",
+    "deca:rules": "ts-node scripts/generate-ai-rules.ts",
+    "deca:routes": "ts-node scripts/analyze-routes.ts",
+    "deca:workflows": "ts-node scripts/deca-workflows.ts",
+    "postinstall": "bash scripts/install-hooks.sh || true",
+    "deca:bootstrap": "ts-node scripts/deca-bootstrap.ts",
+    "deca:verify": "ts-node scripts/deca-reconcile.ts && ts-node scripts/verify-deca-compliance.ts",
+    "deca:verify:strict": "ts-node scripts/deca-reconcile.ts && ts-node scripts/verify-deca-compliance.ts --strict",
+    "deca:verify:last-commit": "ts-node scripts/verify-deca-compliance.ts --diff HEAD~1",
     "analyze": "npm run analyze:circular && npm run analyze:deps && npm run analyze:unused",
     "analyze:deps": "depcruise --config .dependency-cruiser.js --output-type err src/",
     "analyze:deps:json": "depcruise --config .dependency-cruiser.js --output-type json src/",
@@ -23,27 +37,28 @@
     "analyze:unused": "knip",
     "analyze:unused:json": "knip --reporter json",
     "analyze:ts-prune": "ts-prune",
-    "analyze:patterns": "sg scan",
-    
+    "analyze:patterns": "sg scan --config sgconfig.yml",
+    "analyze:patterns:json": "sg scan --config sgconfig.yml --json",
     "precommit": "npm run analyze:deps && npm run manifest:validate",
-    "ci": "npm run analyze:circular && npm run analyze:deps && npm run manifest:validate"
+    "ci": "npm run analyze:circular && npm run analyze:deps && npm run manifest:validate",
+    "deca:uninstall": "ts-node scripts/deca-uninstall.ts"
   },
   "dependencies": {
     "@typescript-eslint/parser": "^7.0.0",
     "@typescript-eslint/types": "^7.0.0",
-    "yaml": "^2.3.4",
     "chalk": "^4.1.2",
-    "minimatch": "^9.0.3"
+    "minimatch": "^9.0.3",
+    "yaml": "^2.3.4"
   },
   "devDependencies": {
-    "@types/node": "^20.10.0",
-    "typescript": "^5.3.0",
-    "ts-node": "^10.9.2",
+    "@ast-grep/cli": "^0.14.0",
+    "@types/node": "^20.19.26",
     "dependency-cruiser": "^16.0.0",
     "knip": "^5.0.0",
     "madge": "^7.0.0",
+    "ts-node": "^10.9.2",
     "ts-prune": "^0.10.3",
-    "@ast-grep/cli": "^0.14.0"
+    "typescript": "^5.3.0"
   },
   "engines": {
     "node": ">=18.0.0"
