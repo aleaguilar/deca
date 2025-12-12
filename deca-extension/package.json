@@ -1,0 +1,100 @@
+{
+  "name": "deca",
+  "displayName": "DECA - Double-Entry Coding Architecture",
+  "description": "Zero-trust AI verification for codebases using accounting-based principles",
+  "version": "0.3.0",
+  "publisher": "deca-dev",
+  "engines": {
+    "vscode": "^1.85.0"
+  },
+  "categories": [
+    "Other",
+    "Linters"
+  ],
+  "keywords": [
+    "ai",
+    "verification",
+    "architecture",
+    "cursor",
+    "copilot"
+  ],
+  "activationEvents": [
+    "onStartupFinished"
+  ],
+  "main": "./dist/extension.js",
+  "contributes": {
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "deca-sidebar",
+          "title": "DECA",
+          "icon": "$(graph)"
+        }
+      ]
+    },
+    "views": {
+      "deca-sidebar": [
+        {
+          "type": "webview",
+          "id": "deca.sidebarView",
+          "name": "DECA Control Panel"
+        }
+      ]
+    },
+    "commands": [
+      {
+        "command": "deca.install",
+        "title": "DECA: Install"
+      },
+      {
+        "command": "deca.startSession",
+        "title": "DECA: Start AI Session"
+      },
+      {
+        "command": "deca.endSession",
+        "title": "DECA: End AI Session"
+      },
+      {
+        "command": "deca.reconcile",
+        "title": "DECA: Reconcile Manifests"
+      },
+      {
+        "command": "deca.verify",
+        "title": "DECA: Verify Architecture"
+      },
+      {
+        "command": "deca.generateWorkflow",
+        "title": "DECA: Generate Workflow Diagram"
+      },
+      {
+        "command": "deca.rescan",
+        "title": "DECA: Re-scan Baseline"
+      },
+      {
+        "command": "deca.uninstall",
+        "title": "DECA: Uninstall from Project"
+      }
+    ]
+  },
+  "scripts": {
+    "vscode:prepublish": "npm run compile",
+    "compile": "tsc -p ./",
+    "watch": "tsc -watch -p ./",
+    "test": "jest",
+    "test:coverage": "jest --coverage",
+    "test:watch": "jest --watch",
+    "package": "vsce package --allow-missing-repository"
+  },
+  "devDependencies": {
+    "@types/jest": "^29.5.11",
+    "@types/node": "^20.10.0",
+    "@types/vscode": "^1.85.0",
+    "@vscode/vsce": "^2.22.0",
+    "jest": "^29.7.0",
+    "ts-jest": "^29.1.1",
+    "typescript": "^5.3.0"
+  },
+  "dependencies": {
+    "yaml": "^2.3.4"
+  }
+}

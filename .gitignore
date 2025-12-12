@@ -3,29 +3,20 @@ node_modules/
 
 # Build outputs
 dist/
-build/
+*.vsix
 
-# Analysis outputs (regenerated)
-.analysis/
-*.svg
-deps-report.html
+# DECA runtime files
+.deca_session.json
+.deca_audit.json
 
 # OS files
 .DS_Store
 Thumbs.db
 
 # IDE
-.idea/
 .vscode/
-*.swp
+.idea/
 
 # Logs
 *.log
 npm-debug.log*
-
-# Test coverage
-coverage/
-
-# Temporary files
-.fresh/
-*.tmp

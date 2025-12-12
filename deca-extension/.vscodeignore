@@ -1,0 +1,20 @@
+# Source files (dist is compiled output)
+src/**
+
+# Test files
+**/__tests__/**
+**/*.test.ts
+**/*.test.js
+jest.config.js
+
+# Development files
+.git/**
+.gitignore
+tsconfig.json
+*.map
+
+# Package files
+*.vsix
+
+# Other
+node_modules/.cache/**
