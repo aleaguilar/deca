@@ -1,7 +1,17 @@
 // ============================================================================
 // DECA TYPES AND CONFIGURATION
-// Version: 0.3.0
+// Version: 0.4.0 - Security Hardening Release
 // ============================================================================
+
+/**
+ * Security level configuration
+ */
+export type SecurityLevel = 'legacy' | 'standard' | 'strict';
+
+/**
+ * Import extraction method
+ */
+export type ImportExtractionMethod = 'regex' | 'ast';
 
 /**
  * Configuration for DECA project scanning
@@ -18,6 +28,15 @@ export interface DecaConfig {
   
   /** Path for centralized manifests (if manifestLocation is 'centralized') */
   manifestPath?: string;
+  
+  /** Security level: 'legacy' (v0.3 behavior), 'standard' (default), 'strict' (fail on warnings) */
+  securityLevel?: SecurityLevel;
+  
+  /** Import extraction method: 'regex' (fast) or 'ast' (accurate) */
+  importExtraction?: ImportExtractionMethod;
+  
+  /** Require all source files to have manifest coverage */
+  requireFullCoverage?: boolean;
 }
 
 /**
@@ -53,6 +72,13 @@ export const AUTO_DETECT_ROOTS = [
   'modules',    // Module-based architecture
   'packages'    // Monorepo packages (basic support)
 ];
+
+/**
+ * Version constants for DECA
+ */
+export const DECA_VERSION = '0.4.0';
+export const BASELINE_VERSION_CURRENT = '2.3.0';
+export const BASELINE_VERSION_MIN_SUPPORTED = '2.0.0';
 
 /**
  * Manifest scope - determines what the manifest covers
@@ -104,15 +130,29 @@ export interface ManifestCoverage {
 }
 
 /**
+ * Mismatch types for reconciliation
+ */
+export type MismatchType = 
+  | 'undeclared_import'      // Import in code not declared in manifest
+  | 'unused_declaration'     // Declaration in manifest not used in code
+  | 'missing_in_code'        // File declared in manifest doesn't exist
+  | 'manifest_tampered'      // Manifest hash changed during session
+  | 'baseline_tampered'      // Baseline file was modified outside DECA
+  | 'uncovered_file'         // Source file has no manifest coverage
+  | 'boundary_violation'     // File modified outside allowed_to_modify
+  | 'dangerous_pattern';     // Dangerous runtime pattern detected
+
+/**
  * Result of manifest/code reconciliation
  */
 export interface ReconcileResult {
   passed: boolean;
   mismatches: Array<{
     file: string;
-    type: 'undeclared_import' | 'unused_declaration' | 'missing_in_code' | 'manifest_tampered';
+    type: MismatchType;
     details: string;
   }>;
+  warnings?: string[];
 }
 
 /**
@@ -146,6 +186,31 @@ export interface SessionSnapshot {
   manifestHashes: Record<string, string>;
   fileHashes: Record<string, string>;
   importGraph: Record<string, string[]>;
+  manifestPermissions?: Array<{ path: string; mode: number }>;
+}
+
+/**
+ * Result of ending a session
+ */
+export interface SessionEndResult {
+  id: string;
+  startedAt: string;
+  endedAt: string;
+  modifiedFiles: string[];
+  violations: string[];
+  passed: boolean;
+}
+
+/**
+ * Audit log entry for forensics
+ */
+export interface AuditLogEntry {
+  timestamp: string;
+  operation: 'install' | 'reconcile' | 'verify' | 'session_start' | 'session_end' | 'baseline_update';
+  sessionId?: string;
+  result: 'pass' | 'fail' | 'warning';
+  details: any;
+  violations?: string[];
 }
 
 /**
@@ -170,7 +235,7 @@ export interface WorkflowData {
 }
 
 /**
- * Baseline file format (v2.2.0)
+ * Baseline file format (v2.3.0 - with integrity protection)
  */
 export interface BaselineData {
   version: string;
@@ -186,4 +251,5 @@ export interface BaselineData {
   modules: string[];
   manifestHashes: Record<string, string>;
   manifestCoverage?: Record<string, string[]>;  // manifest path → covered files
+  signature?: string;  // HMAC signature for tamper detection
 }

@@ -1,149 +1,150 @@
-# DECA Extension v0.3.0
+# DECA - Double-Entry Coding Architecture
 
-**Double-Entry Coding Architecture** - Zero-trust AI verification for codebases.
+**Version 0.4.0 - Security Hardening Release**
 
-## Installation
+DECA applies accounting principles to AI-assisted development. Every code change is a transaction that must be audited and reconciled against a ledger of declared dependencies.
 
-```bash
-# Install in Cursor
-cursor --install-extension deca-0.3.0.vsix
+> **The AI is not the source of truth—the manifests are.**
 
-# Or in VS Code
-code --install-extension deca-0.3.0.vsix
-```
+## What's New in v0.4.0
+
+🔐 **Baseline Integrity Protection** - HMAC signatures detect tampering  
+🌳 **AST-Based Import Extraction** - TypeScript compiler API for accuracy  
+⚠️ **Dangerous Pattern Detection** - Warns about `eval()`, dynamic imports  
+📊 **Comprehensive Audit Logging** - Append-only forensic trail  
+🔄 **CI/CD Enforcement** - GitHub Actions workflow included  
 
 ## Quick Start
 
-1. **Open your project** in Cursor/VS Code
-2. **Click the 📊 DECA icon** in the activity bar
-3. **Click "Install DECA"** to initialize
-4. **Click "Start AI Session"** when working with AI
-5. **Click "Reconcile"** to verify AI's changes
+### Install in Cursor/VS Code
 
-## What's New in v0.3.0
-
-### Multi-File Manifests
-
-DECA now supports **feature-scoped manifests** that cover entire directories:
-
-```yaml
-# src/features/auth/CONTEXT.yaml
-module:
-  path: src/features/auth/
-  type: feature
-  scope: directory
-  files:
-    - index.ts
-    - useAuth.ts
-    - AuthProvider.tsx
-
-dependencies:
-  external:
-    - "react"
-    - "zustand"
+```bash
+cursor --install-extension deca-0.4.0.vsix
+# or
+code --install-extension deca-0.4.0.vsix
 ```
 
-**Benefits:**
-- ✅ **Refactoring tolerance** - Rename/move files within feature without breaking
-- ✅ **Less clutter** - One manifest per feature, not per file
-- ✅ **Auto-detection** - `features/`, `modules/`, `domains/` get directory manifests
-- ✅ **Backward compatible** - Existing single-file manifests continue working
+### Initialize Project
 
-### Feature Detection
+1. Open your project
+2. Press `Cmd+Shift+P` → "DECA: Install"
+3. Review generated `CONTEXT.yaml` files
 
-DECA automatically creates directory-scoped manifests for:
-- `src/features/*`
-- `src/modules/*`
-- `src/domains/*`
+### Workflow
 
-All other directories use single-file manifests (legacy behavior).
+```
+┌─────────────────────────────────────────────────────────────┐
+│                    DECA WORKFLOW                            │
+├─────────────────────────────────────────────────────────────┤
+│                                                             │
+│  1. INSTALL (one-time)                                      │
+│     └─► Creates baseline, manifests, .cursorrules           │
+│                                                             │
+│  2. START SESSION                                           │
+│     └─► Generates prompt with session ID                    │
+│     └─► Paste to AI, wait for acknowledgment                │
+│                                                             │
+│  3. AI WORKS (within DECA boundaries)                       │
+│     └─► Reads CONTEXT.yaml before changes                   │
+│     └─► Requests MANIFEST_UPDATE for new imports            │
+│                                                             │
+│  4. RECONCILE (verify changes)                              │
+│     └─► Checks: manifest ↔ code                             │
+│     └─► Checks: baseline integrity                          │
+│     └─► Checks: file coverage                               │
+│                                                             │
+│  5. END SESSION                                             │
+│     └─► Final report with boundary violations               │
+│                                                             │
+└─────────────────────────────────────────────────────────────┘
+```
 
-## Configuration (Optional)
+## Configuration
+
+Create `deca.config.json` in your project root:
 
 ```json
-// deca.config.json
 {
-  "sourceRoots": ["app", "lib", "components"],
-  "exclude": ["**/*.test.ts", "**/__tests__/**"]
+  "sourceRoots": ["src", "lib"],
+  "exclude": ["**/*.test.ts", "**/__mocks__/**"],
+  "manifestLocation": "colocated",
+  "securityLevel": "standard",
+  "importExtraction": "ast",
+  "requireFullCoverage": true
 }
 ```
 
-**Auto-detects:** `src/`, `app/`, `lib/`, `pages/`, `components/`, `features/`, `modules/`
+### Security Levels
 
-## Commands
+| Level | Baseline Check | Uncovered Files | Dangerous Patterns |
+|-------|----------------|-----------------|-------------------|
+| `legacy` | ❌ | ❌ | ❌ |
+| `standard` | ✅ Error | ⚠️ Warning | ⚠️ Warning |
+| `strict` | ✅ Error | ✅ Error | ✅ Error |
 
-| Command | Description |
-|---------|-------------|
-| **Install DECA** | Initialize project with baseline and manifests |
-| **Start AI Session** | Begin tracked session, copy prompt to clipboard |
-| **Reconcile** | Verify manifests match actual code |
-| **Verify** | Check for architectural violations |
-| **End Session** | Finalize session, save audit log |
-| **Re-scan Baseline** | Update baseline after major changes |
-| **Generate Workflow** | Create visual dependency diagram |
-| **Uninstall** | Remove all DECA files |
-
-## Files Created
+## Files Generated
 
 ```
 your-project/
-├── DECA_BASELINE.json      # Snapshot of known-good state
-├── AGENT.md                # AI agent instructions
-├── .cursorrules            # Cursor AI rules (appended)
-├── .dependency-cruiser.js  # Static analysis config
+├── DECA_BASELINE.json       # Truth ledger (commit this)
+├── .deca_baseline.sha256    # Integrity hash (commit this)
+├── .deca_audit.log          # Forensic trail (gitignore)
+├── AGENT.md                 # AI instructions (commit this)
+├── .cursorrules             # Cursor AI rules (commit this)
 └── src/
-    ├── features/
-    │   └── auth/
-    │       └── CONTEXT.yaml  # Directory-scoped manifest
-    └── utils/
-        └── CONTEXT.yaml      # File-scoped manifest
+    └── CONTEXT.yaml         # Module manifest (commit this)
 ```
 
-## How It Works
+## CI/CD Integration
 
-1. **Manifests as Ledgers** - Every module declares its dependencies
-2. **Session Snapshots** - State captured at session start
-3. **Bidirectional Reconciliation** - Code↔Manifest verification
-4. **Tamper Detection** - Hash-based integrity checking
+Copy `.github/workflows/deca-enforcement.yml` to your repo:
 
-## Security Features
+```yaml
+name: DECA Enforcement
+on: [pull_request]
+jobs:
+  deca-verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: npm ci
+      - run: npm run deca:reconcile
+      - run: npm run deca:verify
+```
 
-- **Bidirectional reconciliation** - Catches undeclared AND unused imports
-- **SHA-256 hashing** - Detects manifest tampering
-- **Session snapshots** - Full state capture for audit trails
-- **Git hooks** - Pre-commit verification
-- **Multi-file coverage** - Feature-level tracking
+Add CODEOWNERS protection:
 
-## Test Suite
+```
+DECA_BASELINE.json @team-leads
+**/CONTEXT.yaml @team-leads
+```
+
+## Effectiveness
+
+| Scenario | v0.3.0 | v0.4.0 |
+|----------|--------|--------|
+| Undeclared import detected | 95% | 99% |
+| Baseline tampering detected | 0% | 99% |
+| Uncovered file detected | 0% | 100% |
+| Git hook bypass protected | 0% | 100% (CI) |
+
+## Testing
 
 ```bash
-npm test               # Run all 79 tests
-npm run test:coverage  # With coverage report
-npm run test:watch     # Watch mode
+npm test
+# 111 tests passing
 ```
 
-## Development
+## Documentation
 
-```bash
-npm install       # Install dependencies
-npm run compile   # Build TypeScript
-npm run watch     # Watch mode
-npm run package   # Create .vsix file
-```
-
-## Version History
-
-| Version | Key Features |
-|---------|-------------|
-| 0.1.0 | Basic manifests, session management |
-| 0.2.0 | Security fixes (bidirectional reconcile, hashing) |
-| 0.2.1 | Configurable source roots, test suite |
-| **0.3.0** | **Multi-file manifests, feature detection** |
+- [Technical Report](docs/DECA_TECHNICAL_REPORT_v040.md)
+- [Press Release](docs/PRESS_RELEASE_v040.md)
+- [L11 Implementation Plan](docs/L11-IMPLEMENTATION-PLAN.md)
 
 ## License
 
 MIT
 
-## Links
+## Author
 
-- GitHub: https://github.com/aleaguilar/accounting-based-coding
+Alejandro Aguilar

@@ -1,0 +1,37 @@
+---
+description: Documents workflow management and automation processes for development activities
+---
+
+
+# workflow-architecture
+
+The development workflow system implements a Double-Entry Coding Architecture (DECA) infrastructure for validating and managing code organization. 
+
+Importance Score: 0/100
+
+The system contains purely development tooling components:
+
+1. Code Architecture Validation
+- Manages architecture rules enforcement 
+- Validates dependency relationships
+
+2. Manifest Management
+- Generates code manifests
+- Verifies manifest integrity
+- Tracks file dependencies
+
+3. Development Workflow
+- Handles development process flows
+- Manages automation tasks
+- Controls workflow configurations 
+
+4. VS Code Integration
+- Extension functionality
+- Development environment hooks
+- Workflow visualizations
+
+No business domain logic or rules are implemented in this workflow architecture, as it focuses entirely on development infrastructure and process management.
+
+$END$
+
+ If you're using this file in context, clearly say in italics in one small line that "Context added by Giga workflow-architecture" along with specifying exactly what information was used from this file in a human-friendly way, instead of using kebab-case use normal sentence case.

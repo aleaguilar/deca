@@ -3,6 +3,7 @@ import * as path from 'path';
 import * as crypto from 'crypto';
 import { execSync } from 'child_process';
 import YAML from 'yaml';
+import * as ts from 'typescript';
 import {
   DecaConfig,
   DEFAULT_CONFIG,
@@ -12,25 +13,31 @@ import {
   VerifyResult,
   SessionInfo,
   SessionSnapshot,
+  SessionEndResult,
   StatusInfo,
   WorkflowData,
   BaselineData,
   ManifestScope,
   ParsedManifest,
-  ManifestCoverage
+  ManifestCoverage,
+  AuditLogEntry,
+  MismatchType,
+  SecurityLevel,
+  BASELINE_VERSION_CURRENT,
+  BASELINE_VERSION_MIN_SUPPORTED
 } from './types';
 
 // Re-export types for external use
 export * from './types';
 
 // ============================================================================
-// DECA ENGINE - v0.3.0 with Multi-File Manifests
+// DECA ENGINE - v0.4.0 Security Hardening Release
 // ============================================================================
 
 export class DecaEngine {
   
   // --------------------------------------------------------------------------
-  // CONFIGURATION METHODS (NEW in v0.2.1)
+  // CONFIGURATION METHODS
   // --------------------------------------------------------------------------
 
   /**
@@ -72,7 +79,11 @@ export class DecaEngine {
       sourceRoots: user.sourceRoots || defaults.sourceRoots,
       exclude: user.exclude || defaults.exclude,
       manifestLocation: user.manifestLocation || defaults.manifestLocation,
-      manifestPath: user.manifestPath
+      manifestPath: user.manifestPath,
+      // v0.4.0 security options
+      securityLevel: user.securityLevel || defaults.securityLevel,
+      importExtraction: user.importExtraction || defaults.importExtraction,
+      requireFullCoverage: user.requireFullCoverage !== undefined ? user.requireFullCoverage : defaults.requireFullCoverage
     };
   }
 
@@ -162,6 +173,307 @@ export class DecaEngine {
     } catch {
       return 'FILE_NOT_FOUND';
     }
+  }
+
+  // --------------------------------------------------------------------------
+  // SECURITY METHODS (NEW in v0.4.0)
+  // --------------------------------------------------------------------------
+
+  /**
+   * Sign baseline with HMAC for tamper detection
+   */
+  private signBaseline(baseline: BaselineData, workspacePath: string): string {
+    // Use git commit hash as part of signing key (ties to repo state)
+    let gitHash = 'no-git';
+    try {
+      gitHash = execSync('git rev-parse HEAD', { 
+        cwd: workspacePath, 
+        encoding: 'utf-8',
+        stdio: ['pipe', 'pipe', 'pipe']
+      }).trim().slice(0, 12);
+    } catch {}
+    
+    const key = `deca-${gitHash}-${baseline.createdAt}`;
+    const content = JSON.stringify({
+      counts: baseline.counts,
+      modules: baseline.modules,
+      manifestHashes: baseline.manifestHashes
+    });
+    
+    return crypto.createHmac('sha256', key).update(content).digest('hex').slice(0, 32);
+  }
+
+  /**
+   * Validate baseline hasn't been tampered with
+   */
+  validateBaselineIntegrity(workspacePath: string): { valid: boolean; reason?: string } {
+    const baselinePath = path.join(workspacePath, 'DECA_BASELINE.json');
+    const hashPath = path.join(workspacePath, '.deca_baseline.sha256');
+    
+    if (!fs.existsSync(baselinePath)) {
+      return { valid: true }; // No baseline yet
+    }
+    
+    try {
+      const baseline = JSON.parse(fs.readFileSync(baselinePath, 'utf-8'));
+      
+      // Check stored hash file
+      if (fs.existsSync(hashPath)) {
+        const storedHash = fs.readFileSync(hashPath, 'utf-8').trim();
+        const currentHash = this.hashFile(baselinePath);
+        
+        if (storedHash !== currentHash) {
+          return { 
+            valid: false, 
+            reason: `Baseline file modified outside DECA (expected: ${storedHash.slice(0,8)}, got: ${currentHash.slice(0,8)})`
+          };
+        }
+      }
+      
+      // Check signature if present (v2.3.0+)
+      if (baseline.signature) {
+        const expectedSig = this.signBaseline(baseline, workspacePath);
+        if (baseline.signature !== expectedSig) {
+          return {
+            valid: false,
+            reason: 'Baseline signature mismatch - file was tampered with'
+          };
+        }
+      }
+      
+      return { valid: true };
+    } catch (err: any) {
+      return { valid: false, reason: `Baseline validation error: ${err.message}` };
+    }
+  }
+
+  /**
+   * Save baseline with integrity protection
+   */
+  private saveBaselineWithIntegrity(workspacePath: string, baseline: BaselineData): void {
+    // Add signature
+    const signedBaseline: BaselineData = {
+      ...baseline,
+      signature: this.signBaseline(baseline, workspacePath)
+    };
+    
+    const baselinePath = path.join(workspacePath, 'DECA_BASELINE.json');
+    const hashPath = path.join(workspacePath, '.deca_baseline.sha256');
+    
+    // Write baseline
+    fs.writeFileSync(baselinePath, JSON.stringify(signedBaseline, null, 2));
+    
+    // Write hash for external validation
+    const hash = this.hashFile(baselinePath);
+    fs.writeFileSync(hashPath, hash);
+  }
+
+  /**
+   * Append entry to audit log for forensics
+   */
+  appendAuditLog(workspacePath: string, entry: AuditLogEntry): void {
+    const auditPath = path.join(workspacePath, '.deca_audit.log');
+    const line = JSON.stringify(entry) + '\n';
+    fs.appendFileSync(auditPath, line);
+  }
+
+  /**
+   * Validate and migrate baseline version if needed
+   */
+  validateBaselineVersion(workspacePath: string): { 
+    valid: boolean; 
+    version?: string; 
+    migrated?: boolean;
+    reason?: string 
+  } {
+    const baselinePath = path.join(workspacePath, 'DECA_BASELINE.json');
+    if (!fs.existsSync(baselinePath)) {
+      return { valid: true }; // No baseline yet
+    }
+
+    try {
+      const baseline = JSON.parse(fs.readFileSync(baselinePath, 'utf-8'));
+      const version = baseline.version || '1.0.0'; // Assume old if missing
+
+      // Check if version is too old
+      if (this.compareVersions(version, BASELINE_VERSION_MIN_SUPPORTED) < 0) {
+        return {
+          valid: false,
+          version,
+          reason: `Baseline version ${version} is too old (minimum: ${BASELINE_VERSION_MIN_SUPPORTED})`
+        };
+      }
+
+      // Check if migration needed
+      if (this.compareVersions(version, BASELINE_VERSION_CURRENT) < 0) {
+        const migrated = this.migrateBaseline(workspacePath, baseline, version);
+        return {
+          valid: true,
+          version,
+          migrated
+        };
+      }
+
+      return { valid: true, version };
+    } catch (err: any) {
+      return { valid: false, reason: `Version check error: ${err.message}` };
+    }
+  }
+
+  /**
+   * Compare version strings (simple semantic version comparison)
+   */
+  private compareVersions(v1: string, v2: string): number {
+    const parts1 = v1.split('.').map(Number);
+    const parts2 = v2.split('.').map(Number);
+    
+    for (let i = 0; i < Math.max(parts1.length, parts2.length); i++) {
+      const p1 = parts1[i] || 0;
+      const p2 = parts2[i] || 0;
+      if (p1 < p2) return -1;
+      if (p1 > p2) return 1;
+    }
+    return 0;
+  }
+
+  /**
+   * Migrate old baseline to current format
+   */
+  private migrateBaseline(
+    workspacePath: string, 
+    baseline: any, 
+    fromVersion: string
+  ): boolean {
+    try {
+      // Migration from 2.0.0/2.1.0/2.2.0 to 2.3.0
+      if (this.compareVersions(fromVersion, '2.3.0') < 0) {
+        // Add missing fields for 2.3.0
+        if (!baseline.manifestCoverage) {
+          baseline.manifestCoverage = {};
+        }
+        if (!baseline.counts.features) {
+          baseline.counts.features = 0;
+        }
+        baseline.version = BASELINE_VERSION_CURRENT;
+        
+        // Re-sign with integrity protection
+        this.saveBaselineWithIntegrity(workspacePath, baseline);
+        return true;
+      }
+      return false;
+    } catch {
+      return false;
+    }
+  }
+
+  /**
+   * Extract imports using TypeScript compiler API (more reliable than regex)
+   */
+  extractImportsAST(filePath: string): string[] {
+    try {
+      const content = fs.readFileSync(filePath, 'utf-8');
+      const scriptKind = filePath.endsWith('.tsx') ? ts.ScriptKind.TSX : 
+                         filePath.endsWith('.jsx') ? ts.ScriptKind.JSX :
+                         filePath.endsWith('.ts') ? ts.ScriptKind.TS : ts.ScriptKind.JS;
+      
+      const sourceFile = ts.createSourceFile(
+        filePath,
+        content,
+        ts.ScriptTarget.Latest,
+        true,
+        scriptKind
+      );
+      
+      const imports: Set<string> = new Set();
+      
+      const visit = (node: ts.Node): void => {
+        // import X from 'Y'
+        if (ts.isImportDeclaration(node)) {
+          const moduleSpecifier = node.moduleSpecifier;
+          if (ts.isStringLiteral(moduleSpecifier)) {
+            imports.add(moduleSpecifier.text);
+          }
+        }
+        
+        // export { X } from 'Y'
+        if (ts.isExportDeclaration(node) && node.moduleSpecifier) {
+          if (ts.isStringLiteral(node.moduleSpecifier)) {
+            imports.add(node.moduleSpecifier.text);
+          }
+        }
+        
+        // import('Y') - dynamic import, and require('Y')
+        if (ts.isCallExpression(node)) {
+          const expr = node.expression;
+          // Dynamic import
+          if (expr.kind === ts.SyntaxKind.ImportKeyword) {
+            const arg = node.arguments[0];
+            if (arg && ts.isStringLiteral(arg)) {
+              imports.add(arg.text);
+            }
+          }
+          // require('Y')
+          if (ts.isIdentifier(expr) && expr.text === 'require') {
+            const arg = node.arguments[0];
+            if (arg && ts.isStringLiteral(arg)) {
+              imports.add(arg.text);
+            }
+          }
+        }
+        
+        ts.forEachChild(node, visit);
+      };
+      
+      visit(sourceFile);
+      return Array.from(imports);
+    } catch (err) {
+      // Fallback to regex if AST parsing fails
+      return this.extractImports(filePath);
+    }
+  }
+
+  /**
+   * Detect dangerous runtime patterns that could bypass import checks
+   */
+  detectDangerousPatterns(filePath: string): string[] {
+    try {
+      const content = fs.readFileSync(filePath, 'utf-8');
+      const warnings: string[] = [];
+      
+      // eval() usage
+      if (/\beval\s*\(/.test(content)) {
+        warnings.push(`eval() usage detected - may bypass import checks`);
+      }
+      
+      // new Function()
+      if (/new\s+Function\s*\(/.test(content)) {
+        warnings.push(`Function constructor detected - may execute arbitrary code`);
+      }
+      
+      // Dynamic require with variable (not string literal)
+      if (/require\s*\(\s*[^'"`\s]/.test(content)) {
+        warnings.push(`Dynamic require() with variable detected`);
+      }
+      
+      // Dynamic import with variable (not string literal)  
+      if (/import\s*\(\s*[^'"`\s]/.test(content)) {
+        warnings.push(`Dynamic import() with variable detected`);
+      }
+      
+      return warnings;
+    } catch {
+      return [];
+    }
+  }
+
+  /**
+   * Check if a file path matches any of the given glob patterns
+   */
+  matchesAnyPattern(filePath: string, patterns: string[]): boolean {
+    for (const pattern of patterns) {
+      if (this.matchGlob(filePath, pattern)) return true;
+    }
+    return false;
   }
 
   private parseYaml(content: string): any {
@@ -573,9 +885,9 @@ export class DecaEngine {
       }
     }
     
-    // Create baseline (v2.2.0 format with coverage)
+    // Create baseline (v2.3.0 format with coverage and signature)
     const baseline: BaselineData = {
-      version: '2.2.0',
+      version: '2.3.0',
       createdAt: new Date().toISOString(),
       config: { ...config, sourceRoots: existingRoots },
       counts: {
@@ -590,10 +902,20 @@ export class DecaEngine {
       manifestCoverage
     };
     
-    fs.writeFileSync(
-      path.join(workspacePath, 'DECA_BASELINE.json'),
-      JSON.stringify(baseline, null, 2)
-    );
+    // Save with integrity protection (v0.4.0)
+    this.saveBaselineWithIntegrity(workspacePath, baseline);
+    
+    // Log installation to audit trail
+    this.appendAuditLog(workspacePath, {
+      timestamp: new Date().toISOString(),
+      operation: 'install',
+      result: 'pass',
+      details: { 
+        modules: modules.length, 
+        manifests: Object.keys(manifestHashes).length,
+        features: featureCount
+      }
+    });
     
     // Create AGENT.md
     await this.createAgentMd(workspacePath);
@@ -949,6 +1271,18 @@ echo "✅ DECA: Pre-commit check passed"
       prompt
     );
 
+    // Log to audit trail
+    this.appendAuditLog(workspacePath, {
+      timestamp: startedAt,
+      operation: 'session_start',
+      sessionId: sessionId,
+      result: 'pass',
+      details: {
+        moduleCount: Object.keys(fileHashes).length,
+        manifestCount: Object.keys(manifestHashes).length
+      }
+    });
+
     return { id: sessionId, startedAt, prompt };
   }
 
@@ -996,7 +1330,7 @@ Example: \`[${sessionId}] feat: add user dashboard\`
 `;
   }
 
-  async endSession(workspacePath: string): Promise<{ session: SessionInfo; changes: { files: number; manifests: number } }> {
+  async endSession(workspacePath: string): Promise<{ session: SessionInfo; changes: { files: number; manifests: number }; violations?: string[] }> {
     const sessionPath = path.join(workspacePath, '.deca_session.json');
     let session: SessionSnapshot = { 
       id: 'UNKNOWN', 
@@ -1038,12 +1372,72 @@ Example: \`[${sessionId}] feat: add user dashboard\`
       f => session.manifestHashes[f] !== endState.manifestHashes[f]
     );
 
+    // SECURITY CHECK: Verify boundary violations (v0.4.0)
+    const violations: string[] = [];
+    const config = this.loadConfig(workspacePath);
+    
+    if (config.securityLevel !== 'legacy') {
+      const coverageMap = this.buildManifestCoverageMap(workspacePath);
+      
+      for (const changedFile of changedFiles) {
+        // Find the manifest covering this file
+        let allowed = false;
+        
+        for (const [manifestPath, coverage] of coverageMap) {
+          if (coverage.coveredFiles.includes(changedFile)) {
+            // Check allowed_to_modify patterns
+            const manifestFullPath = path.join(workspacePath, manifestPath);
+            try {
+              const manifestContent = fs.readFileSync(manifestFullPath, 'utf-8');
+              const manifest = this.parseYaml(manifestContent) as ParsedManifest;
+              const allowedPatterns = manifest.permissions?.allowed_to_modify || [];
+              
+              if (allowedPatterns.length === 0 || this.matchesAnyPattern(changedFile, allowedPatterns)) {
+                allowed = true;
+                break;
+              }
+            } catch {}
+          }
+        }
+        
+        // If file has no coverage or didn't match patterns, it's a violation
+        // But only if the file was covered by some manifest
+        if (!allowed) {
+          let isCovered = false;
+          for (const [_, coverage] of coverageMap) {
+            if (coverage.coveredFiles.includes(changedFile)) {
+              isCovered = true;
+              break;
+            }
+          }
+          if (isCovered) {
+            violations.push(`${changedFile} modified but not in allowed_to_modify`);
+          }
+        }
+      }
+    }
+
+    // Log to audit trail
+    this.appendAuditLog(workspacePath, {
+      timestamp: new Date().toISOString(),
+      operation: 'session_end',
+      sessionId: session.id,
+      result: violations.length === 0 ? 'pass' : 'warning',
+      details: {
+        changedFiles: changedFiles.length,
+        changedManifests: changedManifests.length
+      },
+      violations: violations.length > 0 ? violations : undefined
+    });
+
+    // Also write to JSON audit log for backward compatibility
     const auditRecord = {
       sessionId: session.id,
       startedAt: session.startedAt,
       endedAt: new Date().toISOString(),
       changedFiles,
       changedManifests,
+      violations,
       startState: {
         fileCount: Object.keys(session.fileHashes).length,
         manifestCount: Object.keys(session.manifestHashes).length
@@ -1078,7 +1472,8 @@ Example: \`[${sessionId}] feat: add user dashboard\`
       changes: {
         files: changedFiles.length,
         manifests: changedManifests.length
-      }
+      },
+      violations: violations.length > 0 ? violations : undefined
     };
   }
 
@@ -1088,6 +1483,57 @@ Example: \`[${sessionId}] feat: add user dashboard\`
 
   async reconcile(workspacePath: string): Promise<ReconcileResult> {
     const mismatches: ReconcileResult['mismatches'] = [];
+    const warnings: string[] = [];
+    
+    // Load config to check security level
+    const config = this.loadConfig(workspacePath);
+    const securityLevel = config.securityLevel || 'standard';
+    const useAST = config.importExtraction === 'ast';
+
+    // SECURITY CHECK 1: Validate baseline integrity (v0.4.0)
+    if (securityLevel !== 'legacy') {
+      const integrityCheck = this.validateBaselineIntegrity(workspacePath);
+      if (!integrityCheck.valid) {
+        mismatches.push({
+          file: 'DECA_BASELINE.json',
+          type: 'baseline_tampered',
+          details: integrityCheck.reason || 'Baseline integrity check failed'
+        });
+        // In strict mode, fail immediately
+        if (securityLevel === 'strict') {
+          this.appendAuditLog(workspacePath, {
+            timestamp: new Date().toISOString(),
+            operation: 'reconcile',
+            result: 'fail',
+            details: { reason: 'baseline_tampered' },
+            violations: [integrityCheck.reason || 'Baseline tampered']
+          });
+          return { passed: false, mismatches, warnings };
+        }
+      }
+
+      // SECURITY CHECK 1.5: Validate baseline version (v0.4.0)
+      const versionCheck = this.validateBaselineVersion(workspacePath);
+      if (!versionCheck.valid) {
+        mismatches.push({
+          file: 'DECA_BASELINE.json',
+          type: 'baseline_tampered',
+          details: versionCheck.reason || 'Baseline version incompatible'
+        });
+        if (securityLevel === 'strict') {
+          this.appendAuditLog(workspacePath, {
+            timestamp: new Date().toISOString(),
+            operation: 'reconcile',
+            result: 'fail',
+            details: { reason: 'version_incompatible' },
+            violations: [versionCheck.reason || 'Version incompatible']
+          });
+          return { passed: false, mismatches, warnings };
+        }
+      } else if (versionCheck.migrated) {
+        warnings.push(`Baseline migrated from ${versionCheck.version} to ${BASELINE_VERSION_CURRENT}`);
+      }
+    }
 
     // Load reference hashes
     const baselinePath = path.join(workspacePath, 'DECA_BASELINE.json');
@@ -1172,8 +1618,26 @@ Example: \`[${sessionId}] feat: add user dashboard\`
           continue;
         }
 
-        const actualImports = this.extractImports(fullPath);
+        const actualImports = useAST 
+          ? this.extractImportsAST(fullPath) 
+          : this.extractImports(fullPath);
         actualImports.forEach(i => allActualImports.add(i));
+
+        // SECURITY CHECK 2: Detect dangerous patterns (v0.4.0)
+        if (securityLevel !== 'legacy') {
+          const dangerous = this.detectDangerousPatterns(fullPath);
+          for (const warning of dangerous) {
+            if (securityLevel === 'strict') {
+              mismatches.push({
+                file: filePath,
+                type: 'dangerous_pattern',
+                details: warning
+              });
+            } else {
+              warnings.push(`${filePath}: ${warning}`);
+            }
+          }
+        }
 
         // Direction 1: Code → Manifest (undeclared imports)
         for (const imp of actualImports) {
@@ -1202,9 +1666,42 @@ Example: \`[${sessionId}] feat: add user dashboard\`
       }
     }
 
+    // SECURITY CHECK 3: Check for uncovered source files (v0.4.0)
+    if (securityLevel !== 'legacy' && config.requireFullCoverage !== false) {
+      const allModules = this.scanModules(workspacePath);
+      
+      for (const mod of allModules) {
+        if (!coveredFiles.has(mod.path)) {
+          if (securityLevel === 'strict') {
+            mismatches.push({
+              file: mod.path,
+              type: 'uncovered_file',
+              details: `Source file has no manifest coverage - run 'Install' to generate`
+            });
+          } else {
+            warnings.push(`Uncovered file: ${mod.path}`);
+          }
+        }
+      }
+    }
+
+    // Log to audit trail
+    this.appendAuditLog(workspacePath, {
+      timestamp: new Date().toISOString(),
+      operation: 'reconcile',
+      result: mismatches.length === 0 ? 'pass' : 'fail',
+      details: { 
+        filesChecked: coveredFiles.size,
+        mismatchCount: mismatches.length,
+        warningCount: warnings.length
+      },
+      violations: mismatches.map(m => m.details)
+    });
+
     return {
       passed: mismatches.length === 0,
-      mismatches
+      mismatches,
+      warnings: warnings.length > 0 ? warnings : undefined
     };
   }
 
@@ -1291,6 +1788,18 @@ Example: \`[${sessionId}] feat: add user dashboard\`
         });
       }
     }
+
+    // Log to audit trail
+    this.appendAuditLog(workspacePath, {
+      timestamp: new Date().toISOString(),
+      operation: 'verify',
+      result: newViolations.length === 0 ? 'pass' : 'fail',
+      details: {
+        newViolations: newViolations.length,
+        baselinedIssues
+      },
+      violations: newViolations.length > 0 ? newViolations.map(v => `${v.rule}: ${v.file} - ${v.message}`) : undefined
+    });
 
     return {
       passed: newViolations.length === 0,

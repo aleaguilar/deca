@@ -1,0 +1,22 @@
+[
+  {
+    "fileName": "main-overview.mdc",
+    "description": "High-level overview of the DECA (Double-Entry Coding Architecture) system, its purpose, core components, and how they interact"
+  },
+  {
+    "fileName": "validation-algorithms.mdc",
+    "description": "Detailed documentation of the code architecture validation system and dependency tracking algorithms used by DECA"
+  },
+  {
+    "fileName": "manifest-system.mdc",
+    "description": "Complete documentation of the manifest generation and verification system, including file structure and validation rules"
+  },
+  {
+    "fileName": "workflow-architecture.mdc",
+    "description": "Technical documentation of the development workflow management system, including process flows and automation logic"
+  },
+  {
+    "fileName": "vscode-integration.mdc",
+    "description": "Documentation of the VS Code extension architecture, integration points, and custom functionality implemented for DECA"
+  }
+]

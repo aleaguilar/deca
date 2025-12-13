@@ -377,7 +377,7 @@ export const Button = () => <button>Click</button>;`
       // Verify baseline has correct module count
       const baseline = JSON.parse(fs.readFileSync(path.join(testDir, 'DECA_BASELINE.json'), 'utf-8'));
       expect(baseline.counts.modules).toBe(2);
-      expect(baseline.version).toBe('2.2.0');
+      expect(baseline.version).toBe('2.3.0');
     });
 
     test('imports are correctly extracted (regression)', () => {

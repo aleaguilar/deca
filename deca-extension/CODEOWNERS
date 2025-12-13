@@ -1,0 +1,7 @@
+# DECA Protected Files - Require explicit approval
+# These files define the "source of truth" for AI verification
+
+DECA_BASELINE.json @owner
+.deca_baseline.sha256 @owner
+**/CONTEXT.yaml @owner
+deca.config.json @owner
