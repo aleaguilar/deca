@@ -1,5 +1,5 @@
 import { DecaEngine } from '../DecaEngine';
-import { DEFAULT_CONFIG, AUTO_DETECT_ROOTS } from '../types';
+import { DEFAULT_CONFIG, AUTO_DETECT_ROOTS, BASELINE_VERSION_CURRENT } from '../types';
 import * as fs from 'fs';
 import * as path from 'path';
 import * as os from 'os';
@@ -87,6 +87,134 @@ describe('DecaEngine', () => {
       expect(config.exclude).toContain('**/custom-exclude/**');
       // Should NOT have default patterns when user specifies exclude
       expect(config.exclude).not.toContain('**/*.test.ts');
+    });
+
+    // =========================================================================
+    // v0.5.0 Configuration Tests
+    // =========================================================================
+
+    test('includes v0.5.0 default config values', () => {
+      const config = engine.loadConfig(testDir);
+      
+      // Orphan detection defaults
+      expect(config.orphanDetection).toBeDefined();
+      expect(config.orphanDetection?.enabled).toBe(true);
+      expect(config.orphanDetection?.treatAsError).toBe(false);
+      expect(config.orphanDetection?.excludePatterns).toContain('**/pages/**');
+      
+      // Hot file threshold
+      expect(config.hotFileThreshold).toBe(5);
+      
+      // Manifest age
+      expect(config.maxManifestAge).toBe(24);
+      
+      // Database tracking (disabled by default)
+      expect(config.databaseTracking).toBeDefined();
+      expect(config.databaseTracking?.enabled).toBe(false);
+      expect(config.databaseTracking?.patterns.rpc).toBeDefined();
+      
+      // External API tracking (disabled by default)
+      expect(config.externalApiTracking).toBeDefined();
+      expect(config.externalApiTracking?.enabled).toBe(false);
+      
+      // Sandbox (disabled by default)
+      expect(config.sandbox).toBeDefined();
+      expect(config.sandbox?.enabled).toBe(false);
+      expect(config.sandbox?.method).toBe('worktree');
+      expect(config.sandbox?.autoCleanup).toBe(true);
+    });
+
+    test('merges custom orphan detection config with defaults', () => {
+      fs.writeFileSync(
+        path.join(testDir, 'deca.config.json'),
+        JSON.stringify({
+          sourceRoots: ['src'],
+          orphanDetection: {
+            enabled: true,
+            treatAsError: true
+          }
+        })
+      );
+
+      const config = engine.loadConfig(testDir);
+      expect(config.orphanDetection?.enabled).toBe(true);
+      expect(config.orphanDetection?.treatAsError).toBe(true);
+      // Should preserve default excludePatterns
+      expect(config.orphanDetection?.excludePatterns).toContain('**/pages/**');
+    });
+
+    test('allows custom hot file threshold', () => {
+      fs.writeFileSync(
+        path.join(testDir, 'deca.config.json'),
+        JSON.stringify({
+          sourceRoots: ['src'],
+          hotFileThreshold: 10
+        })
+      );
+
+      const config = engine.loadConfig(testDir);
+      expect(config.hotFileThreshold).toBe(10);
+    });
+
+    test('merges custom database tracking patterns', () => {
+      fs.writeFileSync(
+        path.join(testDir, 'deca.config.json'),
+        JSON.stringify({
+          sourceRoots: ['src'],
+          databaseTracking: {
+            enabled: true,
+            patterns: {
+              rpc: '\\.customRpc\\('
+            }
+          }
+        })
+      );
+
+      const config = engine.loadConfig(testDir);
+      expect(config.databaseTracking?.enabled).toBe(true);
+      expect(config.databaseTracking?.patterns.rpc).toBe('\\.customRpc\\(');
+      // Should preserve default table and invoke patterns
+      expect(config.databaseTracking?.patterns.table).toBeDefined();
+      expect(config.databaseTracking?.patterns.invoke).toBeDefined();
+    });
+
+    test('allows custom sandbox configuration', () => {
+      fs.writeFileSync(
+        path.join(testDir, 'deca.config.json'),
+        JSON.stringify({
+          sourceRoots: ['src'],
+          sandbox: {
+            enabled: true,
+            method: 'copy'
+          }
+        })
+      );
+
+      const config = engine.loadConfig(testDir);
+      expect(config.sandbox?.enabled).toBe(true);
+      expect(config.sandbox?.method).toBe('copy');
+      // Should preserve default autoCleanup
+      expect(config.sandbox?.autoCleanup).toBe(true);
+    });
+
+    test('v0.4.0 config without v0.5.0 fields loads with defaults', () => {
+      fs.writeFileSync(
+        path.join(testDir, 'deca.config.json'),
+        JSON.stringify({
+          sourceRoots: ['src'],
+          securityLevel: 'strict',
+          importExtraction: 'ast'
+        })
+      );
+
+      const config = engine.loadConfig(testDir);
+      // v0.4.0 fields preserved
+      expect(config.securityLevel).toBe('strict');
+      expect(config.importExtraction).toBe('ast');
+      // v0.5.0 fields have defaults
+      expect(config.orphanDetection?.enabled).toBe(true);
+      expect(config.hotFileThreshold).toBe(5);
+      expect(config.databaseTracking?.enabled).toBe(false);
     });
   });
 
@@ -377,7 +505,7 @@ export const Button = () => <button>Click</button>;`
       // Verify baseline has correct module count
       const baseline = JSON.parse(fs.readFileSync(path.join(testDir, 'DECA_BASELINE.json'), 'utf-8'));
       expect(baseline.counts.modules).toBe(2);
-      expect(baseline.version).toBe('2.3.0');
+      expect(baseline.version).toBe(BASELINE_VERSION_CURRENT);
     });
 
     test('imports are correctly extracted (regression)', () => {

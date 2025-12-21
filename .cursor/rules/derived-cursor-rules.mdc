@@ -13,9 +13,36 @@ globs: *
 
 ## WORKFLOW & RELEASE RULES
 
+On every pull request and push to `main` and `develop` branches:
+
+- Setup Node.js 20 with npm caching.
+- Install dependencies from the `deca-extension` directory
+- Run DECA reconciliation and verification checks
+- Monitor for changes to protected DECA files (`DECA_BASELINE.json` and `CONTEXT.yaml`)
+- Fail the workflow if violations are detected
+
 ## DEBUGGING
 
+When using dynamic imports in TypeScript:
+
+- Always ensure the `catch` block logs the error, including the path and error message, to prevent silent failures. Use `console.debug` for logging the error with path context. Example:
+
+```typescript
+try {
+  await import(modulePath);
+} catch (error) {
+  console.error(`Failed to import module at ${modulePath}:`, error);
+  // ... fallback or default behavior
+}
+```
+- Ensure dynamic import paths are correctly constructed, avoiding accidental spaces in template literals or other path construction methods. For example, `@/..${ path}` is incorrect and should be `@/..${path}`.
+
 ## STYLE GUIDE
+
+When writing Markdown documents:
+
+- Use underscores `_` for emphasis instead of asterisks `*`.
+- All fenced code blocks must include a language label. If no specific language applies, use `text`.
 
 ## NAMING CONVENTIONS
 
@@ -24,3 +51,131 @@ globs: *
 ## SECURITY
 
 ## TESTING
+
+### Installation Scenario Tests
+
+When creating DECA installation scenario tests, follow these steps:
+
+1.  New Project (DECA before first commit)
+2.  Existing Project
+3.  Existing Project with a previous DECA Version
+
+When starting a new project, install DECA right before the first commit:
+
+```bash
+# 1. Initialize project
+mkdir my-project && cd my-project
+git init
+npm init -y
+
+# 2. Create initial code structure
+mkdir src
+echo "export const hello = 'world';" > src/index.ts
+echo "import { hello } from './index';" > src/app.ts
+
+# 3. Install DECA (before any commit)
+# VS Code: DECA: Install
+# This generates:
+#   - DECA_BASELINE.json (with real module data)
+#   - src/CONTEXT.yaml (with actual imports)
+#   - AGENT.md
+#   - .cursorrules
+#   - .dependency-cruiser.js
+
+# 4. Commit everything together
+git add .
+git commit -m "Initial project setup with DECA verification"
+```
+
+This ensures:
+
+1.  A single initial commit includes code and DECA infrastructure.
+2.  The baseline reflects real code and not empty data.
+3.  DECA protocol is enforced from the first commit.
+4.  Infrastructure is treated as code, version-controlled and visible to contributors.
+
+### API Keys for Task Master
+
+API keys for Task Master should be set as environment variables.
+
+#### Option 1: Shell Profile (Recommended for personal use)
+
+Add to your `~/.zshrc` or `~/.bashrc`:
+
+```bash
+# Task Master AI API Keys
+export ANTHROPIC_API_KEY="sk-ant-xxxxxxxxxxxxxxxxxxxxx"
+export OPENAI_API_KEY="sk-xxxxxxxxxxxxxxxxxxxxx"
+export XAI_API_KEY="xai-xxxxxxxxxxxxxxxxxxxxx"
+```
+
+Then reload: `source ~/.zshrc`
+
+#### Option 2: Project `.env` file
+
+Create `.env` in your project root:
+
+```
+ANTHROPIC_API_KEY=sk-ant-xxxxxxxxxxxxxxxxxxxxx
+OPENAI_API_KEY=sk-xxxxxxxxxxxxxxxxxxxxx
+XAI_API_KEY=xai-xxxxxxxxxxxxxxxxxxxxx
+```
+
+Make sure `.env` is in your `.gitignore`.
+
+#### Option 3: Cursor MCP Settings
+
+If using taskmaster as an MCP server, you may also configure keys in Cursor's MCP config at:
+
+```
+~/.cursor/mcp.json
+```
+
+The env vars would go in the `env` section of the taskmaster server config.
+
+### Gitignore Configuration
+
+Ensure `.env` and `.mcp.json` are included in `.gitignore` to prevent accidental commit of sensitive information:
+
+```
+# Secrets & API Keys
+.env
+.env.*
+.mcp.json
+```
+
+### DECA Installation Timing
+
+When starting a new project, install DECA right before the first commit:
+
+```bash
+# 1. Initialize project
+mkdir my-project && cd my-project
+git init
+npm init -y
+
+# 2. Create initial code structure
+mkdir src
+echo "export const hello = 'world';" > src/index.ts
+echo "import { hello } from './index';" > src/app.ts
+
+# 3. Install DECA (before any commit)
+# VS Code: DECA: Install
+# This generates:
+#   - DECA_BASELINE.json (with real module data)
+#   - src/CONTEXT.yaml (with actual imports)
+#   - AGENT.md
+#   - .cursorrules
+#   - .dependency-cruiser.js
+
+# 4. Commit everything together
+git add .
+git commit -m "Initial project setup with DECA verification"
+```
+
+This ensures:
+
+1.  A single initial commit includes code and DECA infrastructure.
+2.  The baseline reflects real code and not empty data.
+3.  DECA protocol is enforced from the first commit.
+4.  Infrastructure is treated as code, version-controlled and visible to contributors.

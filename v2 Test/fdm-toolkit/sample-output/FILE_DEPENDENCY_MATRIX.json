@@ -1,0 +1,135 @@
+{
+  "generated_at": "2024-12-20T10:00:00.000Z",
+  "session_id": "SAMPLE-1234567890-abc123",
+  "total_files": 245,
+  "summary": {
+    "pages": 42,
+    "components": 156,
+    "hooks": 35,
+    "edge_functions": 12,
+    "orphaned_files": 8,
+    "hot_files": 15
+  },
+  "pages": [
+    {
+      "path": "src/pages/Dashboard.tsx",
+      "imports": [
+        "@/components/ui/button",
+        "@/hooks/useDashboardData",
+        "@/contexts/AuthContext"
+      ],
+      "hooks_used": ["useDashboardData", "useAuth"],
+      "components_used": ["Button", "Card", "StatsCard"],
+      "rpc_calls": ["get_dashboard_stats"],
+      "table_queries": ["analytics_events"],
+      "edge_function_calls": [],
+      "internal_api_calls": [],
+      "called_by_internal": [],
+      "imported_by": ["src/App.tsx"],
+      "contexts_used": ["AuthContext"]
+    },
+    {
+      "path": "src/pages/Products.tsx",
+      "imports": [
+        "@/components/ProductCard",
+        "@/hooks/useProducts"
+      ],
+      "hooks_used": ["useProducts", "useProductFilters"],
+      "components_used": ["ProductCard", "ProductFilters"],
+      "rpc_calls": ["get_products"],
+      "table_queries": ["products", "product_variants"],
+      "edge_function_calls": ["sync-products"],
+      "internal_api_calls": [],
+      "called_by_internal": [],
+      "imported_by": ["src/App.tsx"],
+      "contexts_used": []
+    }
+  ],
+  "components": [
+    {
+      "path": "src/components/ui/button.tsx",
+      "imports": ["@radix-ui/react-slot", "class-variance-authority"],
+      "hooks_used": [],
+      "components_used": [],
+      "rpc_calls": [],
+      "table_queries": [],
+      "edge_function_calls": [],
+      "internal_api_calls": [],
+      "called_by_internal": [],
+      "imported_by": [
+        "src/pages/Dashboard.tsx",
+        "src/pages/Products.tsx",
+        "src/components/ProductCard.tsx"
+      ],
+      "contexts_used": []
+    },
+    {
+      "path": "src/components/ProductCard.tsx",
+      "imports": [
+        "@/components/ui/button",
+        "@/components/ui/card"
+      ],
+      "hooks_used": [],
+      "components_used": ["Button", "Card"],
+      "rpc_calls": [],
+      "table_queries": [],
+      "edge_function_calls": [],
+      "internal_api_calls": [],
+      "called_by_internal": [],
+      "imported_by": ["src/pages/Products.tsx"],
+      "contexts_used": []
+    }
+  ],
+  "hooks": [
+    {
+      "path": "src/hooks/useDashboardData.ts",
+      "imports": ["@tanstack/react-query", "@/integrations/supabase/client"],
+      "hooks_used": [],
+      "components_used": [],
+      "rpc_calls": ["get_dashboard_stats"],
+      "table_queries": ["analytics_events"],
+      "edge_function_calls": [],
+      "internal_api_calls": [],
+      "called_by_internal": [],
+      "imported_by": ["src/pages/Dashboard.tsx"],
+      "contexts_used": []
+    },
+    {
+      "path": "src/hooks/useProducts.ts",
+      "imports": ["@tanstack/react-query", "@/integrations/supabase/client"],
+      "hooks_used": [],
+      "components_used": [],
+      "rpc_calls": ["get_products"],
+      "table_queries": ["products"],
+      "edge_function_calls": [],
+      "internal_api_calls": [],
+      "called_by_internal": [],
+      "imported_by": ["src/pages/Products.tsx"],
+      "contexts_used": []
+    }
+  ],
+  "edge_functions": [
+    {
+      "path": "supabase/functions/sync-products/index.ts",
+      "imports": [],
+      "hooks_used": [],
+      "components_used": [],
+      "rpc_calls": [],
+      "table_queries": ["products", "product_variants"],
+      "edge_function_calls": [],
+      "internal_api_calls": [],
+      "called_by_internal": [],
+      "imported_by": [],
+      "contexts_used": []
+    }
+  ],
+  "orphaned": [
+    "src/components/deprecated/OldButton.tsx",
+    "src/hooks/useUnusedHook.ts"
+  ],
+  "hot_files": [
+    { "path": "src/components/ui/button.tsx", "imported_by_count": 45 },
+    { "path": "src/components/ui/card.tsx", "imported_by_count": 32 },
+    { "path": "src/lib/utils.ts", "imported_by_count": 28 }
+  ]
+}

@@ -83,9 +83,50 @@ cursor --install-extension deca-0.4.0.vsix
 # Press Cmd+Shift+P → "DECA: Install"
 ```
 
-### What's Next
+### What's Next: v0.5.0 Code Intelligence
 
-- **v0.5.0**: MCP server integration for tool-agnostic verification
+DECA v0.5.0 will introduce comprehensive code intelligence features:
+
+**🔍 Dead Code Detection (Orphan Analysis)**
+- Identify files never imported by any other module
+- Detect AI "slop" - code generated from scratch instead of reusing existing modules
+- Configurable entry point exclusions for pages, app roots
+
+**🔗 Reverse Dependency Tracking**
+- Know which files depend on each module
+- Impact analysis before making changes
+- Hot file detection (5+ dependents) for high-risk changes
+
+**💥 Broken Import Detection**
+- Catch imports referencing non-existent files
+- Prevent AI from referencing deleted/renamed files
+- Runtime errors caught at build time
+
+**🗄️ Database Operation Tracking**
+- Track Supabase RPC calls, table queries, edge functions per file
+- Enforce Single Source of Truth - detect duplicate calls
+- External API tracking (Stripe, OpenAI, etc.)
+
+**🏖️ Sandbox Mode**
+- AI works in isolated git worktree
+- Review changes before they affect original code
+- Merge, discard, or continue editing
+- Original codebase never compromised
+
+### v0.5.0 Goals
+
+| Goal | How |
+|------|-----|
+| Detect AI Slop | Orphan detection, reverse graph |
+| Enforce Single Source of Truth | Database/API tracking |
+| Improve Code Quality | Hot file detection |
+| Reduce Bugs | Broken import detection |
+| Safe AI Review | Sandbox mode |
+
+### Full Roadmap
+
+- **v0.5.0** (Q1-Q2 2026): Code intelligence & sandbox mode
+- **v0.6.0**: MCP server integration for tool-agnostic verification
 - **v1.0.0**: Production-ready release with enterprise features
 
 ### About DECA

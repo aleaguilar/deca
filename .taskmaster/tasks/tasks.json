@@ -1,0 +1,355 @@
+{
+  "master": {
+    "tasks": [
+      {
+        "id": "1",
+        "title": "Extend config + data models for new detections and tracking",
+        "description": "Add v0.5.0 configuration fields and extend core types/manifests/baseline schemas to support imported_by, orphan/hot/broken/stale/SSOT findings, and tracking outputs while staying backward compatible with v0.4.0 baselines.",
+        "details": "- Update `deca.config.json` schema/loader to include:\n  - `orphanDetection.enabled|excludePatterns|treatAsError`\n  - `hotFileThreshold`\n  - `maxManifestAge`\n  - `databaseTracking.enabled|patterns.rpc|table|invoke`\n  - `externalApiTracking.enabled|patterns[]`\n  - `sandbox.enabled|method|autoCleanup`\n- Extend `MismatchType` union with:\n  - `orphaned_file`, `broken_import`, `hot_file_modified`, `stale_manifest`, `ssot_violation`\n- Extend manifest/baseline structures (keeping optional fields for backward compatibility):\n  - `CONTEXT.yaml` (or module manifest) add `imported_by?: string[]`\n  - Add per-file or per-module fields:\n    - `database_operations?: { rpc: string[]; table: string[]; invoke: string[] }`\n    - `external_api_calls?: Array<{ name: string; matches: string[] }>` (or equivalent)\n  - Baseline add `generated_at` timestamp (ISO string) to support age warning\n- Ensure serialization/deserialization tolerates missing fields from v0.4.0:\n  - Use defaults when absent; do not fail parsing\n- Pseudocode (types):\n  ```ts\n  type DatabaseOps = { rpc: string[]; table: string[]; invoke: string[] };\n  type ExternalApiCall = { name: string; matches: string[] };\n\n  type ContextYaml = {\n    module: { path: string; files: string[]; /* existing */ };\n    imported_by?: string[];\n    database_operations?: DatabaseOps;\n    external_api_calls?: ExternalApiCall[];\n  };\n\n  type Baseline = {\n    generated_at?: string; // NEW\n    /* existing */\n  };\n  ```\n- Add feature flags defaulting per PRD (e.g., orphanDetection.enabled true, externalApiTracking.enabled false, sandbox.enabled false).",
+        "testStrategy": "- Unit tests for config loader: parses new fields; defaults applied when omitted.\n- Backward compatibility tests: load v0.4.0 baseline/manifests without new fields; reconcile/install still works.\n- Type-level tests (if using TS) to ensure new mismatch types are accepted where mismatches are aggregated.\n- Snapshot/round-trip tests for manifest/baseline writing to ensure new optional fields serialize deterministically.",
+        "priority": "high",
+        "dependencies": [],
+        "status": "done",
+        "subtasks": [
+          {
+            "id": 1,
+            "title": "Update deca.config.json schema with v0.5.0 configuration fields",
+            "description": "Extend the deca.config.json schema and loader to include all new v0.5.0 configuration options for orphan detection, hot file threshold, manifest age, database tracking, external API tracking, and sandbox settings.",
+            "dependencies": [],
+            "details": "Add the following configuration fields to the schema:\n- `orphanDetection.enabled` (boolean, default: true)\n- `orphanDetection.excludePatterns` (string[], default: [])\n- `orphanDetection.treatAsError` (boolean, default: false)\n- `hotFileThreshold` (number, e.g., default: 10)\n- `maxManifestAge` (number in days, e.g., default: 30)\n- `databaseTracking.enabled` (boolean, default: false)\n- `databaseTracking.patterns.rpc` (regex string)\n- `databaseTracking.patterns.table` (regex string)\n- `databaseTracking.patterns.invoke` (regex string)\n- `externalApiTracking.enabled` (boolean, default: false)\n- `externalApiTracking.patterns[]` (array of {name, pattern})\n- `sandbox.enabled` (boolean, default: false)\n- `sandbox.method` (string)\n- `sandbox.autoCleanup` (boolean)\n\nUpdate the config loader to parse these fields with appropriate defaults when omitted for backward compatibility.",
+            "status": "done",
+            "testStrategy": "Unit tests for config loader: verify new fields are parsed correctly; verify defaults are applied when fields are omitted; verify v0.4.0 configs without new fields still load successfully.",
+            "updatedAt": "2025-12-21T21:54:35.616Z",
+            "parentId": "undefined"
+          },
+          {
+            "id": 2,
+            "title": "Extend MismatchType union with new detection types",
+            "description": "Add new mismatch types to the MismatchType union to support orphaned files, broken imports, hot file modifications, stale manifests, and SSOT violations.",
+            "dependencies": [
+              1
+            ],
+            "details": "Extend the `MismatchType` TypeScript union type to include:\n- `orphaned_file` - for files not imported by any other file\n- `broken_import` - for imports pointing to non-existent files\n- `hot_file_modified` - for files exceeding the hot file threshold\n- `stale_manifest` - for manifests referencing missing files\n- `ssot_violation` - for duplicate database/API operations across files\n\nUpdate any type guards, switch statements, or exhaustive checks that handle MismatchType to include the new variants. Ensure error messages and display logic can handle these new types appropriately.",
+            "status": "done",
+            "testStrategy": "Type-level tests to ensure new mismatch types compile correctly; unit tests for any type guards or handlers to verify they accept and process new types; verify existing mismatch handling still works.",
+            "parentId": "undefined",
+            "updatedAt": "2025-12-21T21:55:39.609Z"
+          },
+          {
+            "id": 3,
+            "title": "Extend CONTEXT.yaml manifest schema with imported_by and tracking fields",
+            "description": "Update the CONTEXT.yaml (module manifest) schema to include optional fields for imported_by, database_operations, and external_api_calls while maintaining backward compatibility.",
+            "dependencies": [
+              1
+            ],
+            "details": "Extend the ContextYaml type definition:\n```ts\ntype DatabaseOps = { rpc: string[]; table: string[]; invoke: string[] };\ntype ExternalApiCall = { name: string; matches: string[] };\n\ntype ContextYaml = {\n  module: { path: string; files: string[]; /* existing fields */ };\n  imported_by?: string[];  // NEW: list of files that import this module\n  database_operations?: DatabaseOps;  // NEW: Supabase operations\n  external_api_calls?: ExternalApiCall[];  // NEW: external API calls\n};\n```\n\nAll new fields must be optional (using `?`) to ensure v0.4.0 manifests without these fields can still be parsed. Update YAML serialization/deserialization to handle these fields.",
+            "status": "done",
+            "testStrategy": "Persistence tests: write CONTEXT.yaml with new fields and verify they serialize correctly; load v0.4.0 CONTEXT.yaml files without new fields and verify parsing succeeds with undefined values.",
+            "parentId": "undefined",
+            "updatedAt": "2025-12-21T21:57:30.244Z"
+          },
+          {
+            "id": 4,
+            "title": "Add generated_at timestamp to baseline schema",
+            "description": "Extend the baseline schema to include an optional generated_at ISO timestamp field to support manifest age warnings and stale detection.",
+            "dependencies": [
+              1
+            ],
+            "details": "Update the Baseline type definition:\n```ts\ntype Baseline = {\n  generated_at?: string; // ISO 8601 timestamp, e.g., '2024-01-15T10:30:00Z'\n  /* existing fields */\n};\n```\n\nModify baseline generation logic to populate `generated_at` with the current timestamp when creating or updating baselines. Update serialization to include this field and deserialization to handle its absence gracefully (for v0.4.0 baselines). This timestamp will be used by stale manifest detection to calculate age.",
+            "status": "done",
+            "testStrategy": "Unit tests: verify generated_at is set correctly on new baselines; backward compatibility test: load v0.4.0 baseline without generated_at field and verify it parses with undefined; verify ISO format is correct.",
+            "parentId": "undefined",
+            "updatedAt": "2025-12-21T21:57:31.075Z"
+          },
+          {
+            "id": 5,
+            "title": "Implement backward-compatible serialization/deserialization with defaults",
+            "description": "Ensure all serialization and deserialization logic tolerates missing fields from v0.4.0 baselines and manifests by applying sensible defaults without failing parsing.",
+            "dependencies": [
+              2,
+              3,
+              4
+            ],
+            "details": "Update all parsing/loading functions for config, manifests, and baselines:\n- Config loader: apply default values for all new v0.5.0 fields when absent\n  - orphanDetection.enabled: true\n  - externalApiTracking.enabled: false\n  - sandbox.enabled: false\n  - etc.\n- Manifest loader: treat missing imported_by, database_operations, external_api_calls as undefined (not error)\n- Baseline loader: treat missing generated_at as undefined\n\nAdd validation that logs warnings for deprecated or unknown fields but doesn't fail. Ensure reconcile/install commands work correctly with mixed v0.4.0 and v0.5.0 data. Add migration hints in output when old format is detected.",
+            "status": "done",
+            "testStrategy": "Backward compatibility integration tests: load complete v0.4.0 baseline/manifest fixtures and verify reconcile/install still works; verify no parsing errors; verify defaults are applied correctly; regression tests for existing functionality.",
+            "parentId": "undefined",
+            "updatedAt": "2025-12-21T21:57:31.784Z"
+          }
+        ],
+        "updatedAt": "2025-12-21T21:57:31.784Z"
+      },
+      {
+        "id": "2",
+        "title": "Build reverse dependency graph (imported_by) during scan + persist to CONTEXT.yaml",
+        "description": "Implement F2 by collecting a reverse dependency graph mapping each file to the list of files that import it, and persist that list into each module's CONTEXT.yaml; enable querying \"what imports this file?\".",
+        "details": "- During scan/reconcile, as you already parse imports (for undeclared imports detection), collect edges `importer -> importedTarget`.\n- Resolve imported targets to canonical project-relative paths (same canonicalization used by broken import detection): normalize slashes, resolve index files, resolve TS/TSX extensions.\n- Build map:\n  ```ts\n  const importedBy = new Map<string, Set<string>>(); // key: target file, value: importers\n  for (const file of scannedFiles) {\n    for (const imp of extractImports(file)) {\n      const resolved = resolveImport(file.path, imp.specifier);\n      if (!resolved) continue; // unresolved can be handled by broken import task\n      importedBy.getOrCreate(resolved).add(file.path);\n    }\n  }\n  ```\n- Persist:\n  - For each CONTEXT.yaml (module manifest), add `imported_by` for each file in the module OR store module-level imported_by derived from union (choose the structure aligned with existing manifests; PRD says each CONTEXT.yaml includes imported_by list).\n  - Suggested: module-level `imported_by` = unique importers of any file in module, project-relative.\n- Update baseline generation to include imported_by data.\n- Provide query function/CLI/API:\n  ```ts\n  function whatImports(filePath: string): string[] {\n    return [...(importedBy.get(canon(filePath)) ?? [])].sort();\n  }\n  ```\n- Ensure `node_modules` excluded from scans and graph.\n- Cache importedBy map for reuse by orphan/hot detection.",
+        "testStrategy": "- Unit test: small fixture project with known imports; assert reverse map matches expected.\n- Persistence test: run install/reconcile writes CONTEXT.yaml with imported_by; then reload and verify values.\n- Query test: call `whatImports()` for a target and verify sorted list.\n- Regression test: existing v0.4.0 reconcile output unchanged except for newly added optional fields.",
+        "priority": "high",
+        "dependencies": [
+          "1"
+        ],
+        "status": "done",
+        "subtasks": [
+          {
+            "id": 1,
+            "title": "Implement import edge collection during file scanning",
+            "description": "Extend the existing scan/reconcile process to collect importer -> importedTarget edges while parsing imports, building the foundation for the reverse dependency graph.",
+            "dependencies": [],
+            "details": "During the scan phase where imports are already being parsed for undeclared imports detection, add logic to collect edges. For each scanned file, iterate through extracted imports and store the relationship as `importer -> importedTarget`. Create a data structure to accumulate these edges:\n```ts\nconst importEdges: Array<{importer: string, target: string}> = [];\nfor (const file of scannedFiles) {\n  for (const imp of extractImports(file)) {\n    importEdges.push({importer: file.path, target: imp.specifier});\n  }\n}\n```\nEnsure node_modules are excluded from scanning. This subtask focuses only on raw edge collection before resolution.",
+            "status": "done",
+            "testStrategy": "Unit test with a fixture project containing 3-4 files with known imports. Verify that all import edges are collected correctly. Test that node_modules imports are captured but node_modules files are not scanned.",
+            "updatedAt": "2025-12-21T22:01:31.604Z",
+            "parentId": "undefined"
+          },
+          {
+            "id": 2,
+            "title": "Implement canonical path resolution for import targets",
+            "description": "Build the import resolver that converts import specifiers to canonical project-relative paths, handling relative paths, index files, and TypeScript extensions.",
+            "dependencies": [
+              1
+            ],
+            "details": "Create a resolveImport function that canonicalizes import targets:\n```ts\nfunction resolveImport(importerPath: string, specifier: string): string | null {\n  // 1. Normalize slashes (convert \\\\ to /)\n  // 2. Resolve relative paths (./foo, ../bar) relative to importer\n  // 3. Try extension resolution: path, path.ts, path.tsx, path.js, path.jsx\n  // 4. Try index resolution: path/index.ts, path/index.tsx, path/index.js\n  // 5. Return canonical project-relative path or null if unresolved\n}\n```\nReuse the same canonicalization logic used by broken import detection (Task 3). Handle edge cases like circular references and self-imports. Return null for unresolvable imports (external packages, broken imports).",
+            "status": "done",
+            "testStrategy": "Test resolution of: relative imports (./foo resolves to foo.ts), directory imports (./dir resolves to dir/index.ts), extension-less imports, already-resolved paths. Verify consistent slash normalization across platforms.",
+            "parentId": "undefined",
+            "updatedAt": "2025-12-21T22:01:32.805Z"
+          },
+          {
+            "id": 3,
+            "title": "Build reverse dependency map (importedBy) from resolved edges",
+            "description": "Transform the collected import edges into a reverse dependency map where each file maps to the set of files that import it.",
+            "dependencies": [
+              1,
+              2
+            ],
+            "details": "Using the collected edges and resolver, build the importedBy map:\n```ts\nconst importedBy = new Map<string, Set<string>>();\nfor (const file of scannedFiles) {\n  for (const imp of extractImports(file)) {\n    const resolved = resolveImport(file.path, imp.specifier);\n    if (!resolved) continue; // skip unresolved (handled by broken import task)\n    if (!importedBy.has(resolved)) {\n      importedBy.set(resolved, new Set());\n    }\n    importedBy.get(resolved)!.add(file.path);\n  }\n}\n```\nCache this map for reuse by orphan detection (files with no importers) and hot file detection (files with many importers). Ensure the map uses canonical paths consistently.",
+            "status": "done",
+            "testStrategy": "Create fixture with A imports B, C imports B, D imports A. Verify importedBy.get('B') returns ['A', 'C'], importedBy.get('A') returns ['D']. Test empty set for files with no importers. Verify map is properly cached.",
+            "parentId": "undefined",
+            "updatedAt": "2025-12-21T22:01:34.038Z"
+          },
+          {
+            "id": 4,
+            "title": "Persist imported_by data to CONTEXT.yaml manifests",
+            "description": "Update the manifest generation/persistence logic to include imported_by data in each module's CONTEXT.yaml file.",
+            "dependencies": [
+              3
+            ],
+            "details": "Extend the CONTEXT.yaml schema and writer to include imported_by:\n- For each module manifest, compute module-level imported_by as the union of all importers of any file in the module\n- Store as sorted array of unique project-relative paths\n- Update baseline generation to include imported_by data\n```yaml\n# CONTEXT.yaml structure\nmodule: src/utils\nfiles:\n  - path: src/utils/helpers.ts\n  - path: src/utils/index.ts\nimported_by:\n  - src/components/Button.tsx\n  - src/pages/Home.tsx\n```\nEnsure backward compatibility: existing manifests without imported_by should still load correctly. Handle incremental updates when only some files change.",
+            "status": "done",
+            "testStrategy": "Run install/reconcile on fixture project, verify CONTEXT.yaml contains imported_by field with correct values. Reload manifest and verify data integrity. Test backward compatibility by loading v0.4.0 manifests without imported_by field.",
+            "parentId": "undefined",
+            "updatedAt": "2025-12-21T22:01:35.210Z"
+          },
+          {
+            "id": 5,
+            "title": "Implement whatImports query function and expose via API/CLI",
+            "description": "Create a query function to retrieve all files that import a given file, and expose it through the CLI and programmatic API.",
+            "dependencies": [
+              3,
+              4
+            ],
+            "details": "Implement the query interface:\n```ts\nfunction whatImports(filePath: string): string[] {\n  const canonical = canonicalizePath(filePath);\n  const importers = importedBy.get(canonical) ?? new Set();\n  return [...importers].sort();\n}\n```\nExpose via CLI:\n```bash\ndeca what-imports src/utils/helpers.ts\n# Output:\n# src/components/Button.tsx\n# src/pages/Home.tsx\n```\nExpose via programmatic API for use by other tasks (orphan detection, hot file detection). Handle edge cases: non-existent files, files outside project, files with no importers (return empty array).",
+            "status": "done",
+            "testStrategy": "Call whatImports() for known target file, verify sorted list matches expected importers. Test with file that has no importers (empty array). Test CLI output format. Test error handling for invalid paths.",
+            "parentId": "undefined",
+            "updatedAt": "2025-12-21T22:01:36.449Z"
+          }
+        ],
+        "updatedAt": "2025-12-21T22:01:36.449Z"
+      },
+      {
+        "id": "3",
+        "title": "Implement broken import detection with alias + extension/index resolution",
+        "description": "Implement F3 to detect imports referencing non-existent files, including path aliases and extension/index resolution; report as `broken_import` mismatches with detailed context.",
+        "details": "- Add an import resolver that attempts:\n  - Relative paths (`./`, `../`)\n  - Path aliases like `@/` and `~/` (PRD requires handling). If the codebase already has alias config, reuse it; otherwise implement configurable alias roots (minimally map `@` and `~` to repo root or `src/` as appropriate—if ambiguous, prefer repo root + allow configuration later).\n  - Extension resolution: try `path`, `path.ts`, `path.tsx`, `path.js`, `path.jsx` if applicable; also `path/index.ts`, `path/index.tsx`, etc.\n- For each import specifier extracted from a file:\n  - Skip package imports (e.g., `react`, `lodash`) unless they are expected to be local; focus on file-path-like specifiers.\n  - Resolve to absolute filesystem path candidate list.\n  - If none exists on disk => create mismatch:\n    ```ts\n    mismatches.push({\n      type: 'broken_import',\n      file: importerPath,\n      details: { specifier, resolvedAttempts }\n    })\n    ```\n- Integrate with reconcile summary and exit code.\n- Keep resolution deterministic (ordered attempts, normalized casing where relevant).\n- Exclude `node_modules` from checks.\n- Note: this complements existing undeclared import logic; broken import is about target missing on disk.",
+        "testStrategy": "- Fixtures:\n  - Import missing `./nope` => broken_import.\n  - Import `./foo` where `foo.ts` exists => not broken.\n  - Import `./dir` where `dir/index.ts` exists => not broken.\n  - Alias import `@/utils/x` resolves correctly.\n- Negative test: package import `react` not flagged as broken.\n- Output test: mismatch includes importer path and specifier.\n- Ensure 100% detection for missing files in fixture matrix.",
+        "priority": "high",
+        "dependencies": [
+          "1",
+          "2"
+        ],
+        "status": "done",
+        "subtasks": [],
+        "updatedAt": "2025-12-21T22:03:34.501Z"
+      },
+      {
+        "id": "4",
+        "title": "Implement orphaned file detection using imported_by graph with exclusions and strict-mode behavior",
+        "description": "Implement F1 to detect files never imported by any other file (dead/orphan code), excluding entry points, tests, and node_modules; warn in standard mode and error in strict mode; include orphan count in audit log.",
+        "details": "- Use `importedBy` map from Task 2 and the full scanned file list.\n- Determine candidate set:\n  - Exclude files under `node_modules`.\n  - Exclude test files (pattern-based; at minimum `**/*.test.*`, `**/*.spec.*`, `**/__tests__/**`).\n  - Exclude configured `orphanDetection.excludePatterns` (glob support).\n  - Exclude known entry points:\n    - Explicit examples: `main.ts`, `App.tsx`.\n    - Framework entry points: files under `pages/` and `app/` per config defaults.\n    - If project already has a list of entry points, reuse.\n- Orphan definition:\n  ```ts\n  const orphans = files\n    .filter(isCandidate)\n    .filter(f => (importedBy.get(f.canonPath)?.size ?? 0) === 0);\n  ```\n- Reporting:\n  - Add reconcile output section `orphaned_files`.\n  - Add mismatch entries of type `orphaned_file` for each orphan.\n  - Severity:\n    - Standard mode: warning.\n    - Strict mode OR `orphanDetection.treatAsError`: error (affects exit code).\n- Audit log: add orphan count.\n- Ensure baseline remains backward compatible: orphan detection should operate even if old manifests lack imported_by (rebuild graph during scan).",
+        "testStrategy": "- Fixture with:\n  - `src/unused.ts` not imported anywhere => detected.\n  - `src/main.ts` not imported => excluded.\n  - `src/foo.test.ts` => excluded.\n  - File under `pages/` excluded by default config.\n- Tests for strict vs standard:\n  - Standard: reconcile exit code remains non-failing (if that is current behavior for warnings).\n  - Strict/treatAsError: reconcile fails and marks mismatches as errors.\n- Audit log test: orphan count recorded.",
+        "priority": "high",
+        "dependencies": [
+          "1",
+          "2"
+        ],
+        "status": "done",
+        "subtasks": [],
+        "updatedAt": "2025-12-21T22:06:32.543Z"
+      },
+      {
+        "id": "5",
+        "title": "Implement hot file detection (high coupling) and optional approval hook",
+        "description": "Implement F4 to identify high-coupling files with `imported_by.length >= hotFileThreshold` (default 5), list in reconcile output, highlight in baseline, and optionally gate modifications behind an approval mechanism (warning by default).",
+        "details": "- Compute hot files from reverse dependency graph:\n  ```ts\n  const threshold = config.hotFileThreshold ?? 5;\n  const hot = files\n    .map(f => ({ file: f, count: importedBy.get(f)?.size ?? 0 }))\n    .filter(x => x.count >= threshold)\n    .sort((a,b) => b.count - a.count);\n  ```\n- Output:\n  - Add `hot_files` list to reconcile results with importer counts.\n  - Persist in baseline (e.g., store imported_by lists already; hot status can be derived, but PRD says “highlighted in baseline” so include `hot: true` marker or a baseline summary section).\n- Optional approval for hot file modifications:\n  - Since PRD is open question, implement as a warning-only default.\n  - Add a config flag (if existing config system supports it) like `requireHotFileApproval?: boolean` with default false; if present and true, produce mismatch type `hot_file_modified` when a hot file changed in session compared to baseline.\n- Avoid false positives by excluding node_modules/test files similar to orphan detection.",
+        "testStrategy": "- Fixture where one module is imported by 5+ files => appears in hot list.\n- Config test: threshold override to 2 changes hot set.\n- If approval hook implemented:\n  - Simulate baseline vs current hash difference on a hot file => `hot_file_modified` mismatch when gating enabled.\n  - Ensure warning-only when gating disabled.\n- Baseline highlight test: baseline includes marker/summary for hot files or derivable data.",
+        "priority": "medium",
+        "dependencies": [
+          "1",
+          "2"
+        ],
+        "status": "done",
+        "subtasks": [],
+        "updatedAt": "2025-12-21T22:10:32.402Z"
+      },
+      {
+        "id": "6",
+        "title": "Detect stale manifests referencing missing files on disk",
+        "description": "Implement F5 to flag manifests whose `module.path` or listed `module.files[]` no longer exist on disk; report as `stale_manifest` mismatches and suggest running `install`.",
+        "details": "- During reconcile, iterate manifests (CONTEXT.yaml or equivalent):\n  - Check `manifest.module.path` exists.\n  - For each path in `manifest.module.files[]`, check existence.\n- For missing entries, create mismatch:\n  ```ts\n  mismatches.push({\n    type: 'stale_manifest',\n    file: manifestPath,\n    details: { missingPaths: [...] , suggestion: 'Run deca install' }\n  })\n  ```\n- Ensure checks ignore `node_modules`.\n- If a manifest is missing entirely, keep current behavior (not specified), but stale manifest is specifically about manifest referencing missing files.\n- Add to reconcile summary counts and exit behavior (treat as error in strict mode if that is consistent with existing DECA strict handling).",
+        "testStrategy": "- Create fixture manifest listing a file that has been deleted => stale_manifest detected.\n- Manifest.module.path missing => detected.\n- Ensure existing manifests with all files present do not trigger.\n- Output test includes suggestion to run `install`.",
+        "priority": "medium",
+        "dependencies": [
+          "1"
+        ],
+        "status": "done",
+        "subtasks": [],
+        "updatedAt": "2025-12-21T22:12:11.977Z"
+      },
+      {
+        "id": "7",
+        "title": "Implement database operation tracking (Supabase) + SSOT duplicate detection",
+        "description": "Implement F6 to extract Supabase database operations (`.rpc`, `.from`, `.invoke`) per file using configured regex patterns; store results in manifest; detect duplicates across files as SSOT violations.",
+        "details": "- Extraction:\n  - Use configured regex patterns from `config.databaseTracking.patterns`.\n  - For each scanned source file content (TS/JS), run regex globally and capture group 1.\n  - Deduplicate per file.\n  ```ts\n  function extractDbOps(text: string, patterns): DatabaseOps {\n    return {\n      rpc: matchAll(patterns.rpc, text),\n      table: matchAll(patterns.table, text),\n      invoke: matchAll(patterns.invoke, text)\n    };\n  }\n  ```\n- Storage:\n  - Add `database_operations` to the owning manifest (module) OR per-file record inside manifest (whichever matches existing architecture). If module-level, store map `{ [filePath]: DatabaseOps }` to preserve per-file requirement.\n- SSOT duplicate detection:\n  - Build global index across files:\n    - Key examples: `rpc:name`, `table:tableName`, `invoke:functionName`\n  - If the same key appears in >1 file, emit `ssot_violation` with list of file paths.\n  ```ts\n  const index = new Map<string, string[]>();\n  for (file of files) for (op of ops(file)) index[key(op)].push(file);\n  for (k, files of index) if (files.length>1) mismatches.push({type:'ssot_violation', details:{kind:k, files}})\n  ```\n- Enable/disable via `databaseTracking.enabled` (default true per config snippet).\n- Include database operations summary in reconcile output (counts and top duplicates).",
+        "testStrategy": "- Fixture with code containing `.rpc('do_thing')`, `.from('users')`, `.invoke('edgeFn')` => extracted correctly.\n- Config regex test: custom patterns still work.\n- SSOT test: same `.from('users')` in two files => `ssot_violation` emitted with both file paths.\n- Ensure no tracking when `databaseTracking.enabled=false`.",
+        "priority": "medium",
+        "dependencies": [
+          "1"
+        ],
+        "status": "done",
+        "subtasks": [],
+        "updatedAt": "2025-12-21T22:14:16.195Z"
+      },
+      {
+        "id": "8",
+        "title": "Implement external API tracking with configurable patterns + SSOT duplicate detection",
+        "description": "Implement F7 to detect external API calls per file using configurable regex patterns (e.g., Stripe/OpenAI), store in manifest under `external_api_calls`, and detect duplicates across files as SSOT violations.",
+        "details": "- Load `externalApiTracking.patterns`: array of `{ name, pattern }`.\n- For each file, for each pattern, run regex (global) against content:\n  - Store matches (e.g., matched substrings or captured groups if pattern uses them; PRD doesn’t mandate captures—store matched strings).\n  ```ts\n  function extractExternalCalls(text, patterns) {\n    return patterns\n      .map(p => ({ name: p.name, matches: matchAll(p.pattern, text) }))\n      .filter(x => x.matches.length>0);\n  }\n  ```\n- Persist under manifest: `external_api_calls` per file (preferred) or module-level aggregated.\n- SSOT duplicates:\n  - Define duplicate key as `${name}:${match}` (or `${name}` if no specific match available).\n  - If the same key appears across multiple files, emit `ssot_violation`.\n- Enable/disable via `externalApiTracking.enabled` (default false per PRD).\n- Include external API summary in reconcile output when enabled.",
+        "testStrategy": "- Fixture containing `https://api.stripe.com` string => detected under Stripe.\n- Fixture containing `api.openai.com` => detected under OpenAI.\n- Disabled-by-default test: no extraction when enabled=false.\n- SSOT test: same Stripe endpoint string in two files => `ssot_violation` lists both.",
+        "priority": "low",
+        "dependencies": [
+          "1"
+        ],
+        "status": "done",
+        "subtasks": [],
+        "updatedAt": "2025-12-21T22:16:36.375Z"
+      },
+      {
+        "id": "9",
+        "title": "Add sandbox mode session lifecycle using git worktree with directory copy fallback",
+        "description": "Implement F8 sandbox mode: start session in isolated workspace, provide review diff, and allow merge/discard with auto-cleanup; prefer git worktree method with fallback to directory copy.",
+        "details": "- Add session APIs:\n  - `startSession({ sandbox: true })`\n  - `reviewSandbox()`\n  - `mergeSandbox()`\n  - `discardSandbox()`\n- Workspace creation:\n  - If `config.sandbox.method === 'worktree'` and `.git` exists and `git` available:\n    - Create unique branch name `deca-session-${timestamp}-${rand}`\n    - `git worktree add .deca_sandbox -b <branch>`\n  - Else fallback:\n    - Create `.deca_sandbox` directory.\n    - Copy repo contents excluding `node_modules`, `.git`, and `.deca_sandbox`.\n    - Pseudocode:\n      ```ts\n      copyDir(root, sandbox, { exclude: ['node_modules','/.git','/.deca_sandbox'] })\n      ```\n- Ensure AI is given sandbox path for operations (update session context / working directory).\n- reviewSandbox:\n  - Worktree: run `git -C .deca_sandbox diff` against base (or `git diff` from root using worktree path) to show changes.\n  - Fallback: `diff -r` (or implement a lightweight file hash diff) excluding node_modules.\n- mergeSandbox:\n  - Worktree: from root, merge the worktree branch into current branch (fast-forward or normal merge). If merge conflicts, surface error.\n    - `git merge deca-session-XXX`\n  - Fallback: copy changed files back to root (prefer three-way merge not required by PRD; keep simple copy) while excluding `.git`.\n- discardSandbox:\n  - Worktree: `git worktree remove .deca_sandbox` and delete branch.\n  - Fallback: delete `.deca_sandbox`.\n- Auto-cleanup:\n  - On session end, if `config.sandbox.autoCleanup === true`, call discard unless already merged.\n- Safety:\n  - Never run destructive operations in root when sandbox enabled.\n  - Ensure `.deca_sandbox` is gitignored (if DECA manages ignore rules) or documented output path.",
+        "testStrategy": "- Integration tests (skip if git unavailable, but cover fallback):\n  - startSession creates `.deca_sandbox`.\n  - Make a change in sandbox; reviewSandbox returns diff containing change.\n  - mergeSandbox applies change to original.\n  - discardSandbox removes sandbox and does not change original.\n- Worktree path test (when git available in CI): verify `git worktree list` contains sandbox.\n- Auto-cleanup test: end session removes sandbox when enabled.",
+        "priority": "low",
+        "dependencies": [
+          "1"
+        ],
+        "status": "done",
+        "subtasks": [
+          {
+            "id": 1,
+            "title": "Implement sandbox workspace creation with git worktree and directory copy fallback",
+            "description": "Create the core sandbox workspace initialization logic that supports both git worktree method (preferred) and directory copy fallback when git is unavailable or not configured.",
+            "dependencies": [],
+            "details": "Implement workspace creation logic:\n1. Check if `config.sandbox.method === 'worktree'` and `.git` exists and `git` command is available\n2. For git worktree method:\n   - Generate unique branch name: `deca-session-${timestamp}-${rand}`\n   - Execute `git worktree add .deca_sandbox -b <branch>`\n   - Store branch name in session context for later merge/cleanup\n3. For fallback method:\n   - Create `.deca_sandbox` directory\n   - Implement `copyDir(root, sandbox, { exclude: ['node_modules', '/.git', '/.deca_sandbox'] })`\n   - Use recursive directory traversal with exclusion pattern matching\n4. Return sandbox path and method used for session context\n5. Ensure `.deca_sandbox` is added to `.gitignore` if DECA manages ignore rules",
+            "status": "pending",
+            "testStrategy": "Test git worktree creation with valid git repo; test fallback triggers when git unavailable; verify exclusion patterns work correctly for node_modules, .git, .deca_sandbox; verify unique branch naming with timestamp and random suffix",
+            "parentId": "undefined"
+          },
+          {
+            "id": 2,
+            "title": "Implement startSession API with sandbox mode support",
+            "description": "Extend the session API to support sandbox mode initialization, updating session context to use the sandbox workspace path for all AI operations.",
+            "dependencies": [
+              1
+            ],
+            "details": "Implement `startSession({ sandbox: true })` API:\n1. Accept sandbox option in session start parameters\n2. When sandbox=true, invoke workspace creation from subtask 1\n3. Update session context to set working directory to `.deca_sandbox` path\n4. Store sandbox metadata in session state:\n   - `sandboxPath`: absolute path to sandbox\n   - `sandboxMethod`: 'worktree' or 'fallback'\n   - `sandboxBranch`: branch name (if worktree method)\n   - `sandboxActive`: boolean flag\n5. Ensure all subsequent AI operations receive sandbox path\n6. Add safety check to prevent destructive operations in root when sandbox enabled\n7. Return session object with sandbox status information",
+            "status": "pending",
+            "testStrategy": "Test startSession with sandbox=true creates .deca_sandbox directory; verify session context points to sandbox path; test that AI operations receive correct working directory; verify safety flags are set correctly",
+            "parentId": "undefined"
+          },
+          {
+            "id": 3,
+            "title": "Implement reviewSandbox API for diff generation",
+            "description": "Create the reviewSandbox API that generates and returns a diff of changes made in the sandbox workspace compared to the original codebase.",
+            "dependencies": [
+              2
+            ],
+            "details": "Implement `reviewSandbox()` API:\n1. Check if sandbox session is active, throw error if not\n2. For git worktree method:\n   - Run `git -C .deca_sandbox diff` against base branch\n   - Alternatively use `git diff` from root using worktree path\n   - Parse and format git diff output for display\n3. For fallback method:\n   - Implement `diff -r` comparison between root and sandbox\n   - Or implement lightweight file hash diff:\n     - Walk both directories, compute file hashes\n     - Compare hashes to identify added/modified/deleted files\n     - Generate unified diff format for changed files\n   - Exclude node_modules from comparison\n4. Return structured diff result with:\n   - List of changed files\n   - Diff content per file\n   - Summary statistics (files changed, insertions, deletions)",
+            "status": "pending",
+            "testStrategy": "Make a change in sandbox; verify reviewSandbox returns diff containing the change; test both worktree and fallback diff methods; verify node_modules exclusion; test with added, modified, and deleted files",
+            "parentId": "undefined"
+          },
+          {
+            "id": 4,
+            "title": "Implement mergeSandbox and discardSandbox APIs",
+            "description": "Create the mergeSandbox API to apply sandbox changes to the main workspace and discardSandbox API to clean up the sandbox without applying changes.",
+            "dependencies": [
+              2,
+              3
+            ],
+            "details": "Implement `mergeSandbox()` API:\n1. For git worktree method:\n   - From root, execute `git merge deca-session-XXX` to merge worktree branch\n   - Handle fast-forward and normal merge scenarios\n   - Detect and surface merge conflicts as errors with details\n   - On success, clean up worktree and branch\n2. For fallback method:\n   - Copy changed files from sandbox back to root\n   - Exclude `.git` directory from copy\n   - Use simple overwrite (no three-way merge per PRD)\n   - Delete sandbox directory after successful copy\n3. Update session state to mark sandbox as merged\n\nImplement `discardSandbox()` API:\n1. For git worktree method:\n   - Execute `git worktree remove .deca_sandbox`\n   - Delete the sandbox branch: `git branch -D deca-session-XXX`\n2. For fallback method:\n   - Recursively delete `.deca_sandbox` directory\n3. Update session state to clear sandbox metadata\n4. Ensure no changes are applied to root",
+            "status": "pending",
+            "testStrategy": "Test mergeSandbox applies changes to original workspace correctly; test discardSandbox removes sandbox without changing original; test merge conflict detection and error surfacing; verify branch cleanup after worktree operations; test fallback copy-back excludes .git",
+            "parentId": "undefined"
+          },
+          {
+            "id": 5,
+            "title": "Implement auto-cleanup and safety mechanisms for sandbox lifecycle",
+            "description": "Add automatic cleanup on session end when configured, and implement safety mechanisms to prevent destructive operations on the root workspace while sandbox is active.",
+            "dependencies": [
+              4
+            ],
+            "details": "Implement auto-cleanup mechanism:\n1. On session end event, check `config.sandbox.autoCleanup === true`\n2. If sandbox is active and not already merged:\n   - Automatically call discardSandbox()\n   - Log cleanup action for user awareness\n3. Handle cleanup errors gracefully (log but don't fail session end)\n\nImplement safety mechanisms:\n1. Add middleware/guard to intercept file operations\n2. When sandbox is active, validate all write operations target sandbox path\n3. Block any destructive operations (delete, overwrite) targeting root workspace\n4. Throw descriptive error if root modification attempted during sandbox session\n5. Add `isSandboxActive()` utility for checking sandbox state\n6. Ensure `.deca_sandbox` path is documented and optionally added to .gitignore\n\nSession lifecycle integration:\n1. Register cleanup handler on session start\n2. Track sandbox state transitions (created -> active -> merged/discarded)\n3. Emit events for sandbox lifecycle changes for observability",
+            "status": "pending",
+            "testStrategy": "Test auto-cleanup triggers on session end when configured; verify cleanup doesn't run if already merged; test safety guard blocks root modifications during sandbox; verify error messages are descriptive; test cleanup error handling doesn't crash session end; integration test full lifecycle: start -> modify -> review -> merge/discard -> cleanup",
+            "parentId": "undefined"
+          }
+        ],
+        "updatedAt": "2025-12-21T22:19:21.268Z"
+      },
+      {
+        "id": "10",
+        "title": "Enhance reconcile output: consolidate new checks, add summary + exit code logic + manifest age warning",
+        "description": "Implement F10 and F9 by consolidating all new detections into `reconcile()` output with counts and appropriate exit code behavior; add baseline `generated_at` tracking and warn when older than configured max age.",
+        "details": "- Manifest age warning (F9):\n  - Ensure baseline writer sets `generated_at = new Date().toISOString()`.\n  - During reconcile:\n    - Read baseline `generated_at`; if missing (old baseline), do not warn.\n    - If present, compute age hours; if `ageHours > (config.maxManifestAge ?? 24)`, emit warning with suggestion to run `install`.\n- Reconcile output consolidation (F10):\n  - Output sections include existing checks plus:\n    - Orphaned files\n    - Broken imports\n    - Hot files\n    - Stale manifests\n    - Database operations summary\n    - External API summary (when enabled)\n    - SSOT violations\n  - Add a summary block with counts per mismatch type.\n  - Ensure `reconcile()` returns structured data (JSON) that includes these arrays and summary.\n- Exit code logic:\n  - If any error-severity issues exist, non-zero exit.\n  - Orphans: warning in standard, error in strict or treatAsError.\n  - Broken imports: treat as error (P1 critical) unless existing DECA strictness model differs; align with current behavior by mapping to error severity.\n  - SSOT violations: PRD open question; default to warning but include config hook to treat as error if DECA already supports strict mode escalation.\n- Include `broken_import` mismatch type with `file path + broken import` details.\n- Keep backward compatibility: old baselines without imported_by/generated_at do not crash; features compute from scan.\n- Ensure audit log updated with orphan count and new counts where applicable.",
+        "testStrategy": "- End-to-end reconcile on fixture repo containing:\n  - 1 orphan, 1 broken import, 1 hot file, 1 stale manifest, 1 db SSOT duplicate.\n  - Assert output includes each section and summary counts match.\n- Manifest age tests:\n  - Baseline generated_at older than max => warning present.\n  - No generated_at => no warning.\n- Exit code tests:\n  - Broken import causes non-zero.\n  - Orphan causes zero in standard, non-zero in strict/treatAsError.\n- Regression suite: run existing 122+ tests; ensure all pass; add new tests targeting 150+ total per PRD success criteria.",
+        "priority": "medium",
+        "dependencies": [
+          "2",
+          "3",
+          "4",
+          "5",
+          "6",
+          "7",
+          "8",
+          "9"
+        ],
+        "status": "done",
+        "subtasks": [],
+        "updatedAt": "2025-12-21T22:21:22.653Z"
+      }
+    ],
+    "metadata": {
+      "version": "1.0.0",
+      "lastModified": "2025-12-21T22:21:22.653Z",
+      "taskCount": 10,
+      "completedCount": 10,
+      "tags": [
+        "master"
+      ]
+    }
+  }
+}

@@ -383,6 +383,180 @@ The slight increase is due to additional security checks. The overhead is neglig
 
 ---
 
+## Roadmap: v0.5.0 Code Intelligence
+
+Building on v0.4.0's security foundation, v0.5.0 will introduce advanced code intelligence features:
+
+### Planned Features
+
+#### F1: Orphan Detection
+Identify files never imported by any other module (dead code detection).
+
+```typescript
+// Example output in reconcile result
+{
+  "orphanedFiles": [
+    "src/utils/deprecated-helper.ts",
+    "src/components/OldButton.tsx"
+  ],
+  "orphanCount": 2
+}
+```
+
+**Use Case:** Detect AI "slop" - code generated from scratch instead of reusing existing modules.
+
+#### F2: Reverse Dependency Graph (`imported_by`)
+Track which files depend on each module, enabling impact analysis.
+
+```yaml
+# Enhanced CONTEXT.yaml
+module:
+  path: src/utils/auth.ts
+  imports:
+    - ./helpers
+  imported_by:           # NEW
+    - ../features/login
+    - ../features/signup
+    - ../middleware/protect
+```
+
+**Use Case:** Identify high-impact files that require extra review when modified.
+
+#### F3: Broken Import Detection
+Catch imports referencing non-existent files before runtime.
+
+```typescript
+// Detected as 'broken_import' mismatch
+import { helper } from './missing-file';  // ❌ File doesn't exist
+```
+
+**Use Case:** Prevent AI from referencing deleted or renamed files.
+
+#### F4: Hot File Detection
+Flag files with high coupling (5+ dependents) for careful review.
+
+```typescript
+// Reconcile warning
+{
+  "hotFiles": [
+    { "file": "src/utils/helpers.ts", "dependents": 12 },
+    { "file": "src/components/Button.tsx", "dependents": 8 }
+  ]
+}
+```
+
+**Use Case:** AI changes to hot files have high blast radius - require extra scrutiny.
+
+#### F5: Database Operation Tracking
+Track Supabase/database operations per file for Single Source of Truth enforcement.
+
+```yaml
+# Enhanced CONTEXT.yaml
+module:
+  path: src/features/auth/login.ts
+  database_operations:   # NEW
+    rpc: ["authenticate_user", "log_login"]
+    tables: ["users", "sessions"]
+    edge_functions: []
+```
+
+**Use Case:** Detect duplicate database calls across files (SSOT violation).
+
+#### F6: Sandbox Mode
+Isolate AI changes in a separate workspace for safe review.
+
+```
+┌─────────────────────────────────────────────────────────────┐
+│                    Sandbox Workflow                         │
+├─────────────────────────────────────────────────────────────┤
+│                                                             │
+│  ┌─────────────┐    ┌─────────────┐    ┌─────────────┐     │
+│  │   Start     │───▶│   Create    │───▶│   AI Works  │     │
+│  │   Session   │    │   Worktree  │    │  in Sandbox │     │
+│  └─────────────┘    └─────────────┘    └──────┬──────┘     │
+│                                               │             │
+│  ┌─────────────┐    ┌─────────────┐    ┌──────▼──────┐     │
+│  │   Cleanup   │◀───│   Merge or  │◀───│   Review    │     │
+│  │   Worktree  │    │   Discard   │    │   Changes   │     │
+│  └─────────────┘    └─────────────┘    └─────────────┘     │
+│                                                             │
+└─────────────────────────────────────────────────────────────┘
+```
+
+**Implementation:** Git worktrees for efficiency, fallback to directory copy.
+
+### New Mismatch Types (v0.5.0)
+
+```typescript
+export type MismatchType = 
+  // Existing (v0.4.0)
+  | 'undeclared_import'
+  | 'unused_declaration'
+  | 'missing_in_code'
+  | 'manifest_tampered'
+  | 'baseline_tampered'
+  | 'uncovered_file'
+  | 'boundary_violation'
+  | 'dangerous_pattern'
+  // NEW (v0.5.0)
+  | 'orphaned_file'          // Dead code
+  | 'broken_import'          // Missing target
+  | 'hot_file_modified'      // High-impact change
+  | 'stale_manifest'         // Outdated manifest
+  | 'ssot_violation';        // Duplicate db/api calls
+```
+
+### Configuration (v0.5.0)
+
+```json
+{
+  // Existing v0.4.0 options
+  "securityLevel": "standard",
+  "importExtraction": "ast",
+  
+  // NEW v0.5.0 options
+  "orphanDetection": {
+    "enabled": true,
+    "excludePatterns": ["**/pages/**", "**/app/**"],
+    "treatAsError": false
+  },
+  "hotFileThreshold": 5,
+  "databaseTracking": {
+    "enabled": true,
+    "patterns": {
+      "rpc": "\\.rpc\\(['\"`]([^'\"`]+)['\"`]",
+      "table": "\\.from\\(['\"`]([^'\"`]+)['\"`]"
+    }
+  },
+  "sandbox": {
+    "enabled": false,
+    "method": "worktree",
+    "autoCleanup": true
+  }
+}
+```
+
+### v0.5.0 Goals
+
+| Goal | Success Metric |
+|------|----------------|
+| Detect AI Slop | 95% of orphaned files detected |
+| Enforce Single Source of Truth | Track all database/API calls |
+| Improve Code Quality | Identify hot files and broken imports |
+| Reduce Bugs | Catch broken imports before runtime |
+| Safe AI Review | Sandbox mode prevents accidental damage |
+
+### Timeline
+
+| Phase | Features | Target |
+|-------|----------|--------|
+| Phase 1 | Orphan, Reverse Graph, Broken Import | Q1 2026 |
+| Phase 2 | Hot Files, Stale Manifests | Q1 2026 |
+| Phase 3 | Database/API Tracking | Q2 2026 |
+| Phase 4 | Sandbox Mode | Q2 2026 |
+
+---
+
 ## Conclusion
 
 DECA v0.4.0 achieves the security goals identified by independent audits:

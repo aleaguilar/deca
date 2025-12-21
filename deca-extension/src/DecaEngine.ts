@@ -72,7 +72,7 @@ export class DecaEngine {
   }
 
   /**
-   * Merge user config with defaults
+   * Merge user config with defaults, handling nested objects
    */
   mergeConfig(defaults: DecaConfig, user: Partial<DecaConfig>): DecaConfig {
     return {
@@ -83,7 +83,29 @@ export class DecaEngine {
       // v0.4.0 security options
       securityLevel: user.securityLevel || defaults.securityLevel,
       importExtraction: user.importExtraction || defaults.importExtraction,
-      requireFullCoverage: user.requireFullCoverage !== undefined ? user.requireFullCoverage : defaults.requireFullCoverage
+      requireFullCoverage: user.requireFullCoverage !== undefined ? user.requireFullCoverage : defaults.requireFullCoverage,
+      // v0.5.0 options - merge nested objects
+      orphanDetection: user.orphanDetection 
+        ? { ...defaults.orphanDetection, ...user.orphanDetection }
+        : defaults.orphanDetection,
+      hotFileThreshold: user.hotFileThreshold ?? defaults.hotFileThreshold,
+      maxManifestAge: user.maxManifestAge ?? defaults.maxManifestAge,
+      databaseTracking: user.databaseTracking
+        ? { 
+            enabled: user.databaseTracking.enabled ?? defaults.databaseTracking?.enabled ?? false,
+            patterns: {
+              rpc: user.databaseTracking.patterns?.rpc ?? defaults.databaseTracking?.patterns?.rpc ?? '',
+              table: user.databaseTracking.patterns?.table ?? defaults.databaseTracking?.patterns?.table ?? '',
+              invoke: user.databaseTracking.patterns?.invoke ?? defaults.databaseTracking?.patterns?.invoke ?? ''
+            }
+          }
+        : defaults.databaseTracking,
+      externalApiTracking: user.externalApiTracking
+        ? { ...defaults.externalApiTracking, ...user.externalApiTracking }
+        : defaults.externalApiTracking,
+      sandbox: user.sandbox
+        ? { ...defaults.sandbox, ...user.sandbox }
+        : defaults.sandbox
     };
   }
 
@@ -136,6 +158,583 @@ export class DecaEngine {
     
     return false;
   }
+
+  // --------------------------------------------------------------------------
+  // IMPORT RESOLUTION (v0.5.0)
+  // --------------------------------------------------------------------------
+
+  /**
+   * Resolve an import specifier to a canonical project-relative path.
+   * Returns null if the import cannot be resolved (external package or broken).
+   */
+  resolveImport(importerPath: string, specifier: string, workspacePath: string): string | null {
+    // Skip external packages (no . or @ prefix that's not an alias)
+    if (!specifier.startsWith('.') && !specifier.startsWith('@/') && !specifier.startsWith('~/')) {
+      return null;
+    }
+
+    const importerDir = path.dirname(importerPath);
+    let targetPath: string;
+
+    // Handle path aliases
+    if (specifier.startsWith('@/')) {
+      targetPath = specifier.replace('@/', 'src/');
+    } else if (specifier.startsWith('~/')) {
+      targetPath = specifier.replace('~/', 'src/');
+    } else {
+      // Resolve relative path
+      targetPath = path.normalize(path.join(importerDir, specifier));
+    }
+
+    // Normalize slashes
+    targetPath = targetPath.replace(/\\/g, '/');
+
+    // Try to resolve the actual file
+    const resolved = this.resolveFilePath(targetPath, workspacePath);
+    return resolved;
+  }
+
+  /**
+   * Resolve a path to an actual file, trying extensions and index files.
+   */
+  private resolveFilePath(targetPath: string, workspacePath: string): string | null {
+    const extensions = ['.ts', '.tsx', '.js', '.jsx'];
+    const fullBase = path.join(workspacePath, targetPath);
+
+    // 1. Try exact path (already has extension)
+    if (fs.existsSync(fullBase) && fs.statSync(fullBase).isFile()) {
+      return targetPath;
+    }
+
+    // 2. Try adding extensions
+    for (const ext of extensions) {
+      const withExt = fullBase + ext;
+      if (fs.existsSync(withExt) && fs.statSync(withExt).isFile()) {
+        return targetPath + ext;
+      }
+    }
+
+    // 3. Try index files (if target is a directory or doesn't exist)
+    for (const ext of extensions) {
+      const indexPath = path.join(fullBase, `index${ext}`);
+      if (fs.existsSync(indexPath) && fs.statSync(indexPath).isFile()) {
+        return path.join(targetPath, `index${ext}`).replace(/\\/g, '/');
+      }
+    }
+
+    // Could not resolve
+    return null;
+  }
+
+  /**
+   * Build the reverse dependency graph (importedBy map).
+   * Maps each file to the list of files that import it.
+   */
+  buildImportedByGraph(workspacePath: string): Map<string, Set<string>> {
+    const importedBy = new Map<string, Set<string>>();
+    const modules = this.scanModules(workspacePath);
+    const config = this.loadConfig(workspacePath);
+    const useAST = config.importExtraction === 'ast';
+
+    for (const mod of modules) {
+      const fullPath = path.join(workspacePath, mod.path);
+      const imports = useAST 
+        ? this.extractImportsAST(fullPath) 
+        : this.extractImports(fullPath);
+
+      for (const specifier of imports) {
+        const resolved = this.resolveImport(mod.path, specifier, workspacePath);
+        if (resolved) {
+          if (!importedBy.has(resolved)) {
+            importedBy.set(resolved, new Set());
+          }
+          importedBy.get(resolved)!.add(mod.path);
+        }
+      }
+    }
+
+    return importedBy;
+  }
+
+  /**
+   * Query: Get all files that import a given file.
+   */
+  whatImports(filePath: string, workspacePath: string): string[] {
+    const importedBy = this.buildImportedByGraph(workspacePath);
+    const normalized = filePath.replace(/\\/g, '/');
+    const importers = importedBy.get(normalized);
+    return importers ? [...importers].sort() : [];
+  }
+
+  /**
+   * Convert importedBy Map to a plain object for serialization.
+   */
+  importedByToObject(importedBy: Map<string, Set<string>>): Record<string, string[]> {
+    const obj: Record<string, string[]> = {};
+    for (const [file, importers] of importedBy) {
+      obj[file] = [...importers].sort();
+    }
+    return obj;
+  }
+
+  /**
+   * Detect broken imports (imports that reference non-existent files).
+   * Returns an array of broken import findings.
+   */
+  detectBrokenImports(workspacePath: string): Array<{
+    file: string;
+    specifier: string;
+    resolvedAttempts: string[];
+  }> {
+    const brokenImports: Array<{
+      file: string;
+      specifier: string;
+      resolvedAttempts: string[];
+    }> = [];
+
+    const modules = this.scanModules(workspacePath);
+    const config = this.loadConfig(workspacePath);
+    const useAST = config.importExtraction === 'ast';
+
+    for (const mod of modules) {
+      const fullPath = path.join(workspacePath, mod.path);
+      const imports = useAST 
+        ? this.extractImportsAST(fullPath) 
+        : this.extractImports(fullPath);
+
+      for (const specifier of imports) {
+        // Skip external packages
+        if (!specifier.startsWith('.') && !specifier.startsWith('@/') && !specifier.startsWith('~/')) {
+          continue;
+        }
+
+        const resolved = this.resolveImport(mod.path, specifier, workspacePath);
+        
+        if (resolved === null) {
+          // Build list of attempted resolutions for debugging
+          const resolvedAttempts = this.getResolutionAttempts(mod.path, specifier);
+          
+          brokenImports.push({
+            file: mod.path,
+            specifier,
+            resolvedAttempts
+          });
+        }
+      }
+    }
+
+    return brokenImports;
+  }
+
+  /**
+   * Detect orphaned files (files not imported by any other file).
+   * Returns list of orphaned file paths.
+   */
+  detectOrphanedFiles(workspacePath: string): string[] {
+    const config = this.loadConfig(workspacePath);
+    const orphanConfig = config.orphanDetection;
+    
+    // If orphan detection is disabled, return empty
+    if (orphanConfig?.enabled === false) {
+      return [];
+    }
+
+    const modules = this.scanModules(workspacePath);
+    const importedBy = this.buildImportedByGraph(workspacePath);
+    const excludePatterns = orphanConfig?.excludePatterns || [];
+    
+    // Default test file patterns to exclude
+    const testPatterns = [
+      '**/*.test.ts',
+      '**/*.test.tsx',
+      '**/*.spec.ts',
+      '**/*.spec.tsx',
+      '**/__tests__/**',
+      '**/__mocks__/**'
+    ];
+
+    const orphans: string[] = [];
+
+    for (const mod of modules) {
+      const filePath = mod.path;
+      
+      // Check if excluded by configured patterns
+      const isExcluded = excludePatterns.some(pattern => 
+        this.matchGlob(filePath, pattern)
+      );
+      if (isExcluded) continue;
+
+      // Check if it's a test file
+      const isTestFile = testPatterns.some(pattern => 
+        this.matchGlob(filePath, pattern)
+      );
+      if (isTestFile) continue;
+
+      // Check if it has any importers
+      const importers = importedBy.get(filePath);
+      if (!importers || importers.size === 0) {
+        orphans.push(filePath);
+      }
+    }
+
+    return orphans.sort();
+  }
+
+  /**
+   * Extract database operations from file content using configured patterns.
+   */
+  extractDatabaseOperations(
+    content: string, 
+    patterns: { rpc: string; table: string; invoke: string }
+  ): { rpc: string[]; table: string[]; invoke: string[] } {
+    const matchAll = (pattern: string, text: string): string[] => {
+      try {
+        const regex = new RegExp(pattern, 'g');
+        const matches: string[] = [];
+        let match;
+        while ((match = regex.exec(text)) !== null) {
+          if (match[1]) {
+            matches.push(match[1]);
+          }
+        }
+        return [...new Set(matches)]; // Deduplicate
+      } catch {
+        return [];
+      }
+    };
+
+    return {
+      rpc: matchAll(patterns.rpc, content),
+      table: matchAll(patterns.table, content),
+      invoke: matchAll(patterns.invoke, content)
+    };
+  }
+
+  /**
+   * Build database operations map for all files in workspace.
+   */
+  buildDatabaseOperationsMap(workspacePath: string): Map<string, { rpc: string[]; table: string[]; invoke: string[] }> {
+    const config = this.loadConfig(workspacePath);
+    const dbTracking = config.databaseTracking;
+    
+    if (!dbTracking?.enabled) {
+      return new Map();
+    }
+
+    const patterns = dbTracking.patterns;
+    const modules = this.scanModules(workspacePath);
+    const opsMap = new Map<string, { rpc: string[]; table: string[]; invoke: string[] }>();
+
+    for (const mod of modules) {
+      const fullPath = path.join(workspacePath, mod.path);
+      try {
+        const content = fs.readFileSync(fullPath, 'utf-8');
+        const ops = this.extractDatabaseOperations(content, patterns);
+        
+        // Only store if there are any operations
+        if (ops.rpc.length > 0 || ops.table.length > 0 || ops.invoke.length > 0) {
+          opsMap.set(mod.path, ops);
+        }
+      } catch {
+        // Skip unreadable files
+      }
+    }
+
+    return opsMap;
+  }
+
+  /**
+   * Detect SSOT violations - same database operations used in multiple files.
+   */
+  detectSSOTViolations(workspacePath: string): Array<{
+    operationType: 'rpc' | 'table' | 'invoke';
+    operationName: string;
+    files: string[];
+  }> {
+    const opsMap = this.buildDatabaseOperationsMap(workspacePath);
+    const violations: Array<{
+      operationType: 'rpc' | 'table' | 'invoke';
+      operationName: string;
+      files: string[];
+    }> = [];
+
+    // Build index of operation -> files
+    const index = new Map<string, string[]>();
+    
+    for (const [filePath, ops] of opsMap) {
+      for (const rpc of ops.rpc) {
+        const key = `rpc:${rpc}`;
+        if (!index.has(key)) index.set(key, []);
+        index.get(key)!.push(filePath);
+      }
+      for (const table of ops.table) {
+        const key = `table:${table}`;
+        if (!index.has(key)) index.set(key, []);
+        index.get(key)!.push(filePath);
+      }
+      for (const invoke of ops.invoke) {
+        const key = `invoke:${invoke}`;
+        if (!index.has(key)) index.set(key, []);
+        index.get(key)!.push(filePath);
+      }
+    }
+
+    // Find duplicates
+    for (const [key, files] of index) {
+      if (files.length > 1) {
+        const [type, name] = key.split(':');
+        violations.push({
+          operationType: type as 'rpc' | 'table' | 'invoke',
+          operationName: name,
+          files: files.sort()
+        });
+      }
+    }
+
+    return violations.sort((a, b) => 
+      `${a.operationType}:${a.operationName}`.localeCompare(`${b.operationType}:${b.operationName}`)
+    );
+  }
+
+  /**
+   * Detect stale manifests (manifests referencing files that no longer exist).
+   * Returns list of stale manifest findings.
+   */
+  detectStaleManifests(workspacePath: string): Array<{
+    manifestPath: string;
+    missingPaths: string[];
+  }> {
+    const staleManifests: Array<{
+      manifestPath: string;
+      missingPaths: string[];
+    }> = [];
+
+    const contextFiles = this.findContextFiles(workspacePath);
+
+    for (const manifestFullPath of contextFiles) {
+      try {
+        const manifestContent = fs.readFileSync(manifestFullPath, 'utf-8');
+        const manifest = this.parseYaml(manifestContent) as ParsedManifest;
+        const manifestRelPath = path.relative(workspacePath, manifestFullPath).replace(/\\/g, '/');
+        const missingPaths: string[] = [];
+
+        // Check module.path
+        if (manifest.module?.path) {
+          const modulePath = manifest.module.path.replace(/\/$/, ''); // Remove trailing slash
+          const fullModulePath = path.join(workspacePath, modulePath);
+          
+          // For directory-scoped manifests, check if directory exists
+          // For file-scoped manifests, check if file exists
+          const scope = this.getManifestScope(manifest);
+          if (scope === 'directory') {
+            if (!fs.existsSync(fullModulePath) || !fs.statSync(fullModulePath).isDirectory()) {
+              missingPaths.push(modulePath);
+            }
+          } else {
+            if (!fs.existsSync(fullModulePath)) {
+              missingPaths.push(modulePath);
+            }
+          }
+        }
+
+        // Check module.files[]
+        if (manifest.module?.files && Array.isArray(manifest.module.files)) {
+          const basePath = manifest.module?.path?.replace(/\/$/, '') || '';
+          
+          for (const file of manifest.module.files) {
+            const filePath = basePath ? path.join(basePath, file) : file;
+            const fullFilePath = path.join(workspacePath, filePath);
+            
+            if (!fs.existsSync(fullFilePath)) {
+              missingPaths.push(filePath.replace(/\\/g, '/'));
+            }
+          }
+        }
+
+        if (missingPaths.length > 0) {
+          staleManifests.push({
+            manifestPath: manifestRelPath,
+            missingPaths
+          });
+        }
+      } catch {
+        // Skip manifests that can't be parsed
+      }
+    }
+
+    return staleManifests;
+  }
+
+  /**
+   * Extract external API calls from file content using configured patterns.
+   */
+  extractExternalApiCalls(
+    content: string,
+    patterns: Array<{ name: string; pattern: string }>
+  ): Array<{ name: string; matches: string[] }> {
+    const results: Array<{ name: string; matches: string[] }> = [];
+
+    for (const { name, pattern } of patterns) {
+      try {
+        const regex = new RegExp(pattern, 'g');
+        const matches: string[] = [];
+        let match;
+        while ((match = regex.exec(content)) !== null) {
+          // Use captured group if available, otherwise full match
+          matches.push(match[1] || match[0]);
+        }
+        if (matches.length > 0) {
+          results.push({
+            name,
+            matches: [...new Set(matches)] // Deduplicate
+          });
+        }
+      } catch {
+        // Skip invalid patterns
+      }
+    }
+
+    return results;
+  }
+
+  /**
+   * Build external API calls map for all files in workspace.
+   */
+  buildExternalApiCallsMap(workspacePath: string): Map<string, Array<{ name: string; matches: string[] }>> {
+    const config = this.loadConfig(workspacePath);
+    const apiTracking = config.externalApiTracking;
+    
+    if (!apiTracking?.enabled) {
+      return new Map();
+    }
+
+    const patterns = apiTracking.patterns;
+    const modules = this.scanModules(workspacePath);
+    const apiMap = new Map<string, Array<{ name: string; matches: string[] }>>();
+
+    for (const mod of modules) {
+      const fullPath = path.join(workspacePath, mod.path);
+      try {
+        const content = fs.readFileSync(fullPath, 'utf-8');
+        const calls = this.extractExternalApiCalls(content, patterns);
+        
+        if (calls.length > 0) {
+          apiMap.set(mod.path, calls);
+        }
+      } catch {
+        // Skip unreadable files
+      }
+    }
+
+    return apiMap;
+  }
+
+  /**
+   * Detect SSOT violations for external API calls.
+   */
+  detectExternalApiSSOTViolations(workspacePath: string): Array<{
+    apiName: string;
+    endpoint: string;
+    files: string[];
+  }> {
+    const apiMap = this.buildExternalApiCallsMap(workspacePath);
+    const violations: Array<{
+      apiName: string;
+      endpoint: string;
+      files: string[];
+    }> = [];
+
+    // Build index of api:endpoint -> files
+    const index = new Map<string, string[]>();
+    
+    for (const [filePath, apiCalls] of apiMap) {
+      for (const { name, matches } of apiCalls) {
+        for (const match of matches) {
+          const key = `${name}:${match}`;
+          if (!index.has(key)) index.set(key, []);
+          index.get(key)!.push(filePath);
+        }
+      }
+    }
+
+    // Find duplicates
+    for (const [key, files] of index) {
+      if (files.length > 1) {
+        const [apiName, ...endpointParts] = key.split(':');
+        violations.push({
+          apiName,
+          endpoint: endpointParts.join(':'),
+          files: files.sort()
+        });
+      }
+    }
+
+    return violations.sort((a, b) => 
+      `${a.apiName}:${a.endpoint}`.localeCompare(`${b.apiName}:${b.endpoint}`)
+    );
+  }
+
+  /**
+   * Detect hot files (files imported by many other files).
+   * Returns list of hot files with their importer count.
+   */
+  detectHotFiles(workspacePath: string): Array<{ file: string; importerCount: number }> {
+    const config = this.loadConfig(workspacePath);
+    const threshold = config.hotFileThreshold ?? 5;
+    const importedBy = this.buildImportedByGraph(workspacePath);
+    
+    const hotFiles: Array<{ file: string; importerCount: number }> = [];
+    
+    for (const [file, importers] of importedBy) {
+      if (importers.size >= threshold) {
+        hotFiles.push({
+          file,
+          importerCount: importers.size
+        });
+      }
+    }
+    
+    // Sort by importer count descending
+    return hotFiles.sort((a, b) => b.importerCount - a.importerCount);
+  }
+
+  /**
+   * Get list of paths we tried when resolving an import (for error messages).
+   */
+  private getResolutionAttempts(importerPath: string, specifier: string): string[] {
+    const attempts: string[] = [];
+    const importerDir = path.dirname(importerPath);
+    const extensions = ['.ts', '.tsx', '.js', '.jsx'];
+    
+    let targetPath: string;
+
+    if (specifier.startsWith('@/')) {
+      targetPath = specifier.replace('@/', 'src/');
+    } else if (specifier.startsWith('~/')) {
+      targetPath = specifier.replace('~/', 'src/');
+    } else {
+      targetPath = path.normalize(path.join(importerDir, specifier)).replace(/\\/g, '/');
+    }
+
+    // Exact path
+    attempts.push(targetPath);
+    
+    // With extensions
+    for (const ext of extensions) {
+      attempts.push(targetPath + ext);
+    }
+    
+    // Index files
+    for (const ext of extensions) {
+      attempts.push(path.join(targetPath, `index${ext}`).replace(/\\/g, '/'));
+    }
+
+    return attempts;
+  }
+
+  // --------------------------------------------------------------------------
+  // EXCLUSION METHODS
+  // --------------------------------------------------------------------------
 
   /**
    * Check if a file path should be excluded
@@ -886,20 +1485,36 @@ export class DecaEngine {
     }
     
     // Create baseline (v2.3.0 format with coverage and signature)
+    // Build reverse dependency graph (v0.5.0)
+    const importedByMap = this.buildImportedByGraph(workspacePath);
+    const importedBy = this.importedByToObject(importedByMap);
+    
+    // Detect hot files (files with many dependents)
+    const hotFileThreshold = config.hotFileThreshold ?? 5;
+    const hotFiles = [...importedByMap.entries()]
+      .filter(([_, importers]) => importers.size >= hotFileThreshold)
+      .map(([file]) => file)
+      .sort();
+
     const baseline: BaselineData = {
-      version: '2.3.0',
+      version: BASELINE_VERSION_CURRENT,
       createdAt: new Date().toISOString(),
+      generatedAt: new Date().toISOString(),  // v0.5.0: Track generation time
       config: { ...config, sourceRoots: existingRoots },
       counts: {
         modules: modules.length,
         issues: issueCount,
         manifests: Object.keys(manifestHashes).length,
-        features: featureCount
+        features: featureCount,
+        hotFiles: hotFiles.length  // v0.5.0
       },
       findings,
       modules: modules.map(m => m.path),
       manifestHashes,
-      manifestCoverage
+      manifestCoverage,
+      // v0.5.0 fields
+      importedBy,
+      hotFiles
     };
     
     // Save with integrity protection (v0.4.0)
@@ -1478,6 +2093,322 @@ Example: \`[${sessionId}] feat: add user dashboard\`
   }
 
   // --------------------------------------------------------------------------
+  // SANDBOX MODE (v0.5.0)
+  // --------------------------------------------------------------------------
+
+  /**
+   * Check if git is available and the workspace is a git repository.
+   */
+  private isGitAvailable(workspacePath: string): boolean {
+    try {
+      execSync('git --version', { stdio: 'ignore' });
+      return fs.existsSync(path.join(workspacePath, '.git'));
+    } catch {
+      return false;
+    }
+  }
+
+  /**
+   * Create a sandbox workspace for isolated development.
+   */
+  async createSandbox(workspacePath: string): Promise<{ path: string; method: 'worktree' | 'copy'; branch?: string }> {
+    const config = this.loadConfig(workspacePath);
+    const sandboxConfig = config.sandbox;
+    const sandboxPath = path.join(workspacePath, '.deca_sandbox');
+    
+    // Clean up any existing sandbox
+    if (fs.existsSync(sandboxPath)) {
+      fs.rmSync(sandboxPath, { recursive: true, force: true });
+    }
+
+    const useWorktree = sandboxConfig?.method === 'worktree' && this.isGitAvailable(workspacePath);
+    
+    if (useWorktree) {
+      // Create git worktree
+      const timestamp = Date.now();
+      const rand = Math.random().toString(36).substring(2, 8);
+      const branchName = `deca-session-${timestamp}-${rand}`;
+      
+      try {
+        execSync(`git worktree add "${sandboxPath}" -b ${branchName}`, {
+          cwd: workspacePath,
+          stdio: 'ignore'
+        });
+        
+        return { path: sandboxPath, method: 'worktree', branch: branchName };
+      } catch {
+        // Fall back to copy if worktree fails
+      }
+    }
+
+    // Fallback: Copy directory
+    this.copyDirectory(workspacePath, sandboxPath, [
+      'node_modules',
+      '.git',
+      '.deca_sandbox',
+      'DECA_BASELINE.json',
+      '.deca_session.json'
+    ]);
+
+    return { path: sandboxPath, method: 'copy' };
+  }
+
+  /**
+   * Copy a directory recursively, excluding specified patterns.
+   */
+  private copyDirectory(src: string, dest: string, exclude: string[]): void {
+    fs.mkdirSync(dest, { recursive: true });
+    
+    const entries = fs.readdirSync(src, { withFileTypes: true });
+    
+    for (const entry of entries) {
+      const srcPath = path.join(src, entry.name);
+      const destPath = path.join(dest, entry.name);
+      
+      // Check exclusions
+      if (exclude.some(ex => entry.name === ex || srcPath.includes(ex))) {
+        continue;
+      }
+      
+      if (entry.isDirectory()) {
+        this.copyDirectory(srcPath, destPath, exclude);
+      } else {
+        fs.copyFileSync(srcPath, destPath);
+      }
+    }
+  }
+
+  /**
+   * Get diff of changes in sandbox compared to original.
+   */
+  async reviewSandbox(workspacePath: string): Promise<{ changedFiles: string[]; diff: string }> {
+    const sandboxPath = path.join(workspacePath, '.deca_sandbox');
+    
+    if (!fs.existsSync(sandboxPath)) {
+      throw new Error('No active sandbox found');
+    }
+
+    // Check if it's a git worktree
+    const isWorktree = fs.existsSync(path.join(sandboxPath, '.git'));
+    
+    if (isWorktree) {
+      try {
+        const diff = execSync('git diff HEAD', {
+          cwd: sandboxPath,
+          encoding: 'utf-8',
+          maxBuffer: 10 * 1024 * 1024
+        });
+        
+        const changedFiles = execSync('git diff HEAD --name-only', {
+          cwd: sandboxPath,
+          encoding: 'utf-8'
+        }).trim().split('\n').filter(Boolean);
+        
+        return { changedFiles, diff };
+      } catch {
+        // Fall through to manual diff
+      }
+    }
+
+    // Manual diff for copy method
+    const changedFiles: string[] = [];
+    const diffs: string[] = [];
+    
+    const compareDir = (dir: string, relPath: string = '') => {
+      const entries = fs.readdirSync(dir, { withFileTypes: true });
+      
+      for (const entry of entries) {
+        if (entry.name === 'node_modules' || entry.name === '.git') continue;
+        
+        const sandboxFile = path.join(dir, entry.name);
+        const originalFile = path.join(workspacePath, relPath, entry.name);
+        const relativePath = path.join(relPath, entry.name).replace(/\\/g, '/');
+        
+        if (entry.isDirectory()) {
+          compareDir(sandboxFile, relativePath);
+        } else {
+          // Compare files
+          const sandboxContent = fs.readFileSync(sandboxFile, 'utf-8');
+          
+          if (!fs.existsSync(originalFile)) {
+            changedFiles.push(relativePath);
+            diffs.push(`+++ ${relativePath} (new file)`);
+          } else {
+            const originalContent = fs.readFileSync(originalFile, 'utf-8');
+            if (sandboxContent !== originalContent) {
+              changedFiles.push(relativePath);
+              diffs.push(`--- ${relativePath}\n+++ ${relativePath} (modified)`);
+            }
+          }
+        }
+      }
+    };
+    
+    compareDir(sandboxPath);
+    
+    return { changedFiles, diff: diffs.join('\n\n') };
+  }
+
+  /**
+   * Merge sandbox changes back to the original workspace.
+   */
+  async mergeSandbox(workspacePath: string): Promise<{ mergedFiles: string[] }> {
+    const sandboxPath = path.join(workspacePath, '.deca_sandbox');
+    
+    if (!fs.existsSync(sandboxPath)) {
+      throw new Error('No active sandbox found');
+    }
+
+    const { changedFiles } = await this.reviewSandbox(workspacePath);
+    
+    // Check if it's a git worktree
+    const sessionPath = path.join(workspacePath, '.deca_sandbox_session.json');
+    let sandboxSession: { method: 'worktree' | 'copy'; branch?: string } | null = null;
+    
+    if (fs.existsSync(sessionPath)) {
+      sandboxSession = JSON.parse(fs.readFileSync(sessionPath, 'utf-8'));
+    }
+    
+    if (sandboxSession?.method === 'worktree' && sandboxSession.branch) {
+      try {
+        // Merge the worktree branch
+        execSync(`git merge ${sandboxSession.branch}`, {
+          cwd: workspacePath,
+          stdio: 'inherit'
+        });
+        
+        // Clean up worktree
+        execSync(`git worktree remove "${sandboxPath}"`, {
+          cwd: workspacePath,
+          stdio: 'ignore'
+        });
+        
+        // Delete branch
+        execSync(`git branch -D ${sandboxSession.branch}`, {
+          cwd: workspacePath,
+          stdio: 'ignore'
+        });
+      } catch (err: any) {
+        throw new Error(`Merge failed: ${err.message}`);
+      }
+    } else {
+      // Copy method: copy changed files back
+      for (const file of changedFiles) {
+        const sandboxFile = path.join(sandboxPath, file);
+        const targetFile = path.join(workspacePath, file);
+        
+        if (fs.existsSync(sandboxFile)) {
+          fs.mkdirSync(path.dirname(targetFile), { recursive: true });
+          fs.copyFileSync(sandboxFile, targetFile);
+        }
+      }
+      
+      // Clean up sandbox
+      fs.rmSync(sandboxPath, { recursive: true, force: true });
+    }
+    
+    // Clean up session file
+    if (fs.existsSync(sessionPath)) {
+      fs.unlinkSync(sessionPath);
+    }
+    
+    this.appendAuditLog(workspacePath, {
+      timestamp: new Date().toISOString(),
+      operation: 'sandbox_merge',
+      result: 'pass',
+      details: { mergedFiles: changedFiles.length }
+    });
+    
+    return { mergedFiles: changedFiles };
+  }
+
+  /**
+   * Discard sandbox without applying changes.
+   */
+  async discardSandbox(workspacePath: string): Promise<void> {
+    const sandboxPath = path.join(workspacePath, '.deca_sandbox');
+    const sessionPath = path.join(workspacePath, '.deca_sandbox_session.json');
+    
+    if (!fs.existsSync(sandboxPath)) {
+      return; // Nothing to discard
+    }
+
+    let sandboxSession: { method: 'worktree' | 'copy'; branch?: string } | null = null;
+    
+    if (fs.existsSync(sessionPath)) {
+      sandboxSession = JSON.parse(fs.readFileSync(sessionPath, 'utf-8'));
+    }
+    
+    if (sandboxSession?.method === 'worktree' && sandboxSession.branch) {
+      try {
+        // Remove worktree
+        execSync(`git worktree remove "${sandboxPath}" --force`, {
+          cwd: workspacePath,
+          stdio: 'ignore'
+        });
+        
+        // Delete branch
+        execSync(`git branch -D ${sandboxSession.branch}`, {
+          cwd: workspacePath,
+          stdio: 'ignore'
+        });
+      } catch {
+        // Force delete if worktree commands fail
+        fs.rmSync(sandboxPath, { recursive: true, force: true });
+      }
+    } else {
+      // Just delete the directory
+      fs.rmSync(sandboxPath, { recursive: true, force: true });
+    }
+    
+    // Clean up session file
+    if (fs.existsSync(sessionPath)) {
+      fs.unlinkSync(sessionPath);
+    }
+    
+    this.appendAuditLog(workspacePath, {
+      timestamp: new Date().toISOString(),
+      operation: 'sandbox_discard',
+      result: 'pass',
+      details: {}
+    });
+  }
+
+  /**
+   * Start a session with optional sandbox mode.
+   */
+  async startSessionWithSandbox(workspacePath: string, useSandbox: boolean = false): Promise<SessionInfo & { sandbox?: { path: string; method: string } }> {
+    const session = await this.startSession(workspacePath);
+    
+    if (useSandbox) {
+      const config = this.loadConfig(workspacePath);
+      if (!config.sandbox?.enabled) {
+        throw new Error('Sandbox mode is not enabled in configuration');
+      }
+      
+      const sandbox = await this.createSandbox(workspacePath);
+      
+      // Save sandbox session info
+      fs.writeFileSync(
+        path.join(workspacePath, '.deca_sandbox_session.json'),
+        JSON.stringify(sandbox, null, 2)
+      );
+      
+      this.appendAuditLog(workspacePath, {
+        timestamp: new Date().toISOString(),
+        operation: 'sandbox_create',
+        sessionId: session.id,
+        result: 'pass',
+        details: { method: sandbox.method, branch: sandbox.branch }
+      });
+      
+      return { ...session, sandbox: { path: sandbox.path, method: sandbox.method } };
+    }
+    
+    return session;
+  }
+
+  // --------------------------------------------------------------------------
   // RECONCILE
   // --------------------------------------------------------------------------
 
@@ -1681,6 +2612,154 @@ Example: \`[${sessionId}] feat: add user dashboard\`
           } else {
             warnings.push(`Uncovered file: ${mod.path}`);
           }
+        }
+      }
+    }
+
+    // SECURITY CHECK 4: Manifest age warning (v0.5.0)
+    if (securityLevel !== 'legacy') {
+      const baselinePath = path.join(workspacePath, 'DECA_BASELINE.json');
+      if (fs.existsSync(baselinePath)) {
+        try {
+          const baseline = JSON.parse(fs.readFileSync(baselinePath, 'utf-8')) as BaselineData;
+          if (baseline.generatedAt) {
+            const generatedAt = new Date(baseline.generatedAt);
+            const now = new Date();
+            const ageHours = (now.getTime() - generatedAt.getTime()) / (1000 * 60 * 60);
+            const maxAge = config.maxManifestAge ?? 24;
+            
+            if (ageHours > maxAge) {
+              warnings.push(`Baseline is ${Math.floor(ageHours)} hours old (max: ${maxAge}h). Consider running 'deca install' to refresh.`);
+            }
+          }
+        } catch {
+          // Ignore baseline read errors
+        }
+      }
+    }
+
+    // SECURITY CHECK 5: Detect broken imports (v0.5.0)
+    const brokenImports = this.detectBrokenImports(workspacePath);
+    for (const broken of brokenImports) {
+      mismatches.push({
+        file: broken.file,
+        type: 'broken_import',
+        details: `Import "${broken.specifier}" references non-existent file. Tried: ${broken.resolvedAttempts.slice(0, 3).join(', ')}`
+      });
+    }
+
+    // SECURITY CHECK 6: Detect orphaned files (v0.5.0)
+    // Skip in legacy mode to maintain backward compatibility
+    const orphanConfig = config.orphanDetection;
+    if (securityLevel !== 'legacy' && orphanConfig?.enabled !== false) {
+      const orphanedFiles = this.detectOrphanedFiles(workspacePath);
+      const treatAsError = securityLevel === 'strict' || orphanConfig?.treatAsError;
+      
+      for (const orphan of orphanedFiles) {
+        if (treatAsError) {
+          mismatches.push({
+            file: orphan,
+            type: 'orphaned_file',
+            details: `File is not imported by any other module (potential dead code)`
+          });
+        } else {
+          warnings.push(`Orphaned file: ${orphan} - not imported by any other module`);
+        }
+      }
+    }
+
+    // SECURITY CHECK 7: Detect stale manifests (v0.5.0)
+    if (securityLevel !== 'legacy') {
+      const staleManifests = this.detectStaleManifests(workspacePath);
+      
+      for (const stale of staleManifests) {
+        const missingList = stale.missingPaths.slice(0, 3).join(', ');
+        const moreCount = stale.missingPaths.length > 3 ? ` (+${stale.missingPaths.length - 3} more)` : '';
+        
+        if (securityLevel === 'strict') {
+          mismatches.push({
+            file: stale.manifestPath,
+            type: 'stale_manifest',
+            details: `Manifest references missing files: ${missingList}${moreCount}. Run 'deca install' to regenerate.`
+          });
+        } else {
+          warnings.push(`Stale manifest: ${stale.manifestPath} references missing files: ${missingList}${moreCount}`);
+        }
+      }
+    }
+
+    // SECURITY CHECK 8: Detect SSOT violations - duplicate database operations (v0.5.0)
+    if (securityLevel !== 'legacy' && config.databaseTracking?.enabled) {
+      const ssotViolations = this.detectSSOTViolations(workspacePath);
+      
+      for (const violation of ssotViolations) {
+        const filesList = violation.files.slice(0, 3).join(', ');
+        const moreCount = violation.files.length > 3 ? ` (+${violation.files.length - 3} more)` : '';
+        
+        if (securityLevel === 'strict') {
+          mismatches.push({
+            file: violation.files[0],
+            type: 'ssot_violation',
+            details: `${violation.operationType}("${violation.operationName}") used in multiple files: ${filesList}${moreCount}. Consider centralizing.`
+          });
+        } else {
+          warnings.push(`SSOT: ${violation.operationType}("${violation.operationName}") in ${violation.files.length} files: ${filesList}${moreCount}`);
+        }
+      }
+    }
+
+    // SECURITY CHECK 9: Detect external API SSOT violations (v0.5.0)
+    if (securityLevel !== 'legacy' && config.externalApiTracking?.enabled) {
+      const apiViolations = this.detectExternalApiSSOTViolations(workspacePath);
+      
+      for (const violation of apiViolations) {
+        const filesList = violation.files.slice(0, 3).join(', ');
+        const moreCount = violation.files.length > 3 ? ` (+${violation.files.length - 3} more)` : '';
+        
+        if (securityLevel === 'strict') {
+          mismatches.push({
+            file: violation.files[0],
+            type: 'ssot_violation',
+            details: `${violation.apiName} API endpoint "${violation.endpoint}" used in multiple files: ${filesList}${moreCount}. Consider centralizing.`
+          });
+        } else {
+          warnings.push(`SSOT: ${violation.apiName} API ("${violation.endpoint}") in ${violation.files.length} files: ${filesList}${moreCount}`);
+        }
+      }
+    }
+
+    // SECURITY CHECK 10: Hot file modification warning (v0.5.0)
+    // Check if any hot files have been modified
+    if (securityLevel !== 'legacy') {
+      const baselinePath = path.join(workspacePath, 'DECA_BASELINE.json');
+      if (fs.existsSync(baselinePath)) {
+        try {
+          const baseline = JSON.parse(fs.readFileSync(baselinePath, 'utf-8')) as BaselineData;
+          const hotFilesFromBaseline = baseline.hotFiles || [];
+          
+          if (hotFilesFromBaseline.length > 0) {
+            // Check each hot file for modifications
+            for (const hotFile of hotFilesFromBaseline) {
+              const fullPath = path.join(workspacePath, hotFile);
+              if (fs.existsSync(fullPath)) {
+                // Check if the file's content hash has changed
+                const currentHash = this.hashFile(fullPath);
+                const baselineModules = baseline.modules || [];
+                
+                // If this hot file was in the baseline and its hash changed
+                // we should warn about it
+                const importedBy = this.buildImportedByGraph(workspacePath);
+                const importerCount = importedBy.get(hotFile)?.size || 0;
+                
+                if (importerCount >= (config.hotFileThreshold ?? 5)) {
+                  // Still a hot file - add info to warnings
+                  warnings.push(`Hot file: ${hotFile} (${importerCount} dependents) - changes may have wide impact`);
+                }
+              }
+            }
+          }
+        } catch {
+          // Ignore baseline read errors - handled elsewhere
         }
       }
     }

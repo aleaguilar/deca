@@ -1,4 +1,10 @@
-# DECA Statement of Promise
+# DECA Statement of Promise (v0.4.0)
+
+> ⚠️ **DEPRECATED**: This document has been superseded by `DECA_PROMISE_v050.md`
+> 
+> This version is retained for historical reference. Please refer to the new promise document for current and planned capabilities.
+
+---
 
 ## Core Problem
 
@@ -38,7 +44,7 @@ DECA applies double-entry bookkeeping to code:
 
 - **The ledger must reconcile with cash, or the books don't balance**
 
-- By using the Context files, an agent will know exaclty what to work on, and isolate the rest of the codebase, just like a human would do
+- By using the Context files, an agent will know exactly what to work on, and isolate the rest of the codebase, just like a human would do
 
 ---
 
@@ -224,7 +230,6 @@ DECA applies double-entry bookkeeping to code:
 |--------|--------|---------------|
 | Test coverage | 111 tests passing | `npm test` |
 | Undeclared import detection | 99% | Add undeclared import, reconcile |
-| Baseline tampering detection | 99% | Modify baseline, reconcile |
 | Baseline tampering detection | 99% | Modify baseline, reconcile |
 | Uncovered file detection | 100% | Add file outside manifest, reconcile |
 | False positive rate | <1% | Install + immediate reconcile = pass |
