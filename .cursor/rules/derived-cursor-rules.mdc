@@ -638,3 +638,13 @@ Before making changes:
 
 After changes, I will run 'deca reconcile' to verify.
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+We're working under DECA (Double-Entry Coding Architecture).
+
+Before making changes:
+1. Read CONTEXT.yaml in the affected directory
+2. Verify imports you need are declared in dependencies
+3. If adding new imports, tell me and I'll update the manifest
+
+After changes, I will run 'deca reconcile' to verify.
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
