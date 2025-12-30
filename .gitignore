@@ -8,6 +8,7 @@ dist/
 # DECA runtime files
 .deca_session.json
 .deca_audit.json
+.deca/audits/
 
 # OS files
 .DS_Store

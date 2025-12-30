@@ -28,6 +28,16 @@ import * as fs from 'fs';
 import * as path from 'path';
 import { execSync } from 'child_process';
 
+// Safe JSON parse helper to prevent crashes on malformed output
+function safeJsonParse<T>(json: string, fallback: T, context: string): T {
+  try {
+    return JSON.parse(json) as T;
+  } catch (error) {
+    console.warn(`[WARN] Failed to parse JSON from ${context}:`, error instanceof Error ? error.message : error);
+    return fallback;
+  }
+}
+
 // ============================================================================
 // TYPES
 // ============================================================================
@@ -521,7 +531,7 @@ function runMadge(workspacePath: string): { graph: Record<string, string[]>, ava
       `npx madge --json .`,
       { cwd: workspacePath, stdio: 'pipe', timeout: 60000 }
     );
-    return { graph: JSON.parse(result.toString()), available: true };
+    return { graph: safeJsonParse<Record<string, string[]>>(result.toString(), {}, 'madge'), available: true };
   } catch (e) {
     // Fallback: try each source root
     for (const root of CONFIG.sourceRoots) {
@@ -531,7 +541,7 @@ function runMadge(workspacePath: string): { graph: Record<string, string[]>, ava
             `npx madge --json ${root}`,
             { cwd: workspacePath, stdio: 'pipe', timeout: 60000 }
           );
-          return { graph: JSON.parse(result.toString()), available: true };
+          return { graph: safeJsonParse<Record<string, string[]>>(result.toString(), {}, 'madge fallback'), available: true };
         } catch {
           continue;
         }
@@ -557,7 +567,7 @@ function runMadgeDepends(filePath: string, workspacePath: string): string[] {
       `npx madge --depends "${relativePath}" --json ${sourceRoot}`,
       { cwd: workspacePath, stdio: 'pipe', timeout: 30000 }
     );
-    return JSON.parse(result.toString()) as string[];
+    return safeJsonParse<string[]>(result.toString(), [], 'madge depends');
   } catch {
     return [];
   }

@@ -1,371 +1,253 @@
-# DECA Adoption SOP (Standard Operating Procedure)
+# DECA Workflow
 
-> **Purpose:** Build muscle memory for DECA-assisted development through consistent, repeatable process.
-
----
-
-## The DECA Rhythm
-
-Every coding session follows this rhythm:
-
-```
-┌─────────────────────────────────────────────────────────────────┐
-│                    THE DECA RHYTHM                              │
-├─────────────────────────────────────────────────────────────────┤
-│                                                                 │
-│   START  ──▶  WORK  ──▶  CHECK  ──▶  COMMIT  ──▶  END          │
-│     │          │          │           │           │             │
-│  reconcile   update    reconcile    include     reconcile       │
-│             CONTEXT                 session ID   --strict       │
-│                                                                 │
-└─────────────────────────────────────────────────────────────────┘
-```
-
-**Mantra:** *"Reconcile before you start, reconcile before you commit."*
+> The simplest path: **Start → Work → Commit → End**
 
 ---
 
-## Quick Reference Card
-
-Print this and keep it visible:
+## Daily Flow
 
 ```
-╔═══════════════════════════════════════════════════════════════╗
-║                 DECA DAILY CHECKLIST                          ║
-╠═══════════════════════════════════════════════════════════════╣
-║                                                               ║
-║  ▢ START SESSION                                              ║
-║    $ deca reconcile                                           ║
-║    $ deca start --description "What I'm working on"           ║
-║                                                               ║
-║  ▢ DURING WORK                                                ║
-║    - New file? → Update CONTEXT.yaml                          ║
-║    - New import? → Add to dependencies                        ║
-║    - New export? → Add to exports                             ║
-║                                                               ║
-║  ▢ BEFORE COMMIT                                              ║
-║    $ deca reconcile                                           ║
-║    $ git commit -m "feat: ... (session: XXXXXX)"              ║
-║                                                               ║
-║  ▢ END SESSION                                                ║
-║    $ deca reconcile --strict                                  ║
-║    $ deca end                                                 ║
-║                                                               ║
-╚═══════════════════════════════════════════════════════════════╝
+┌──────────────────────────────────────────────────────────────┐
+│                                                              │
+│   deca start    →    work    →    git commit    →   deca end │
+│       │                │              │                │     │
+│   auto-close       auto-reconcile  auto-reconcile   close    │
+│   show tasks       on save         pre-commit       & log    │
+│                                                              │
+└──────────────────────────────────────────────────────────────┘
 ```
 
 ---
 
-## Phase 1: START SESSION
+## 1. START SESSION
 
-### Step 1.1: Check Current State
 ```bash
-deca reconcile
+deca start
 ```
 
-**Expected output:**
+**What happens automatically:**
+- Closes any existing session
+- Runs reconcile to check current state  
+- Creates session ID (e.g., `20241230_1430_A7B2`)
+- Shows pending tasks from Taskmaster (if enabled)
+
+**Example output:**
 ```
-✓ RECONCILIATION PASSED
-  Modules verified: All
+Starting DECA session...
+  Closing previous session...
+  Checking current state...
+✓ Session started: 20251230_1430_A7B2
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+  Session ID: 20251230_1430_A7B2
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+📋 Pending Tasks:
+  #22 [HIGH  ] Fix SQL injection vulnerability
+  #23 [MEDIUM] Refactor large files
+  
+  → task-master next  (see recommended)
+
+📋 Copy this to your AI agent:
+  DECA session active. Before changes:
+  1. Read CONTEXT.yaml in affected directories
+  2. Update dependencies/exports when adding imports
+  Session: 20251230_1430_A7B2
 ```
 
-**If it fails:** Fix the issues before starting new work.
-
-### Step 1.2: Start Tracked Session
-```bash
-deca start --description "Add user authentication feature"
+**Then tell your AI agent:**
 ```
-
-**This creates:**
-- Session ID (e.g., `20241229_143052_A7B2`)
-- Session snapshot for comparison
-- DEV_LOG entry (if enabled)
-
-### Step 1.3: Copy the Session Prompt
-
-Use this prompt to brief your AI agent:
-
-```
-━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-DECA SESSION START PROMPT — Copy this to your AI assistant
-━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-
-We're working under DECA (Double-Entry Coding Architecture).
-
-Session ID: [paste from deca start output]
-Goal: [describe what you want to accomplish]
-
-Before making changes:
-1. Read CONTEXT.yaml in the affected directory
-2. Verify imports you need are declared in dependencies
-3. If adding new imports, tell me and I'll update the manifest
-
-After making changes, I will run `deca reconcile` to verify claims.
-
-Let's begin.
-━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+DECA session started. Read CONTEXT.yaml before making changes.
+Session: [paste ID]
+Goal: [what you want to build]
 ```
 
 ---
 
-## Phase 2: DURING WORK
+## 2. WORK
 
-### The DECA Rules
+Just code. DECA handles the rest:
 
-#### Rule 1: New File → Update Manifest
-```yaml
-# If you create src/features/auth/login.ts
-# Update src/features/auth/CONTEXT.yaml:
+| Action | DECA Auto-Response |
+|--------|-------------------|
+| Save file | Auto-reconcile (VS Code extension) |
+| New import | AI should update CONTEXT.yaml |
+| New export | AI should update CONTEXT.yaml |
+| Database change | Prompt: "Run `deca impact` first" |
 
-module:
-  files:
-    - login.ts  # ADD THIS
-```
-
-#### Rule 2: New Import → Declare Dependency
-```yaml
-# If login.ts imports from ../utils/crypto
-# Add to CONTEXT.yaml:
-
-dependencies:
-  internal:
-    - ../utils/crypto  # ADD THIS
-```
-
-#### Rule 3: New Export → Declare Export
-```yaml
-# If login.ts exports loginUser function
-# Add to CONTEXT.yaml:
-
-exports:
-  - loginUser  # ADD THIS
-```
-
-### Mid-Session Check
-Run periodically while working:
-```bash
-deca reconcile
-```
-
-This catches drift early.
+**If reconcile fails:** Fix manifest or code, then continue.
 
 ---
 
-## Phase 3: BEFORE COMMIT
+## 3. COMMIT
 
-### Step 3.1: Verify Claims
 ```bash
-deca reconcile
+git add .
+git commit -m "feat: description"
 ```
 
-**Must pass before committing.**
-
-### Step 3.2: Commit with Session ID
-```bash
-git commit -m "feat: add user login - DECA verified (session: 20241229_143052_A7B2)"
-```
-
-**Commit message format:**
-```
-<type>: <description> - DECA verified (session: <session_id>)
-
-Types: feat, fix, refactor, docs, test, chore
-```
+**What happens automatically (via git hooks):**
+- Pre-commit: runs `deca reconcile`
+- Commit-msg: appends session ID
+- Blocks commit if reconcile fails
 
 ---
 
-## Phase 4: END SESSION
+## 4. END SESSION
 
-### Step 4.1: Final Verification
-```bash
-deca reconcile --strict
-```
-
-**Strict mode:**
-- Orphan files = errors (not warnings)
-- All claims must match exactly
-
-### Step 4.2: Close Session
 ```bash
 deca end
 ```
 
-**This:**
-- Records session duration
-- Logs changes made
-- Updates DEV_LOG (if enabled)
+**What happens:**
+- Final reconcile (strict mode)
+- Logs session to DEV_LOG.yaml
 - Clears session state
 
 ---
 
-## Muscle Memory Drills
+## Command Reference
 
-Practice these until automatic:
+### When Do I Use Each Command?
 
-### Drill 1: The Morning Start (2 minutes)
+| Frequency | Command | Purpose |
+|-----------|---------|---------|
+| **Daily** | `deca start` | Begin work session |
+| **Daily** | `deca end` | Close work session |
+| **Auto** | `deca reconcile` | Verify claims match code (runs on commit) |
+| **Weekly** | `deca audit` | Security & quality scan |
+| **Once** | `deca init` | Set up DECA in a project |
+| **Once** | `deca hooks` | Install git hooks |
+| **Rarely** | `deca install` | Regenerate baseline |
+
+### Commands by Category
+
+#### Setup (One-time)
 ```bash
-cd your-project
-deca reconcile          # Check state
-deca start -d "Today's work"   # Start session
+deca init                    # Initialize DECA in project
+deca hooks                   # Install git hooks (auto-reconcile)
+deca tools --install         # Install analysis tools
 ```
 
-Do this every morning for 2 weeks.
-
-### Drill 2: The Pre-Commit Check (30 seconds)
+#### Daily Workflow
 ```bash
-deca reconcile          # Before every commit
-git add .
-git commit -m "..."
+deca start                   # Start session (auto-closes previous)
+deca end                     # End session
+deca status                  # Quick health check
 ```
 
-Do this before EVERY commit.
-
-### Drill 3: The EOD Close (1 minute)
+#### Verification (Usually Automatic)
 ```bash
-deca reconcile --strict
-deca end
+deca reconcile               # Check manifests match code
+deca reconcile --strict      # Strict mode (orphans = errors)
+deca audit                   # Security & quality scan
+deca audit cleanup           # Remove old audit reports
 ```
 
-Do this every end of day.
-
-### Drill 4: The Manifest Update (when creating files)
-```
-1. Create new file
-2. IMMEDIATELY open CONTEXT.yaml
-3. Add file to manifest
-4. Continue working
-```
-
-Never create a file without updating the manifest.
-
----
-
-## Common Scenarios
-
-### Scenario A: Starting Fresh Project
+#### Database Changes
 ```bash
-mkdir my-project && cd my-project
-git init
-mkdir src
-echo "export const hello = 'world';" > src/index.ts
-
-deca init              # Initialize DECA
-git add .
-git commit -m "Initial commit with DECA"
+deca impact users.email      # Impact analysis for field change
+deca impact users.*          # All fields in table
+deca impact --report         # Full database report
 ```
 
-### Scenario B: Adding DECA to Existing Project
+#### Sandbox Mode (Optional)
 ```bash
-cd existing-project
-deca init              # Creates manifests from existing code
-deca reconcile         # Verify generated manifests
-# Fix any issues
-git add .
-git commit -m "chore: add DECA verification"
+deca start --sandbox         # Work in isolated branch
+deca review                  # See sandbox changes
+deca merge                   # Apply sandbox to main
+deca discard                 # Throw away sandbox
 ```
 
-### Scenario C: Fixing Failed Reconcile
+#### Project Templates
 ```bash
-deca reconcile
-# ❌ RECONCILIATION FAILED
-# Missing import: ./utils/helper
-
-# Option 1: Add to manifest
-# Edit CONTEXT.yaml, add ./utils/helper to dependencies
-
-# Option 2: Remove the import
-# If you don't actually need it
-
-deca reconcile         # Should pass now
-```
-
-### Scenario D: Working with AI Agent
-```
-You: [paste DECA session prompt]
-
-AI: I understand. Let me check the CONTEXT.yaml first...
-    I see this module imports X and Y.
-    To add the feature, I'll need to:
-    1. Add import for Z
-    2. Export the new function
-
-You: Proceed
-
-AI: [makes changes]
-    Note: Please update CONTEXT.yaml:
-    - Add '../lib/z' to dependencies.internal
-    - Add 'newFunction' to exports
-
-You: [updates manifest]
-     $ deca reconcile
-     ✓ RECONCILIATION PASSED
-
-You: Perfect, committing.
+deca new my-app              # Create new project
+deca new my-app --template react
+deca new my-app --template express
 ```
 
 ---
 
-## Troubleshooting
+## Taskmaster Integration (Optional)
 
-### "Baseline is X hours old"
+Enable task management with Taskmaster:
+
 ```bash
-deca install           # Regenerate baseline
+# During init
+deca init --taskmaster
+
+# Or add later
+deca init --taskmaster  # Re-run with flag
 ```
 
-### "Orphaned file: X"
-Either:
-1. Add file to a manifest's `files:` list
-2. Add to `entryPoints` in deca.config.json
-3. Delete if truly unused
+**What gets created:**
+- `.taskmaster/config.json` — AI model configuration
+- `.mcp.json` — MCP server config (env vars, no exposed keys)
 
-### "Missing import: X"
-Add to CONTEXT.yaml:
-```yaml
-dependencies:
-  internal:
-    - path/to/X
+**Required environment variables:**
+```bash
+# Add to ~/.zshrc or ~/.bashrc
+export ANTHROPIC_API_KEY="your-key"
+export OPENAI_API_KEY="your-key"
 ```
 
-### "Undeclared export: X"
-Add to CONTEXT.yaml:
-```yaml
-exports:
-  - X
+**Taskmaster commands:**
+```bash
+task-master next              # Get recommended next task
+task-master get-tasks         # List all tasks
+task-master get-task <id>     # Task details
+task-master set-task-status <id> done  # Mark complete
 ```
 
 ---
 
-## Success Metrics
+## Automation Matrix
 
-You've developed DECA muscle memory when:
-
-- [ ] You automatically run `deca reconcile` before starting work
-- [ ] You update CONTEXT.yaml immediately when creating files
-- [ ] You never commit without reconciling first
-- [ ] You include session ID in every commit
-- [ ] Failed reconcile feels wrong (like a failing test)
-- [ ] You brief AI agents with the DECA protocol
-
----
-
-## Weekly Review
-
-Every Friday, ask yourself:
-
-1. Did I start every session with `deca reconcile`?
-2. Did I keep manifests updated during work?
-3. Did I reconcile before every commit?
-4. Did I close sessions properly?
-5. What DECA habits can I improve?
+| Task | Manual? | Auto? | How |
+|------|---------|-------|-----|
+| Start session | ✅ `deca start` | — | — |
+| Reconcile | Optional | ✅ | Git pre-commit hook |
+| Update CONTEXT.yaml | ✅ You/AI | — | — |
+| Audit | ✅ `deca audit` | ✅ | CI/CD workflow |
+| End session | ✅ `deca end` | — | — |
+| Baseline refresh | ✅ `deca install` | ✅ | Weekly cron (optional) |
 
 ---
 
-## The DECA Pledge
+## Teaching DECA to AI Agents
 
-*I will reconcile before I start.*
-*I will update manifests as I go.*
-*I will reconcile before I commit.*
-*I will verify before I deploy.*
+Copy this to your AI assistant at session start:
 
-**Claims match code. Always.**
+```
+We're using DECA (Double-Entry Coding Architecture).
 
+REQUIRED ACTIONS:
+1. Before changes: Read CONTEXT.yaml in the directory
+2. New imports: Add to dependencies.internal in CONTEXT.yaml  
+3. New exports: Add to exports in CONTEXT.yaml
+4. Database changes: Run `deca impact <table.field>` first
+
+Session ID: [paste]
+Goal: [describe]
+```
+
+---
+
+## Quick Troubleshooting
+
+| Problem | Fix |
+|---------|-----|
+| "Baseline is old" | `deca install` |
+| "Orphaned file" | Add to CONTEXT.yaml or delete |
+| "Missing import" | Add to dependencies in CONTEXT.yaml |
+| "Undeclared export" | Add to exports in CONTEXT.yaml |
+| "Reconcile failed" | Fix manifest, then retry |
+
+---
+
+## The Two Rules
+
+1. **Start with `deca start`** — Creates session, checks state
+2. **Claims match code** — CONTEXT.yaml reflects reality
+
+Everything else is automated or optional.

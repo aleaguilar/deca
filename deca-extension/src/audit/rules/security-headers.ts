@@ -12,7 +12,14 @@
 import { AuditRule } from '../types';
 
 const WEB_APP_FILES = ['**/*.ts', '**/*.js', '**/*.tsx', '**/*.jsx'];
-const EXCLUDE_PATTERNS = ['**/*.test.*', '**/*.spec.*', '**/__tests__/**', '**/node_modules/**'];
+const EXCLUDE_PATTERNS = [
+  '**/*.test.*', 
+  '**/*.spec.*', 
+  '**/__tests__/**', 
+  '**/node_modules/**',
+  '**/audit/rules/**',  // Audit rules contain documentation examples
+  '**/cli.ts'           // CLI generates secure templates (includes helmet)
+];
 
 export const securityHeaderRules: AuditRule[] = [
   {

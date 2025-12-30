@@ -2,8 +2,8 @@
 
 > **Double-Entry Coding Architecture** — Verified AI Development Framework
 
-**Version:** 0.7.0  
-**Last Updated:** 2025-12-29  
+**Version:** 0.7.1  
+**Last Updated:** 2025-12-30  
 **Author:** Alejandro Aguilar
 
 ---
@@ -16,6 +16,55 @@ DECA applies accounting principles to AI-assisted software development. Every co
 - Non-technical founders using AI to build software
 - Development teams using AI coding assistants (Cursor, Claude, Copilot)
 - Anyone who wants deterministic verification of AI-generated code
+
+---
+
+## Taskmaster Integration (Optional)
+
+DECA can integrate with Taskmaster for task management. This is **opt-in** and requires API keys.
+
+### Enable During Init
+```bash
+deca init --taskmaster
+```
+
+**What gets created:**
+- `.taskmaster/config.json` — Taskmaster model configuration
+- `.mcp.json` — MCP server configuration (uses env vars, no exposed keys)
+- `deca.config.json` — Updated with `taskmaster.enabled: true`
+
+### Environment Variables Required
+```bash
+# Add to ~/.zshrc or ~/.bashrc
+export ANTHROPIC_API_KEY="your-anthropic-key"
+export OPENAI_API_KEY="your-openai-key"
+```
+
+### What It Does
+
+When Taskmaster is enabled, `deca start` shows pending tasks:
+
+```
+Starting DECA session...
+✓ Session started: 20251230_2215_G67T
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+  Session ID: 20251230_2215_G67T
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+📋 Pending Tasks:
+  #22 [HIGH  ] Refactor large files (MOD-001)
+  #23 [MEDIUM] Fix deep nesting issues
+  #24 [LOW   ] Add missing tests
+
+  → task-master next          (recommended task)
+  → task-master get-task <id> (task details)
+```
+
+### Security Note
+- API keys are stored in environment variables, not in repo
+- `.mcp.json` uses `${ENV_VAR}` syntax
+- Add `.mcp.json` to `.gitignore` for extra safety
 
 ---
 
@@ -375,29 +424,45 @@ Scans codebase for security vulnerabilities and quality issues.
 
 **Built-in Rules:**
 - `sql-injection.ts` — SQL injection patterns
-- `owasp-patterns.ts` — OWASP Top 10 vulnerabilities
+- `owasp-patterns.ts` — OWASP Top 10 vulnerabilities  
 - `modularization.ts` — Code organization checks
+- `security-enhanced.ts` — Regression prevention for fixed vulnerabilities
+- `security-headers.ts` — Missing security headers, CORS misconfig
+- `database-security.ts` — Hardcoded credentials, connection security
 
 **CLI Commands:**
 ```bash
-deca audit                  # Run full audit
-deca audit --category security   # Security only
-deca audit --format markdown --output AUDIT.md
+deca audit                       # Run full audit (auto-saves to .deca/audits/)
+deca audit rules                 # List all available audit rules
+deca audit cleanup               # Remove old reports (keeps last 5)
+deca audit --category security   # Security rules only
+deca audit --json                # JSON output format
+deca audit --no-save             # Run without saving report
+deca audit --output custom.md    # Custom output path
 ```
+
+**Report Management:**
+- Reports automatically saved to `.deca/audits/` directory
+- Filename format: `audit_YYYY-MM-DD_HHMM.md`
+- Auto-cleanup keeps last 5 reports
+- Directory is gitignored by default
 
 **Output:**
 ```
 ╔════════════════════════════════════════╗
 ║          DECA AUDIT REPORT             ║
 ╠════════════════════════════════════════╣
-║  Critical: 2  Warning: 15  Info: 8     ║
-║  Files Scanned: 45  Rules Applied: 12  ║
+║  Critical: 0  Warning: 118  Info: 73   ║
+║  Files Scanned: 66  Rules Applied: 45  ║
 ╚════════════════════════════════════════╝
 
-CRITICAL:
-  SQL-001 | src/api/users.ts:42
-    Potential SQL injection via string concatenation
-    FIX: Use parameterized queries
+WARNING:
+  MOD-001 | src/engine.ts:1
+    File has 4514 lines (recommended max: 500)
+    FIX: Split into smaller, focused modules
+    
+📄 Report saved: .deca/audits/audit_2025-12-30_2150.md
+🧹 Cleaned up 2 old report(s)
 ```
 
 ---
@@ -591,7 +656,9 @@ deca impact --report             # Full database impact report
 |---------|-------------|
 | `deca tools` | Check which analysis tools are installed. Shows: dependency-cruiser, madge, knip, ts-prune. Options: `--install` (install missing tools) |
 | `deca analyze` | Run full analysis with all available tools. Executes: dep-cruiser for import violations, madge for circular deps, knip for unused code. |
-| `deca audit` | Run security audit. Scans for OWASP patterns, SQL injection, hardcoded secrets, etc. Options: `--category security\|quality`, `--format markdown\|json`, `--output <file>` |
+| `deca audit` | Run security & quality audit. Auto-saves to `.deca/audits/`, auto-cleans old reports (keeps last 5). Options: `--category`, `--json`, `--no-save`, `--output <file>` |
+| `deca audit rules` | List all available audit rules grouped by category. |
+| `deca audit cleanup` | Manually remove old audit reports (keeps last 5 in `.deca/audits/`). |
 
 #### Workflow & Data Lineage Commands
 

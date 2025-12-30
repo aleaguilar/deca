@@ -14,6 +14,16 @@ import { execSync } from 'child_process';
 import * as fs from 'fs';
 import * as path from 'path';
 
+// Safe JSON parse helper to prevent crashes on malformed output
+function safeJsonParse<T>(json: string, fallback: T, context: string): T {
+  try {
+    return JSON.parse(json) as T;
+  } catch (error) {
+    console.warn(`[WARN] Failed to parse JSON from ${context}:`, error instanceof Error ? error.message : error);
+    return fallback;
+  }
+}
+
 interface AnalysisReport {
   timestamp: string;
   summary: {
@@ -83,7 +93,7 @@ async function analyze(): Promise<AnalysisReport> {
       true
     );
     if (depsJson) {
-      const deps = JSON.parse(depsJson);
+      const deps = safeJsonParse<{ modules?: any[]; summary?: { violations?: any[] } }>(depsJson, {}, 'dependency-cruiser');
       report.summary.modulesAnalyzed = deps.modules?.length || 0;
       report.violations = deps.summary?.violations || [];
       report.summary.ruleViolations = report.violations.length;

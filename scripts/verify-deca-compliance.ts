@@ -21,6 +21,16 @@ import * as fs from 'fs';
 import * as path from 'path';
 import * as yaml from 'yaml';
 
+// Safe JSON parse helper to prevent crashes on malformed output
+function safeJsonParse<T>(json: string, fallback: T, context: string): T {
+  try {
+    return JSON.parse(json) as T;
+  } catch (error) {
+    console.warn(`[WARN] Failed to parse JSON from ${context}:`, error instanceof Error ? error.message : error);
+    return fallback;
+  }
+}
+
 // ANSI colors
 const RED = '\x1b[31m';
 const GREEN = '\x1b[32m';
@@ -238,7 +248,7 @@ function checkArchitecturalRules(baseline: Baseline | null): VerificationResult 
     );
     
     if (output.trim()) {
-      const result = JSON.parse(output);
+      const result = safeJsonParse<{ modules?: any[] }>(output, { modules: [] }, 'dependency-cruiser');
       
       for (const module of result.modules || []) {
         for (const dep of module.dependencies || []) {

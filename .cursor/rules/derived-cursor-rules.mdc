@@ -367,11 +367,11 @@ When you say a file "imports X and exports Y" - DECA can verify that's actually 
 │  ├── auth/                                                  │
 │  │   ├── CONTEXT.yaml  ← "Manifest" (your claims)          │
 │  │   ├── DEV_LOG.yaml   ← Development journal          │
-│  │   └── login.ts      ← Actual code                       │
+│  │   ├── login.ts      ← Actual code                       │
 │  ├── api/                                                   │
 │  │   ├── CONTEXT.yaml                                       │
 │  │   ├── DEV_LOG.yaml   ← Development journal          │
-│  │   └── routes.ts                                          │
+│  │   ├── routes.ts                                          │
 │  └── ...                                                    │
 │                                                             │
 │  DECA_BASELINE.json  ← Signed snapshot of all claims        │
@@ -625,6 +625,7 @@ Print this and keep it visible:
 ║  Mantra: "Reconcile before you start,                           ║
 ║           reconcile before you commit."                       ║
 ╚═══════════════════════════════════════════════════════════════╝
+```
 
 AI Session Prompt:
 ─────────────────────────────────────────────────────────────────────
@@ -637,183 +638,3 @@ Before making changes:
 
 After changes, I will run 'deca reconcile' to verify.
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-
-More info: See docs/DECA_ADOPTION_SOP.md
-```
-
-## Working with AI Coding Assistants
-
-DECA is built for AI-Driven coding. For non-technical founders using 100% AI to write software, it is important to note the following:
-
-1.  **DECA does NOT rely on the same agent judging its own work.** It relies on verifying the claims in `CONTEXT.yaml` against the code, regardless of who or what wrote the code.
-
-2.  To ensure DECA is always in mind when working with an agent the day after, use the following prompt template:
-
-    ```text
-    You are a coding agent operating under DECA (Double-Entry Coding Architecture) protocol.
-
-    Before making any changes, ALWAYS read the CONTEXT.yaml file in the directory, and the DEV_LOG.yaml file.
-
-    Verify that your imports are declared in `dependencies`.
-
-    If you need a new import, follow the protocol:
-    ```
-
-## Improving Detection Accuracy
-
-*   Update orphan detection to exclude entry points from orphan checks.
-*   Add framework detection to exclude framework-specific directories and files automatically.
-
-### Smarter Hot File Detection
-
-*   Use change frequency and risk scoring to prioritize hot files that are more likely to cause issues.
-
-### Smarter SSOT Detection
-
-*   Add ownership declarations in CONTEXT.yaml to specify which modules are allowed to access certain resources, reducing false positives.
-
-## SECURITY VULNERABILITIES
-
-### ReDoS Vulnerability
-
-When handling user-provided patterns, especially in file matching scenarios, be aware of potential ReDoS (Regular Expression Denial of Service) vulnerabilities. Avoid constructing regular expressions directly from user input. Instead:
-
-*   Use well-tested glob matching libraries like `picomatch` or `micromatch`.
-*   If regular expressions are necessary, validate and sanitize the input pattern:
-    *   Enforce a maximum length.
-    *   Escape all regex metacharacters except allowed glob tokens.
-    *   Replace `**` and `*` with safe, non-backtracking equivalents.
-    *   Wrap RegExp construction and testing in try/catch blocks.
-    *   Reject or log any suspicious or too-long patterns.
-
-### Shell Injection Vulnerability
-
-When executing shell commands, avoid interpolating user-provided input directly into the command string. This can lead to shell injection vulnerabilities. Instead:
-
-*   Use `spawnSync` (or `execFileSync`) and pass the command and arguments as an array.
-*   Set the `cwd` and `encoding` options.
-*   Check for errors and exit codes.
-*   Parse the stdout safely.
-
-Example (safer approach):
-
-```typescript
-import { spawnSync } from 'child_process';
-
-function getFileChangeCount(workspacePath: string, filePath: string, days: number = 30): number {
-  try {
-    const result = spawnSync('git', [
-      'log',
-      `--since=${days} days ago`,
-      '--oneline',
-      '--',
-      filePath
-    ], {
-      cwd: workspacePath,
-      encoding: 'utf-8'
-    });
-
-    if (result.error || result.status !== 0) {
-      return 0;
-    }
-
-    const stdout = result.stdout || '';
-    const lines = stdout.split('\n').filter(line => line.trim().length > 0);
-    return lines.length;
-  } catch {
-    return 0;
-  }
-}
-```
-
-This approach passes `filePath` as a literal argument to `git`, preventing shell injection.
-
-## DECA CLI & Workflow Best Practices
-
-*   When writing DECA CLI commands or workflow steps, always capture the exit code of the `deca reconcile` command and use it to determine success or failure. Do not rely on the exit code of preceding `echo` commands.
-- When defining variables within `case` statements in TypeScript, always wrap the case body in curly braces `{}` to ensure proper scoping and prevent variable leakage into other cases. For example:
-
-  ```typescript
-  switch (command) {
-    case 'new': { // Add curly braces for proper scoping
-      const projectName = options.name || 'my-deca-project';
-      // ... rest of the code for this case
-      break;
-    }
-    // ... other cases
-  }
-  ```
-- Apply the above scoping rule to these cases in `deca-extension/src/cli.ts`: `start`, `sandbox`, and `new`.
-
-## DECA Adoption SOP (Standard Operating Procedure)
-
-> **Purpose:** Build muscle memory for DECA-assisted development through consistent, repeatable process.
-
----
-
-## The DECA Rhythm
-
-Every coding session follows this rhythm:
-
-```
-┌─────────────────────────────────────────────────────────────────┐
-│                    THE DECA RHYTHM                              │
-├─────────────────────────────────────────────────────────────────┤
-│                                                                 │
-│   START  ──▶  WORK  ──▶  CHECK  ──▶  COMMIT  ──▶  END          │
-│     │          │          │           │           │             │
-│  reconcile   update    reconcile    include     reconcile       │
-│             CONTEXT                 session ID   --strict       │
-│                                                                 │
-└─────────────────────────────────────────────────────────────────┘
-```
-
-**Mantra:** *"Reconcile before you start, reconcile before you commit."*
-
----
-
-## Quick Reference Card
-
-Print this and keep it visible:
-
-```
-╔═══════════════════════════════════════════════════════════════╗
-║                 DECA DAILY CHECKLIST                          ║
-╠═══════════════════════════════════════════════════════════════╣
-║                                                               ║
-║  ▢ START SESSION                                              ║
-║    $ deca reconcile                                           ║
-║    $ deca start --description "What I'm working on"           ║
-║                                                               ║
-║  ▢ DURING WORK                                                ║
-║    - New file? → Update CONTEXT.yaml                          ║
-║    - New import? → Add to dependencies                        ║
-║    - New export? → Add to exports                             ║
-║                                                               ║
-║  ▢ BEFORE COMMIT                                              ║
-║    $ deca reconcile                                           ║
-║    $ git commit -m "feat: ... (session: XXXXXX)"              ║
-║                                                               ║
-║  ▢ END SESSION                                                ║
-║    $ deca reconcile --strict                                  ║
-║    $ deca end                                                 ║
-║                                                               ║
-╠═══════════════════════════════════════════════════════════════╣
-║  Mantra: "Reconcile before you start,                           ║
-║           reconcile before you commit."                       ║
-╚═══════════════════════════════════════════════════════════════╝
-
-AI Session Prompt:
-─────────────────────────────────────────────────────────────────────
-We're working under DECA (Double-Entry Coding Architecture).
-
-Before making changes:
-1. Read CONTEXT.yaml in the affected directory
-2. Verify imports you need are declared in dependencies
-3. If adding new imports, tell me and I'll update the manifest
-
-After changes, I will run 'deca reconcile' to verify.
-━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-
-More info: See docs/DECA_ADOPTION_SOP.md
-```

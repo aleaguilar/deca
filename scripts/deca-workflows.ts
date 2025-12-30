@@ -505,7 +505,9 @@ function buildWorkflowGraph(contexts: PageContext[], startRoute: string): Workfl
             new RegExp(`^${routePattern}$`).test(target)) {
           return ctx;
         }
-      } catch (e) {}
+      } catch {
+        // Invalid regex pattern - skip this route match attempt
+      }
     }
     return undefined;
   }

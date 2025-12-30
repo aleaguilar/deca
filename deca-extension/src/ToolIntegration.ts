@@ -10,6 +10,7 @@ import * as fs from 'fs';
 import * as path from 'path';
 import { spawnSync } from 'child_process';
 import { EXEC_MAX_BUFFER_LARGE } from './constants';
+import { safeJsonParse } from './utils/errors';
 import {
   ModuleInfo,
   ModuleExports,
@@ -145,7 +146,8 @@ export class ToolIntegration {
       // dep-cruiser exits non-zero on violations, but still outputs JSON
       const output = result.stdout || '';
       if (output) {
-        return JSON.parse(output) as DepCruiserOutput;
+        const parsed = safeJsonParse<DepCruiserOutput | null>(output, null, 'dependency-cruiser');
+        return parsed;
       }
       return null;
     } catch {
@@ -190,7 +192,7 @@ export class ToolIntegration {
         stdio: ['pipe', 'pipe', 'pipe']
       });
       if (result.stdout) {
-        return JSON.parse(result.stdout) as string[][];
+        return safeJsonParse<string[][] | null>(result.stdout, null, 'madge circular');
       }
       return null;
     } catch {
@@ -211,7 +213,7 @@ export class ToolIntegration {
         stdio: ['pipe', 'pipe', 'pipe']
       });
       if (result.stdout) {
-        return JSON.parse(result.stdout) as string[];
+        return safeJsonParse<string[] | null>(result.stdout, null, 'madge orphans');
       }
       return null;
     } catch {
@@ -232,7 +234,7 @@ export class ToolIntegration {
         stdio: ['pipe', 'pipe', 'pipe']
       });
       if (result.stdout) {
-        return JSON.parse(result.stdout) as string[];
+        return safeJsonParse<string[] | null>(result.stdout, null, 'madge depends');
       }
       return null;
     } catch {
@@ -260,7 +262,7 @@ export class ToolIntegration {
       // knip exits non-zero when it finds issues, but still outputs JSON
       const output = result.stdout || '';
       if (output) {
-        return JSON.parse(output) as KnipOutput;
+        return safeJsonParse<KnipOutput | null>(output, null, 'knip');
       }
       return null;
     } catch {

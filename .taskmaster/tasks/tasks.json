@@ -655,13 +655,262 @@
         "status": "done",
         "subtasks": [],
         "updatedAt": "2025-12-30T00:22:29.519Z"
+      },
+      {
+        "id": "16",
+        "title": "Create centralized security configuration module for Express (helmet, CORS, cookies, x-powered-by)",
+        "description": "Introduce a reusable module that applies recommended Express security middleware and settings found in the audit (helmet, restricted CORS, secure cookie defaults, disable X-Powered-By).",
+        "details": "- Create `deca-extension/src/server/security.ts` exporting `applySecurity(app, opts)`.\n- Implement:\n  - `app.disable('x-powered-by')`\n  - `app.use(helmet())` with sane defaults; allow overrides.\n  - CORS: replace wildcard with allowlist.\n    ```ts\n    type SecurityOpts = { allowedOrigins: string[]; credentials?: boolean };\n    export function applySecurity(app: Express, opts: SecurityOpts) {\n      app.disable('x-powered-by');\n      app.use(helmet());\n      app.use(cors({\n        origin: (origin, cb) => {\n          if (!origin) return cb(null, true); // CLI/local\n          return opts.allowedOrigins.includes(origin)\n            ? cb(null, true)\n            : cb(new Error('Not allowed by CORS'));\n        },\n        credentials: opts.credentials ?? true\n      }));\n    }\n    ```\n  - Provide cookie helper defaults (used wherever cookies are set): `httpOnly: true`, `secure: NODE_ENV==='production'`, `sameSite: 'lax'` unless explicitly required.\n- Wire this module into any Express app creation points referenced by audit (`deca-extension/src/cli.ts` and any other server instantiations).",
+        "testStrategy": "- Unit test `applySecurity` with a minimal Express app and supertest:\n  - Ensure response headers include common helmet headers.\n  - Ensure `X-Powered-By` is absent.\n  - Ensure CORS rejects non-allowlisted Origin and allows allowlisted Origin.\n- Regression test to ensure `cors({ origin: '*' })` no longer exists via code search in tests.",
+        "priority": "high",
+        "dependencies": [],
+        "status": "done",
+        "subtasks": [],
+        "updatedAt": "2025-12-30T02:42:00.204Z"
+      },
+      {
+        "id": "17",
+        "title": "Fix CORS wildcard usage in security regression test and any app setup",
+        "description": "Replace any `cors({ origin: '*' })` usage with explicit allowlist per audit finding OWASP-A05-001.",
+        "details": "- Update `deca-extension/src/__tests__/security-regression.test.ts` around the flagged line to use an allowlist, e.g. `['https://yourdomain.com','https://app.yourdomain.com']` or a test-local domain list.\n- Ensure CORS setup uses the new `applySecurity` helper from task 16 where feasible.\n- Pseudocode for test update:\n  ```ts\n  const allowedOrigins = ['https://example.test'];\n  applySecurity(app, { allowedOrigins });\n  ```",
+        "testStrategy": "- Run the existing security regression test suite.\n- Add assertion that requests with `Origin: https://evil.test` do not get `access-control-allow-origin` header or are rejected, while `https://example.test` is accepted.",
+        "priority": "high",
+        "dependencies": [
+          "16"
+        ],
+        "status": "done",
+        "subtasks": [],
+        "updatedAt": "2025-12-30T02:42:01.984Z"
+      },
+      {
+        "id": "18",
+        "title": "Add helmet middleware wherever Express apps are created (CLI server, rules examples)",
+        "description": "Ensure any Express app instantiation in the codebase configures helmet (SEC-HDR-001).",
+        "details": "- Locate `const app = express();` occurrences called out by audit (`deca-extension/src/cli.ts:815` and `deca-extension/src/audit/rules/security-headers.ts:36` references are rule definitions; actual runtime app is in CLI).\n- In runtime server(s), call `applySecurity(app, { allowedOrigins: [...] })` or at minimum `app.use(helmet())`.\n- Confirm `app.disable('x-powered-by')` is applied (helmet also sets this, but keep explicit per audit suggestion).\n- Keep behavior parity: do not break local usage; allow `origin` undefined to pass for CLI/non-browser calls (handled in task 16).",
+        "testStrategy": "- Integration test with supertest to verify `X-Powered-By` header is not present.\n- Smoke test: start CLI server flow (if any) and ensure no runtime errors due to missing imports.",
+        "priority": "high",
+        "dependencies": [
+          "16"
+        ],
+        "status": "done",
+        "subtasks": [],
+        "updatedAt": "2025-12-30T02:42:03.122Z"
+      },
+      {
+        "id": "19",
+        "title": "Harden cookie settings in any cookie-setting logic",
+        "description": "Ensure cookies are not set with `httpOnly:false` or `secure:false` (SEC-HDR-004).",
+        "details": "- Search for cookie setting usage (e.g., `res.cookie(...)`) in `deca-extension` and scripts.\n- Introduce helper `secureCookieOptions()` in `server/security.ts` (from task 16) and use it:\n  ```ts\n  export function secureCookieOptions(overrides: CookieOptions = {}): CookieOptions {\n    return {\n      httpOnly: true,\n      secure: process.env.NODE_ENV === 'production',\n      sameSite: 'lax',\n      ...overrides,\n    };\n  }\n  ```\n- Replace any explicit insecure options.\n- If any cookies must be readable by JS, document exception inline and set compensating controls (not specified in PRD, so prefer no exceptions).",
+        "testStrategy": "- Unit tests (if cookie code exists) asserting `httpOnly` defaults to true and `secure` toggles by NODE_ENV.\n- Static grep test to fail CI if `httpOnly: false` appears in code.",
+        "priority": "high",
+        "dependencies": [
+          "16"
+        ],
+        "status": "done",
+        "subtasks": [],
+        "updatedAt": "2025-12-30T02:42:04.860Z"
+      },
+      {
+        "id": "20",
+        "title": "Introduce safe JSON parsing utility and replace unsafe JSON.parse usages (SEC-050)",
+        "description": "Prevent crashes from malformed JSON by replacing direct JSON.parse calls without try/catch across flagged files (CLI, DecaEngine, ToolIntegration, scripts).",
+        "details": "- Create `src/utils/json.ts` (and/or `deca-extension/src/utils/json.ts` depending on package boundaries) with:\n  ```ts\n  export function safeJsonParse<T>(input: string, context: string): { ok: true; value: T } | { ok: false; error: Error } {\n    try {\n      return { ok: true, value: JSON.parse(input) as T };\n    } catch (e) {\n      const err = e instanceof Error ? e : new Error(String(e));\n      err.message = `[safeJsonParse:${context}] ${err.message}`;\n      return { ok: false, error: err };\n    }\n  }\n  ```\n- Replace occurrences cited:\n  - `deca-extension/src/cli.ts` reading config\n  - `deca-extension/src/DecaEngine.ts` baseline/session parsing and dep-cruiser output parsing\n  - `deca-extension/src/ToolIntegration.ts` parsing tool outputs\n  - scripts: `scripts/analyze-codebase.ts`, `scripts/deca-bootstrap.ts`, `scripts/deca-reconcile-full.ts`, `scripts/deca-reconcile.ts`, `scripts/deca-workflow.ts`, `scripts/verify-deca-compliance.ts`\n- Decide behavior on parse failure per context:\n  - Config file: show user-friendly error and exit non-zero.\n  - Cached session/baseline: treat as missing/invalid and regenerate, but log warning.\n  - Tool stdout: surface tool stderr/stdout snippet and fail command.\n- Pseudocode replacement:\n  ```ts\n  const parsed = safeJsonParse<MyType>(fs.readFileSync(p,'utf8'), `read:${p}`);\n  if (!parsed.ok) throw parsed.error;\n  const data = parsed.value;\n  ```",
+        "testStrategy": "- Unit tests for `safeJsonParse` with valid/invalid JSON.\n- Add regression tests for CLI/config parsing: provide malformed JSON file and assert command exits gracefully with clear error.\n- Run existing test suite to ensure no behavior regressions.",
+        "priority": "high",
+        "dependencies": [],
+        "status": "done",
+        "subtasks": [],
+        "updatedAt": "2025-12-30T02:38:38.604Z"
+      },
+      {
+        "id": "21",
+        "title": "Remove or redact sensitive data in logs across rules/examples (OWASP-A09-001 / SEC-031)",
+        "description": "Ensure console logs do not include secrets, passwords, tokens, or overly sensitive operational details as flagged in rules files and scripts.",
+        "details": "- Implement `redactSensitive(obj)` helper (e.g., in `deca-extension/src/utils/logging.ts`):\n  ```ts\n  const SENSITIVE_KEYS = ['password','token','secret','apiKey','authorization'];\n  export function redactSensitive(value: unknown): unknown {\n    if (!value || typeof value !== 'object') return value;\n    if (Array.isArray(value)) return value.map(redactSensitive);\n    const out: any = {};\n    for (const [k,v] of Object.entries(value as any)) {\n      out[k] = SENSITIVE_KEYS.includes(k.toLowerCase()) ? '[REDACTED]' : redactSensitive(v);\n    }\n    return out;\n  }\n  ```\n- Update flagged locations:\n  - `deca-extension/src/audit/rules/owasp-patterns.ts` and `security-enhanced.ts` example logs: remove password fields entirely or redact.\n  - `scripts/deca-workflow.ts` and `scripts/deca-workflows.ts` logs that print lists of detected tables/routes: reduce verbosity or gate behind debug flag/env var (audit also mentions debug env var pattern).\n- Prefer structured logging functions:\n  ```ts\n  logDebug('User login', redactSensitive({ email, password }));\n  ```\n- Do not introduce new telemetry; keep local console behavior.",
+        "testStrategy": "- Unit tests for `redactSensitive` covering nested objects/arrays and mixed types.\n- Snapshot tests for console output generation where feasible to ensure sensitive keys are redacted.\n- Grep-based test ensuring strings like `password:` are not logged in non-test code.",
+        "priority": "high",
+        "dependencies": [],
+        "status": "done",
+        "subtasks": [],
+        "updatedAt": "2025-12-30T02:40:02.938Z"
+      },
+      {
+        "id": "22",
+        "title": "Refactor AuditReport.generateMarkdownReport into smaller helpers (MOD-002)",
+        "description": "Reduce function length by extracting single-responsibility helpers for markdown report generation.",
+        "details": "- In `deca-extension/src/audit/AuditReport.ts`, split `generateMarkdownReport` (~110 lines) into helpers such as:\n  - `renderSummaryTable(summary)`\n  - `renderRiskAssessment(metrics)`\n  - `renderFindingsSection(findingsBySeverity)`\n  - `renderRulesApplied(rules)`\n- Keep output identical.\n- Pseudocode:\n  ```ts\n  export function generateMarkdownReport(data: AuditData): string {\n    return [\n      renderHeader(data),\n      renderSummaryTable(data.summary),\n      renderRiskAssessment(data.risk),\n      renderFindings(data.findings),\n      renderRulesApplied(data.rules),\n    ].filter(Boolean).join('\\n\\n');\n  }\n  ```",
+        "testStrategy": "- Snapshot test: generate markdown before/after refactor with same fixture data and assert exact equality.\n- Ensure line endings stable (normalize `\\n`).",
+        "priority": "medium",
+        "dependencies": [],
+        "status": "pending",
+        "subtasks": []
+      },
+      {
+        "id": "23",
+        "title": "Refactor AuditReport.generateConsoleOutput into smaller helpers (MOD-002)",
+        "description": "Reduce function length by extracting formatting and printing helpers for console output.",
+        "details": "- In `deca-extension/src/audit/AuditReport.ts`, split `generateConsoleOutput` (~56 lines) into:\n  - `formatSeverityCounts(counts)`\n  - `formatTopFindings(findings, limit)`\n  - `formatFooter(duration, filesScanned, rulesApplied)`\n- Extract magic number `.slice(0, 15)` into named constant, e.g. `TOP_FINDINGS_LIMIT = 15`.\n- Keep ANSI coloring behavior unchanged.",
+        "testStrategy": "- Snapshot test for console string output using a fixed data fixture.\n- Ensure top findings limit remains 15 and is configurable only via constant.",
+        "priority": "medium",
+        "dependencies": [
+          "22"
+        ],
+        "status": "pending",
+        "subtasks": []
+      },
+      {
+        "id": "24",
+        "title": "Refactor DecaAudit scanning loop to reduce nesting and improve readability (MOD-002/MOD-004)",
+        "description": "Break down the long `for` block in `deca-extension/src/audit/DecaAudit.ts` and reduce nesting level from 5 to <=4 using early returns/extracted functions.",
+        "details": "- Identify the long `for` function around lines ~86+ and nested `for (const patternDef of rule.patterns)`.\n- Extract helpers:\n  - `scanFileAgainstRule(fileContent, rule)`\n  - `matchPattern(patternDef, content, filePath)`\n  - `buildFinding(...)`\n- Use guard clauses:\n  ```ts\n  if (!rule.patterns?.length) return [];\n  if (!fileContent) return [];\n  ```\n- Ensure try/catch blocks are localized; do not wrap large sections in try/catch.\n- Keep finding IDs, timestamps, and rule metadata stable.",
+        "testStrategy": "- Unit tests with sample content ensuring same number of findings and same fields as before.\n- Add regression test for a file that triggers multiple patterns across a rule to ensure aggregation unchanged.",
+        "priority": "medium",
+        "dependencies": [],
+        "status": "pending",
+        "subtasks": []
+      },
+      {
+        "id": "25",
+        "title": "Refactor database-security rules file sections with deep nesting (MOD-004)",
+        "description": "Reduce nesting in `deca-extension/src/audit/rules/database-security.ts` where flagged, improving maintainability without changing rule semantics.",
+        "details": "- Target areas around flagged lines ~292 and ~309 (rule definitions likely built via nested objects/conditions).\n- If nesting is in rule-building code, extract helper builders:\n  - `makePrismaSqlRule()`\n  - `makePrismaSafeQueryRule()`\n- If nesting is in evaluation logic, apply early returns.\n- Keep exported rule array shape identical: `id`, `message`, `description`, `suggestion`, `pattern(s)` etc.",
+        "testStrategy": "- Unit test loading rule set and asserting rule IDs/messages unchanged.\n- Run audit engine test suite to ensure findings from database-security rules remain identical.",
+        "priority": "low",
+        "dependencies": [],
+        "status": "pending",
+        "subtasks": []
+      },
+      {
+        "id": "26",
+        "title": "Refactor owasp-patterns rules file to reduce nesting and centralize constants (MOD-004/MOD-006)",
+        "description": "Reduce deep nesting and replace magic numbers in `deca-extension/src/audit/rules/owasp-patterns.ts` while preserving rule behavior.",
+        "details": "- Introduce constants:\n  - `HASH_MIN_BITS = 256` and `HASH_RECOMMENDED_BITS = 512` (used in messages/descriptions).\n- Extract nested rule creation blocks into functions like `makeWeakHashRule()`, `makeDebugEnabledRule()`, etc.\n- Where nesting comes from conditional assembly, use early returns and small helper predicates.\n- Ensure sensitive logging examples are updated to redact (coordinate with task 21 if overlapping).",
+        "testStrategy": "- Snapshot test of the exported rule list (IDs/messages/descriptions).\n- Ensure lint/static checks no longer flag deep nesting at the cited locations.",
+        "priority": "low",
+        "dependencies": [],
+        "status": "pending",
+        "subtasks": []
+      },
+      {
+        "id": "27",
+        "title": "Refactor security-enhanced rules file to reduce nesting and align sensitive logging guidance (MOD-004/MOD-006)",
+        "description": "Reduce deep nesting in `deca-extension/src/audit/rules/security-enhanced.ts` and standardize security suggestions (env vars for secrets, timingSafeEqual, crypto.randomBytes).",
+        "details": "- Extract repeated rule-building patterns into `createRule({id,pattern,message,description,suggestion})` helper.\n- For nested logic (e.g., look-back scanning for try blocks), extract a pure function:\n  ```ts\n  function hasTryBlockNearby(lines: string[], idx: number, lookback = 5): boolean { ... }\n  ```\n- Replace magic-number-like string IDs (e.g., 'SEC-011') with named constants if they are computed/used repeatedly; otherwise keep as-is but avoid numeric magic in logic.\n- Ensure any sample logs shown in suggestions avoid sensitive data (task 21).",
+        "testStrategy": "- Unit tests for helper functions (e.g., lookback detection) with small line arrays.\n- Snapshot/export test: rule IDs count and specific IDs remain present.",
+        "priority": "low",
+        "dependencies": [
+          "21"
+        ],
+        "status": "pending",
+        "subtasks": []
+      },
+      {
+        "id": "28",
+        "title": "Split deca-extension/src/cli.ts into focused modules (MOD-001/MOD-002/MOD-004)",
+        "description": "Reduce the 2109-line CLI file by extracting commands, helpers, and formatting into separate modules while preserving CLI behavior.",
+        "details": "- Create folder `deca-extension/src/cli/` with:\n  - `index.ts` (entrypoint `main`)\n  - `commands/init.ts` (from `runInit`)\n  - `commands/update.ts` (`runUpdate`)\n  - `commands/uninstall.ts` (`runUninstall`)\n  - `commands/new.ts` (`runNew`)\n  - `commands/toolsCheck.ts` (`runToolsCheck`)\n  - `commands/fullAnalysis.ts` (`runFullAnalysis`)\n  - `commands/logShow.ts` (`runLogShow`)\n  - `commands/impact.ts` (`runImpact`)\n  - `help.ts` (`printHelp` and helpers)\n  - `workflow.ts` (subcommand switch blocks)\n  - `sandbox.ts` (sandbox subcommands)\n  - `io/config.ts` (config read/write using `safeJsonParse`)\n  - `server.ts` (Express server creation uses `applySecurity`)\n- Replace large `switch` statements with command registry:\n  ```ts\n  const commands: Record<string,(args)=>Promise<void>> = { init: runInit, update: runUpdate, ... };\n  const cmd = argv[0];\n  const handler = commands[cmd];\n  if (!handler) return printHelp();\n  await handler(parsedArgs);\n  ```\n- Reduce nesting by validating args early and returning.\n- Keep exports and bin wiring stable (whatever currently calls `main`).",
+        "testStrategy": "- CLI integration tests (existing if present) must pass.\n- Add smoke tests that run `node dist/cli ... --help` and key commands with fixtures.\n- Ensure code coverage doesn’t regress significantly; update jest paths if necessary.",
+        "priority": "high",
+        "dependencies": [
+          "20",
+          "16"
+        ],
+        "status": "pending",
+        "subtasks": []
+      },
+      {
+        "id": "29",
+        "title": "Split deca-extension/src/DecaEngine.ts into domain modules and reduce long loops (MOD-001/MOD-002/MOD-004)",
+        "description": "Decompose the 4509-line DecaEngine into smaller files and extract large loops into helpers without changing engine outputs.",
+        "details": "- Create `deca-extension/src/engine/` with modules such as:\n  - `index.ts` exporting `DecaEngine` facade\n  - `dependency-resolution.ts` (import resolution, attempted resolutions list)\n  - `manifest.ts` (manifest read/validate)\n  - `ownership.ts` (ownership patterns, constants like MAX_OWNERSHIP_PATTERN_LENGTH)\n  - `baseline.ts` (baseline read/write using `safeJsonParse`)\n  - `sandbox-session.ts` (session read/write using `safeJsonParse`)\n  - `analysis.ts` (core analysis loops)\n  - `formatting.ts` (any output formatting)\n- Extract large `for` blocks flagged (~617, ~1601, ~2252, ~2741, ~3760) into named functions.\n- Reduce nesting with early returns:\n  ```ts\n  if (!manifest?.modules?.length) return emptyResult;\n  for (const mod of manifest.modules) analyzeModule(mod);\n  ```\n- Ensure any JSON.parse in this file is replaced via task 20.\n- Preserve public API signatures (constructor options, method names) to avoid breaking extension/CLI.",
+        "testStrategy": "- Run existing `DecaEngine` unit tests; add snapshot tests for engine output given a fixed fixture project.\n- Regression test for baseline/session corruption: ensure engine handles malformed JSON gracefully.\n- Ensure TypeScript build passes with no circular imports.",
+        "priority": "high",
+        "dependencies": [
+          "20"
+        ],
+        "status": "pending",
+        "subtasks": []
+      },
+      {
+        "id": "30",
+        "title": "Refactor deca-extension/src/extension.ts activation logic into smaller services (MOD-001/MOD-002)",
+        "description": "Reduce the 416-line `activate` function and overall 822-line file by extracting VS Code command registration, UI panels, and output handling into dedicated modules.",
+        "details": "- Create `deca-extension/src/extension/`:\n  - `activate.ts` (thin orchestrator)\n  - `commands.ts` (register commands)\n  - `panels.ts` (webview panels / HTML templates)\n  - `output.ts` (OutputChannel logging)\n  - `state.ts` (memento/workspace state)\n- Refactor:\n  ```ts\n  export async function activate(ctx: vscode.ExtensionContext) {\n    const services = createServices(ctx);\n    registerCommands(ctx, services);\n    registerStatusBar(ctx, services);\n  }\n  ```\n- Keep command IDs unchanged.\n- Extract any magic numbers used for UI styling or log truncation into constants near usage (e.g., MAX_LOGS=50).",
+        "testStrategy": "- VS Code extension activation test (if present) or mocked unit tests:\n  - Assert commands are registered.\n  - Assert activate doesn’t throw with minimal context.\n- Manual smoke: package extension and ensure it activates and runs core commands.",
+        "priority": "medium",
+        "dependencies": [
+          "29"
+        ],
+        "status": "pending",
+        "subtasks": []
+      },
+      {
+        "id": "31",
+        "title": "Refactor ToolIntegration.ts by extracting AST visitors and safe JSON parsing (MOD-001/MOD-002/SEC-050)",
+        "description": "Split the 578-line ToolIntegration and address unsafe JSON.parse occurrences while reducing nesting in the visitor logic.",
+        "details": "- Create `deca-extension/src/tools/`:\n  - `tool-integration.ts` orchestrator\n  - `depcruiser.ts` (exec + parse output via safeJsonParse)\n  - `knip.ts` (exec + parse)\n  - `ts-visitor.ts` (AST visiting logic; split `visit` into smaller functions)\n- Replace JSON.parse at flagged lines (148, 193, 214, 235, 263) using `safeJsonParse`.\n- Reduce nesting in AST traversal:\n  - Extract `handleVariableDeclaration(decl)`\n  - Extract `handleCallExpression(node)`\n- Keep returned types unchanged (`DepCruiserOutput`, etc.).",
+        "testStrategy": "- Unit tests with mocked tool outputs:\n  - Valid JSON returns ok.\n  - Invalid JSON yields controlled error with context.\n- AST visitor tests using small TS snippets to ensure same findings as before.",
+        "priority": "medium",
+        "dependencies": [
+          "20"
+        ],
+        "status": "pending",
+        "subtasks": []
+      },
+      {
+        "id": "32",
+        "title": "Reduce size of deca-extension/src/types.ts by splitting into domain type modules (MOD-001)",
+        "description": "Split the 1340-line types file into multiple focused type definition files while keeping imports stable.",
+        "details": "- Create `deca-extension/src/types/`:\n  - `audit.ts`, `engine.ts`, `cli.ts`, `extension.ts`, `tools.ts`, etc.\n- Re-export from `deca-extension/src/types.ts` as a barrel to avoid widespread import changes:\n  ```ts\n  export * from './types/audit';\n  export * from './types/engine';\n  ```\n- Move any TODO/FIXME flagged comment into a tracked issue reference or remove if obsolete (audit: TODO in union `'debug' // Bug fixes`).",
+        "testStrategy": "- TypeScript compile must succeed.\n- Run unit tests to ensure no runtime import path issues.\n- Verify public type exports remain available from previous import locations.",
+        "priority": "low",
+        "dependencies": [],
+        "status": "pending",
+        "subtasks": []
+      },
+      {
+        "id": "33",
+        "title": "Modularize mcp-servers/deca-watcher/src/index.ts (MOD-001/MOD-002)",
+        "description": "Split the 840-line watcher entrypoint into modules and reduce large functions (detectTableQueries, analyzeFieldImpact, main).",
+        "details": "- Create `mcp-servers/deca-watcher/src/` modules:\n  - `main.ts` (CLI/server bootstrap)\n  - `table-detection.ts` (from `detectTableQueries`)\n  - `impact-analysis.ts` (from `analyzeFieldImpact`)\n  - `io.ts` (file walking, filtering)\n- Keep the external interface/CLI behavior of the watcher unchanged.\n- Extract helpers to keep each function < 50 lines where practical.\n- Apply early returns to reduce nesting in query detection.",
+        "testStrategy": "- Unit tests for `detectTableQueries` and `analyzeFieldImpact` using representative code snippets.\n- Integration smoke: run watcher main against a small fixture repo and ensure it completes and outputs expected summary.",
+        "priority": "medium",
+        "dependencies": [],
+        "status": "pending",
+        "subtasks": []
+      },
+      {
+        "id": "34",
+        "title": "Refactor scripts/analyze-codebase.ts and scripts/analyze-routes.ts to reduce large functions (MOD-002/MOD-004/SEC-050)",
+        "description": "Break down analysis scripts into smaller helpers and replace unsafe JSON.parse in analyze-codebase.",
+        "details": "- `scripts/analyze-codebase.ts`:\n  - Extract `runDepCruiser()`, `parseDepCruiserJson()` (using `safeJsonParse`), `summarizeDeps()`.\n- `scripts/analyze-routes.ts`:\n  - Split `analyzeFileForConsumedRoutes`, `analyzeFileForProvidedRoutes`, `aggregateRoutes`, `main`.\n  - Reduce nesting in `walkDir` by filtering early:\n    ```ts\n    if (shouldIgnore(fullPath)) return;\n    if (stat.isDirectory()) return walkDir(fullPath);\n    ```\n- Keep script output format stable (since other tooling may parse it).",
+        "testStrategy": "- Run scripts on a known fixture and compare output snapshots.\n- Provide malformed dep-cruiser JSON and assert script fails gracefully with contextual error.",
+        "priority": "low",
+        "dependencies": [
+          "20"
+        ],
+        "status": "pending",
+        "subtasks": []
+      },
+      {
+        "id": "35",
+        "title": "Refactor scripts/deca-bootstrap.ts and scripts/deca-reconcile*.ts (MOD-001/MOD-002/SEC-050)",
+        "description": "Split large functions in bootstrap/reconcile scripts and harden JSON parsing of tool outputs.",
+        "details": "- `scripts/deca-bootstrap.ts`:\n  - Split `generateFindingsReport` into `collectFindings`, `formatFindingsMarkdown`, `writeOutputs`.\n  - Replace JSON.parse at lines cited (181, 222) via `safeJsonParse`.\n- `scripts/deca-reconcile-full.ts` and `scripts/deca-reconcile.ts`:\n  - Split `main` into `scanRepo`, `computeCycles` (parse JSON safely), `printReport`.\n  - Reduce nesting in directory scan using early returns.\n- Preserve console formatting (box drawing lines) to avoid breaking expectations.",
+        "testStrategy": "- Snapshot test for the generated findings report with a fixture.\n- Negative test: invalid tool JSON triggers a clear error message and non-zero exit.\n- Ensure scripts still run within expected time for small fixture.",
+        "priority": "low",
+        "dependencies": [
+          "20"
+        ],
+        "status": "pending",
+        "subtasks": []
       }
     ],
     "metadata": {
       "version": "1.0.0",
-      "lastModified": "2025-12-30T00:22:29.521Z",
-      "taskCount": 15,
-      "completedCount": 15,
+      "lastModified": "2025-12-30T02:42:04.860Z",
+      "taskCount": 35,
+      "completedCount": 21,
       "tags": [
         "master"
       ]

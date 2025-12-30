@@ -23,18 +23,57 @@ const SEVERITY_ORDER: Record<AuditSeverity, number> = {
   info: 2,
 };
 
+/** Default audit directory */
+export const AUDIT_DIR = '.deca/audits';
+
+/** Maximum number of audit reports to keep */
+export const MAX_AUDIT_REPORTS = 5;
+
 /**
  * Generate a timestamped filename for the report
  */
 export function generateReportFilename(format: 'markdown' | 'json'): string {
   const now = new Date();
-  const timestamp = now.toISOString()
-    .replace(/[:.]/g, '')
-    .replace('T', '_')
-    .slice(0, 15);
+  const date = now.toISOString().slice(0, 10); // YYYY-MM-DD
+  const time = now.toTimeString().slice(0, 5).replace(':', ''); // HHMM
   
   const ext = format === 'markdown' ? 'md' : 'json';
-  return `DECA_AUDIT_REPORT_${timestamp}.${ext}`;
+  return `audit_${date}_${time}.${ext}`;
+}
+
+/**
+ * Get full path for audit report (creates directory if needed)
+ */
+export function getAuditPath(workspacePath: string, filename: string): string {
+  const auditDir = path.join(workspacePath, AUDIT_DIR);
+  if (!fs.existsSync(auditDir)) {
+    fs.mkdirSync(auditDir, { recursive: true });
+  }
+  return path.join(auditDir, filename);
+}
+
+/**
+ * Cleanup old audit reports, keeping only the most recent N
+ */
+export function cleanupOldAudits(workspacePath: string, keepCount: number = MAX_AUDIT_REPORTS): number {
+  const auditDir = path.join(workspacePath, AUDIT_DIR);
+  if (!fs.existsSync(auditDir)) return 0;
+
+  const files = fs.readdirSync(auditDir)
+    .filter(f => f.startsWith('audit_') && (f.endsWith('.md') || f.endsWith('.json')))
+    .map(f => ({
+      name: f,
+      path: path.join(auditDir, f),
+      mtime: fs.statSync(path.join(auditDir, f)).mtime.getTime()
+    }))
+    .sort((a, b) => b.mtime - a.mtime); // newest first
+
+  let deleted = 0;
+  for (let i = keepCount; i < files.length; i++) {
+    fs.unlinkSync(files[i].path);
+    deleted++;
+  }
+  return deleted;
 }
 
 /**

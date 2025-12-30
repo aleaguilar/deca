@@ -249,6 +249,8 @@ const match = await bcrypt.compare(password, hashedPassword);`
     category: 'security',
     description: 'Sensitive data may be logged',
     include: ['**/*.ts', '**/*.js', '**/*.tsx', '**/*.jsx'],
+    // Exclude audit rules (contain documentation examples) and test files
+    exclude: ['**/audit/rules/**', '**/*.test.ts', '**/*.spec.ts', '**/__tests__/**'],
     patterns: [
       {
         pattern: /console\.(?:log|info|debug|warn)\s*\([^)]*(?:password|secret|token|apiKey|api_key|creditCard|ssn)/gi,

@@ -1,0 +1,10 @@
+# Auto-generated files from SpecStory (AI conversation history)
+# These files should not be manually edited or linted
+.specstory/
+
+# Node modules
+node_modules/
+
+# Build outputs
+dist/
+

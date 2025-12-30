@@ -49,6 +49,165 @@ function logInfo(message: string): void {
   log(`ℹ ${message}`, colors.cyan);
 }
 
+// ==========================================================================
+// TASKMASTER INTEGRATION
+// ==========================================================================
+
+/**
+ * Check if Taskmaster is enabled in deca.config.json
+ */
+function isTaskmasterEnabled(workspacePath: string): boolean {
+  const configPath = path.join(workspacePath, 'deca.config.json');
+  if (!fs.existsSync(configPath)) return false;
+  
+  try {
+    const config = JSON.parse(fs.readFileSync(configPath, 'utf-8'));
+    return config.taskmaster?.enabled === true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Setup Taskmaster integration files
+ */
+function setupTaskmaster(workspacePath: string): void {
+  // Create .taskmaster/config.json
+  const taskmasterDir = path.join(workspacePath, '.taskmaster');
+  fs.mkdirSync(taskmasterDir, { recursive: true });
+  
+  const taskmasterConfig = {
+    models: {
+      main: {
+        provider: "anthropic",
+        modelId: "claude-sonnet-4-20250514",
+        maxTokens: 64000,
+        temperature: 0.2
+      },
+      research: {
+        provider: "openai",
+        modelId: "gpt-4o",
+        maxTokens: 16000,
+        temperature: 0.1
+      },
+      fallback: {
+        provider: "anthropic",
+        modelId: "claude-sonnet-4-20250514",
+        maxTokens: 64000,
+        temperature: 0.2
+      }
+    },
+    global: {
+      logLevel: "info",
+      defaultNumTasks: 10,
+      defaultSubtasks: 5,
+      defaultPriority: "medium"
+    }
+  };
+  
+  fs.writeFileSync(
+    path.join(taskmasterDir, 'config.json'),
+    JSON.stringify(taskmasterConfig, null, 2)
+  );
+  
+  // Create .mcp.json with env var references
+  const mcpConfig = {
+    mcpServers: {
+      "taskmaster-ai": {
+        command: "npx",
+        args: ["-y", "--package=task-master-ai", "task-master-ai"],
+        env: {
+          ANTHROPIC_API_KEY: "${ANTHROPIC_API_KEY}",
+          OPENAI_API_KEY: "${OPENAI_API_KEY}"
+        }
+      }
+    }
+  };
+  
+  fs.writeFileSync(
+    path.join(workspacePath, '.mcp.json'),
+    JSON.stringify(mcpConfig, null, 2)
+  );
+  
+  // Update deca.config.json to enable taskmaster
+  const decaConfigPath = path.join(workspacePath, 'deca.config.json');
+  let decaConfig: Record<string, unknown> = {};
+  
+  if (fs.existsSync(decaConfigPath)) {
+    try {
+      decaConfig = JSON.parse(fs.readFileSync(decaConfigPath, 'utf-8'));
+    } catch {
+      // ignore
+    }
+  }
+  
+  decaConfig.taskmaster = {
+    enabled: true,
+    showOnStart: true
+  };
+  
+  fs.writeFileSync(decaConfigPath, JSON.stringify(decaConfig, null, 2));
+}
+
+/**
+ * Get pending tasks from Taskmaster (if available)
+ */
+function getTaskmasterTasks(workspacePath: string): { id: string; title: string; priority: string }[] {
+  const tasksPath = path.join(workspacePath, '.taskmaster', 'tasks', 'tasks.json');
+  
+  if (!fs.existsSync(tasksPath)) {
+    return [];
+  }
+  
+  try {
+    const data = JSON.parse(fs.readFileSync(tasksPath, 'utf-8'));
+    const tasks = data.tasks || [];
+    
+    return tasks
+      .filter((t: any) => t.status === 'pending' || t.status === 'in-progress')
+      .slice(0, 5) // Show max 5 tasks
+      .map((t: any) => ({
+        id: t.id,
+        title: t.title?.slice(0, 50) + (t.title?.length > 50 ? '...' : ''),
+        priority: t.priority || 'medium'
+      }));
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * Display pending tasks summary
+ */
+function showPendingTasks(workspacePath: string): void {
+  const tasks = getTaskmasterTasks(workspacePath);
+  
+  if (tasks.length === 0) {
+    log('  No pending tasks in Taskmaster', colors.dim);
+    return;
+  }
+  
+  log('📋 Pending Tasks:', colors.bright);
+  console.log('');
+  
+  const priorityColors: Record<string, string> = {
+    high: colors.red,
+    critical: colors.red,
+    medium: colors.yellow,
+    low: colors.dim
+  };
+  
+  for (const task of tasks) {
+    const color = priorityColors[task.priority] || colors.reset;
+    const priorityLabel = task.priority.toUpperCase().padEnd(6);
+    log(`  #${task.id} ${color}[${priorityLabel}]${colors.reset} ${task.title}`, colors.reset);
+  }
+  
+  console.log('');
+  log('  → task-master next          (recommended task)', colors.dim);
+  log('  → task-master get-task <id> (task details)', colors.dim);
+}
+
 function printBanner(): void {
   console.log(`
 ${colors.cyan}╔════════════════════════════════════════════════════════════╗
@@ -137,6 +296,13 @@ ${colors.bright}ANALYSIS TOOLS:${colors.reset}
   ${colors.cyan}tools${colors.reset}             Check/install analysis tools (dep-cruiser, madge, knip)
   ${colors.cyan}analyze${colors.reset}           Run full analysis with all available tools
 
+${colors.bright}SECURITY AUDIT:${colors.reset}
+  ${colors.cyan}audit${colors.reset}             Run security & quality audit
+  ${colors.cyan}audit rules${colors.reset}       List all available audit rules
+  ${colors.cyan}audit cleanup${colors.reset}     Remove old audit reports (keeps last 5)
+  ${colors.cyan}audit --json${colors.reset}      Output audit in JSON format
+  ${colors.cyan}audit --no-save${colors.reset}   Don't save report to file
+
 ${colors.bright}DATABASE IMPACT ANALYSIS:${colors.reset}
   ${colors.cyan}impact <table.field>${colors.reset}  Analyze impact of changing a database field
   ${colors.cyan}impact <table>.*${colors.reset}      Analyze all fields in a table
@@ -167,6 +333,7 @@ ${colors.bright}OPTIONS:${colors.reset}
   --template        Project template (for new command): react, next, express, node
   --no-ci           Skip CI workflow generation (for init)
   --no-hooks        Skip git hooks installation (for init)
+  --taskmaster      Enable Taskmaster integration (for init)
   --install         Install missing tools (for tools command)
   --rationale       Decision rationale (for log decision)
   --severity        Debt severity: low, medium, high, critical (for log debt)
@@ -223,7 +390,12 @@ ${colors.bright}EXAMPLES:${colors.reset}
 `);
 }
 
-async function runInit(workspacePath: string, skipCI: boolean = false, skipHooks: boolean = false): Promise<void> {
+async function runInit(
+  workspacePath: string, 
+  skipCI: boolean = false, 
+  skipHooks: boolean = false,
+  enableTaskmaster: boolean = false
+): Promise<void> {
   log('\nInitializing DECA...', colors.cyan);
   
   try {
@@ -286,6 +458,14 @@ async function runInit(workspacePath: string, skipCI: boolean = false, skipHooks
       }
     }
     
+    // Step 4: Setup Taskmaster integration (if --taskmaster flag)
+    if (enableTaskmaster) {
+      setupTaskmaster(workspacePath);
+      log('  ✓ Created .taskmaster/config.json (uses env vars)', colors.green);
+      log('  ✓ Created .mcp.json (uses env vars)', colors.green);
+      log('  ✓ Enabled Taskmaster in deca.config.json', colors.green);
+    }
+    
     console.log('');
     logSuccess('DECA initialized successfully!');
     
@@ -300,12 +480,31 @@ async function runInit(workspacePath: string, skipCI: boolean = false, skipHooks
     if (!skipHooks && fs.existsSync(path.join(workspacePath, '.git'))) {
       log('  • Git hooks — auto-verify on commit', colors.dim);
     }
+    if (enableTaskmaster) {
+      log('  • .taskmaster/config.json — Taskmaster configuration', colors.dim);
+      log('  • .mcp.json — MCP server configuration', colors.dim);
+    }
+    
+    // Show env var instructions if Taskmaster enabled
+    if (enableTaskmaster) {
+      console.log('');
+      log('⚠️  Set these environment variables for Taskmaster:', colors.yellow);
+      log('  export ANTHROPIC_API_KEY="your-anthropic-key"', colors.cyan);
+      log('  export OPENAI_API_KEY="your-openai-key"', colors.cyan);
+      console.log('');
+      log('  Add to ~/.zshrc or ~/.bashrc for persistence.', colors.dim);
+    }
     
     console.log('');
     log('📋 Next steps:', colors.bright);
     log('  1. git add -A && git commit -m "Initialize DECA"', colors.cyan);
     log('  2. git push', colors.cyan);
     log('  3. CI will verify on every PR! ✨', colors.dim);
+    
+    if (!enableTaskmaster) {
+      console.log('');
+      log('💡 Enable Taskmaster later with: deca init --taskmaster', colors.dim);
+    }
     
   } catch (err: any) {
     logError(`Initialization failed: ${err.message}`);
@@ -611,6 +810,26 @@ async function runStart(workspacePath: string, description?: string, sandbox: bo
   log('\nStarting DECA session...', colors.cyan);
   
   try {
+    // Auto-close existing session if one is active
+    const sessionPath = path.join(workspacePath, '.deca_session.json');
+    if (fs.existsSync(sessionPath)) {
+      log('  Closing previous session...', colors.dim);
+      try {
+        await engine.endSession(workspacePath);
+        log('  Previous session closed.', colors.dim);
+      } catch {
+        // Session file exists but may be stale, remove it
+        fs.unlinkSync(sessionPath);
+      }
+    }
+    
+    // Run reconcile first to check current state
+    log('  Checking current state...', colors.dim);
+    const reconcileResult = await engine.reconcile(workspacePath);
+    if (!reconcileResult.passed) {
+      logWarning('Reconcile found issues (see above). Proceeding anyway...');
+    }
+    
     let session;
     
     if (sandbox) {
@@ -618,9 +837,14 @@ async function runStart(workspacePath: string, description?: string, sandbox: bo
       if (!config.sandbox?.enabled) {
         // Enable sandbox temporarily
         const configPath = path.join(workspacePath, 'deca.config.json');
-        const existingConfig = fs.existsSync(configPath) 
-          ? JSON.parse(fs.readFileSync(configPath, 'utf-8'))
-          : {};
+        let existingConfig: Record<string, unknown> = {};
+        if (fs.existsSync(configPath)) {
+          try {
+            existingConfig = JSON.parse(fs.readFileSync(configPath, 'utf-8'));
+          } catch (e) {
+            logWarning(`Invalid deca.config.json, creating new one`);
+          }
+        }
         existingConfig.sandbox = { enabled: true, method: 'worktree', autoCleanup: true };
         fs.writeFileSync(configPath, JSON.stringify(existingConfig, null, 2));
       }
@@ -629,24 +853,35 @@ async function runStart(workspacePath: string, description?: string, sandbox: bo
       logSuccess(`Sandbox session started: ${session.id}`);
       logInfo(`Sandbox path: ${session.sandbox?.path}`);
       log('\n  Work in .deca_sandbox/ directory', colors.dim);
-      log('  Run "deca sandbox review" when done', colors.dim);
+      log('  Run "deca review" when done', colors.dim);
     } else {
       session = await engine.startSession(workspacePath, description);
       logSuccess(`Session started: ${session.id}`);
     }
     
     console.log('');
-    log('Session ID:', colors.bright);
-    log(`  ${session.id}`, colors.cyan);
-    
+    log('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━', colors.cyan);
+    log(`  Session ID: ${session.id}`, colors.bright);
     if (description) {
-      log(`\nDescription: ${description}`, colors.dim);
+      log(`  Goal: ${description}`, colors.dim);
+    }
+    log('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━', colors.cyan);
+    
+    // Show pending tasks if Taskmaster is enabled
+    if (isTaskmasterEnabled(workspacePath)) {
+      console.log('');
+      showPendingTasks(workspacePath);
     }
     
-    log('\n📋 Remember:', colors.bright);
-    log('  • Update CONTEXT.yaml when changing module boundaries');
-    log('  • Run "deca reconcile" to verify your work');
-    log('  • Run "deca end" when finished');
+    // Show AI prompt
+    console.log('');
+    log('📋 Copy this to your AI agent:', colors.bright);
+    console.log('');
+    log('  DECA session active. Before changes:', colors.reset);
+    log('  1. Read CONTEXT.yaml in affected directories', colors.dim);
+    log('  2. Update dependencies/exports when adding imports', colors.dim);
+    log(`  Session: ${session.id}`, colors.dim);
+    
   } catch (err: any) {
     logError(`Session start failed: ${err.message}`);
     process.exit(1);
@@ -900,9 +1135,10 @@ ALLOWED_ORIGINS=http://localhost:3000,https://yourdomain.com
     log('  Initializing DECA...', colors.dim);
     try {
       const engine = new DecaEngine();
-      engine.install(projectPath);
-    } catch {
-      logWarning('  DECA initialization skipped');
+      await engine.install(projectPath);
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : String(err);
+      logWarning(`  DECA initialization skipped: ${message}`);
     }
     
     // Initial commit (secure: uses spawnSync to prevent command injection)
@@ -1262,8 +1498,22 @@ async function runAudit(
     format?: 'markdown' | 'json' | 'console';
     category?: string;
     failOn?: string;
+    cleanup?: boolean;
+    noSave?: boolean;
   }
 ): Promise<void> {
+  // Handle cleanup command
+  if (options.cleanup) {
+    const { cleanupOldAudits, AUDIT_DIR, MAX_AUDIT_REPORTS } = await import('./audit/AuditReport');
+    const deleted = cleanupOldAudits(workspacePath);
+    if (deleted > 0) {
+      logSuccess(`Cleaned up ${deleted} old audit report(s)`);
+    } else {
+      logInfo(`No old reports to clean (keeping last ${MAX_AUDIT_REPORTS} in ${AUDIT_DIR}/)`);
+    }
+    return;
+  }
+
   log('\nRunning DECA Security & Quality Audit...', colors.cyan);
   log('(This is isolated from core DECA verification)', colors.dim);
   console.log('');
@@ -1292,21 +1542,30 @@ async function runAudit(
     // Console output (always show summary)
     console.log(audit.formatReport(report, 'console'));
     
-    // Save report if requested or if findings exist
-    if (options.output) {
-      const ext = options.output.endsWith('.json') ? 'json' : 'markdown';
-      const outputPath = path.resolve(workspacePath, options.output);
-      const { saveReport } = await import('./audit/AuditReport');
-      saveReport(report, outputPath, ext as any);
-      log(`📄 Report saved: ${outputPath}`, colors.green);
-    } else if (report.findings.length > 0) {
-      // Auto-save if there are findings
-      const { generateReportFilename, saveReport } = await import('./audit/AuditReport');
-      const saveFormat = options.format === 'json' ? 'json' : 'markdown';
-      const filename = generateReportFilename(saveFormat);
-      const outputPath = path.join(workspacePath, filename);
-      saveReport(report, outputPath, saveFormat);
-      log(`📄 Report saved: ${filename}`, colors.green);
+    // Save report unless --no-save specified
+    if (!options.noSave) {
+      const { generateReportFilename, saveReport, getAuditPath, cleanupOldAudits, AUDIT_DIR } = await import('./audit/AuditReport');
+      
+      if (options.output) {
+        // Custom output path
+        const ext = options.output.endsWith('.json') ? 'json' : 'markdown';
+        const outputPath = path.resolve(workspacePath, options.output);
+        saveReport(report, outputPath, ext as any);
+        log(`📄 Report saved: ${outputPath}`, colors.green);
+      } else if (report.findings.length > 0) {
+        // Auto-save to .deca/audits/
+        const saveFormat = options.format === 'json' ? 'json' : 'markdown';
+        const filename = generateReportFilename(saveFormat);
+        const outputPath = getAuditPath(workspacePath, filename);
+        saveReport(report, outputPath, saveFormat);
+        log(`📄 Report saved: ${AUDIT_DIR}/${filename}`, colors.green);
+        
+        // Auto-cleanup old reports
+        const deleted = cleanupOldAudits(workspacePath);
+        if (deleted > 0) {
+          log(`🧹 Cleaned up ${deleted} old report(s)`, colors.dim);
+        }
+      }
     }
     
     // Exit code based on severity threshold
@@ -1910,9 +2169,11 @@ async function main(): Promise<void> {
       break;
     }
       
-    case 'init':
-      await runInit(workspacePath, skipCI, skipHooks);
+    case 'init': {
+      const enableTaskmaster = args.includes('--taskmaster');
+      await runInit(workspacePath, skipCI, skipHooks, enableTaskmaster);
       break;
+    }
       
     case 'install':
       await runInstall(workspacePath);
@@ -2012,6 +2273,11 @@ async function main(): Promise<void> {
         break;
       }
       
+      if (auditSubCommand === 'cleanup' || args.includes('--cleanup')) {
+        await runAudit(workspacePath, { cleanup: true });
+        break;
+      }
+      
       const outputIndex = args.indexOf('--output');
       const outputPath = outputIndex !== -1 ? args[outputIndex + 1] : undefined;
       
@@ -2029,7 +2295,9 @@ async function main(): Promise<void> {
                      args.includes('--markdown') ? 'markdown' as const : 
                      'console' as const;
       
-      await runAudit(workspacePath, { rules, output: outputPath, format, category, failOn });
+      const noSave = args.includes('--no-save');
+      
+      await runAudit(workspacePath, { rules, output: outputPath, format, category, failOn, noSave });
       break;
     }
     

@@ -47,10 +47,21 @@ export function getRuleById(id: string): AuditRule | undefined {
   return allRules.find(r => r.id === id);
 }
 
-// Get rules by name pattern
+// Get rules by name pattern (safe substring search to avoid ReDoS)
 export function getRulesByName(pattern: string): AuditRule[] {
-  const regex = new RegExp(pattern, 'i');
-  return allRules.filter(r => regex.test(r.name) || regex.test(r.id));
+  // Normalize the pattern: treat null/undefined/empty as empty string, trim, lowercase
+  const normalizedPattern = (pattern ?? '').trim().toLowerCase();
+  
+  // If pattern is empty, return all rules
+  if (!normalizedPattern) {
+    return [...allRules];
+  }
+  
+  // Safe case-insensitive substring search instead of RegExp
+  return allRules.filter(r => 
+    r.name.toLowerCase().includes(normalizedPattern) || 
+    r.id.toLowerCase().includes(normalizedPattern)
+  );
 }
 
 export default allRules;

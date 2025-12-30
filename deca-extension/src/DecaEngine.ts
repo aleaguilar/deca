@@ -8,7 +8,7 @@ import picomatch from 'picomatch';
 // DECA utilities (consolidated imports)
 import * as gitUtils from './utils/git';
 import * as cryptoUtils from './utils/crypto';
-import { safeReadJsonFile, logDebug, safeTry } from './utils/errors';
+import { safeReadJsonFile, safeJsonParse, logDebug, safeTry } from './utils/errors';
 import {
   EXEC_MAX_BUFFER,
   DEFAULT_HOT_FILE_THRESHOLD,
@@ -2392,7 +2392,12 @@ export class DecaEngine {
       throw new Error('No baseline found. Run "deca init" first.');
     }
     
-    const baseline = JSON.parse(fs.readFileSync(baselinePath, 'utf-8')) as BaselineData;
+    // Use type assertion since we've verified the file exists
+    // If parsing fails, safeReadJsonFile returns empty object and we handle it gracefully
+    const baseline = safeReadJsonFile<BaselineData>(baselinePath, {} as BaselineData);
+    if (!baseline.version) {
+      throw new Error('Invalid baseline file. Run "deca init" to regenerate.');
+    }
     const oldModules = new Set(baseline.modules || []);
     
     // Scan current files
@@ -3531,7 +3536,7 @@ Example: \`[${sessionId}] feat: add user dashboard\`
     let sandboxSession: { method: 'worktree' | 'copy'; branch?: string } | null = null;
     
     if (fs.existsSync(sessionPath)) {
-      sandboxSession = JSON.parse(fs.readFileSync(sessionPath, 'utf-8'));
+      sandboxSession = safeReadJsonFile<{ method: 'worktree' | 'copy'; branch?: string }>(sessionPath, { method: 'copy' });
     }
     
     if (sandboxSession?.method === 'worktree' && sandboxSession.branch) {
@@ -3608,7 +3613,7 @@ Example: \`[${sessionId}] feat: add user dashboard\`
     let sandboxSession: { method: 'worktree' | 'copy'; branch?: string } | null = null;
     
     if (fs.existsSync(sessionPath)) {
-      sandboxSession = JSON.parse(fs.readFileSync(sessionPath, 'utf-8'));
+      sandboxSession = safeReadJsonFile<{ method: 'worktree' | 'copy'; branch?: string }>(sessionPath, { method: 'copy' });
     }
     
     if (sandboxSession?.method === 'worktree' && sandboxSession.branch) {
@@ -4267,7 +4272,7 @@ Example: \`[${sessionId}] feat: add user dashboard\`
           continue;
         }
         
-        const deps = JSON.parse(cruiserResult.stdout);
+        const deps = safeJsonParse<{ modules?: any[] }>(cruiserResult.stdout, { modules: [] }, 'dependency-cruiser output');
         
         if (deps.modules) {
           for (const mod of deps.modules) {

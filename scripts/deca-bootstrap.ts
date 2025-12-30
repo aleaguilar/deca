@@ -19,6 +19,16 @@ import { execSync, spawnSync } from 'child_process';
 import * as fs from 'fs';
 import * as path from 'path';
 
+// Safe JSON parse helper to prevent crashes on malformed output
+function safeJsonParse<T>(json: string, fallback: T, context: string): T {
+  try {
+    return JSON.parse(json) as T;
+  } catch (error) {
+    console.warn(`[WARN] Failed to parse JSON from ${context}:`, error instanceof Error ? error.message : error);
+    return fallback;
+  }
+}
+
 // ANSI colors
 const RED = '\x1b[31m';
 const GREEN = '\x1b[32m';
@@ -178,7 +188,7 @@ function findArchitecturalViolations(srcDir: string): ArchitecturalViolation[] {
     );
     if (!output.trim()) return [];
     
-    const result = JSON.parse(output);
+    const result = safeJsonParse<{ modules?: any[] }>(output, { modules: [] }, 'dependency-cruiser');
     const violations: ArchitecturalViolation[] = [];
     
     for (const module of result.modules || []) {
@@ -219,7 +229,7 @@ function findPatternViolations(srcDir: string): PatternViolation[] {
     );
     if (!output.trim() || output.trim() === '[]') return [];
     
-    const results = JSON.parse(output);
+    const results = safeJsonParse<any[]>(output, [], 'ast-grep');
     return results.map((r: any) => ({
       rule: r.ruleId || r.rule || 'unknown',
       file: r.file || r.path,

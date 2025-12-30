@@ -21,6 +21,16 @@ import * as path from 'path';
 import * as yaml from 'yaml';
 import { spawnSync } from 'child_process';
 
+// Safe JSON parse helper to prevent crashes on malformed output
+function safeJsonParse<T>(json: string, fallback: T, context: string): T {
+  try {
+    return JSON.parse(json) as T;
+  } catch (error) {
+    console.warn(`[WARN] Failed to parse JSON from ${context}:`, error instanceof Error ? error.message : error);
+    return fallback;
+  }
+}
+
 const RED = '\x1b[31m';
 const GREEN = '\x1b[32m';
 const YELLOW = '\x1b[33m';
@@ -227,7 +237,7 @@ function detectViolations(srcDir: string, modules: ModuleJournal[], rules: Cross
     
     const output = result.stdout?.toString() || '';
     if (output.trim()) {
-      const cycles = JSON.parse(output);
+      const cycles = safeJsonParse<string[][]>(output, [], 'madge circular');
       for (const cycle of cycles) {
         violations.push({
           id: generateViolationId('circular', cycle.join(' -> ')),
