@@ -2,11 +2,18 @@
   "name": "deca",
   "displayName": "DECA - Double-Entry Coding Architecture",
   "description": "Zero-trust AI verification for codebases using accounting-based principles",
-  "version": "0.4.0",
-  "repository": {"type": "git", "url": "https://github.com/aleaguilar/accounting-based-coding"},
+  "version": "0.7.0",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/aleaguilar/accounting-based-coding"
+  },
   "publisher": "deca-dev",
+  "bin": {
+    "deca": "./dist/cli.js"
+  },
   "engines": {
-    "vscode": "^1.85.0"
+    "vscode": "^1.85.0",
+    "node": ">=18.0.0"
   },
   "categories": [
     "Other",
@@ -85,12 +92,19 @@
     "test:coverage": "jest --coverage",
     "test:watch": "jest --watch",
     "package": "vsce package --allow-missing-repository",
-    "deca:reconcile": "node -r ts-node/register src/cli.ts reconcile",
-    "deca:verify": "node -r ts-node/register src/cli.ts verify"
+    "cli": "ts-node src/cli.ts",
+    "cli:build": "tsc -p ./ && chmod +x dist/cli.js",
+    "deca": "ts-node src/cli.ts",
+    "deca:init": "ts-node src/cli.ts init",
+    "deca:status": "ts-node src/cli.ts status",
+    "deca:reconcile": "ts-node src/cli.ts reconcile",
+    "deca:start": "ts-node src/cli.ts start",
+    "deca:end": "ts-node src/cli.ts end"
   },
   "devDependencies": {
     "@types/jest": "^29.5.11",
     "@types/node": "^20.10.0",
+    "@types/picomatch": "^4.0.2",
     "@types/vscode": "^1.85.0",
     "@vscode/vsce": "^2.22.0",
     "jest": "^29.7.0",
@@ -99,6 +113,7 @@
     "typescript": "^5.3.0"
   },
   "dependencies": {
+    "picomatch": "^4.0.2",
     "yaml": "^2.3.4"
   }
 }

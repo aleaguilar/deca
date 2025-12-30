@@ -1,0 +1,26 @@
+# DECA Development Log (v1.0.0)
+# Generated: 2025-12-29T18:13:12.224Z
+# 
+# This file tracks the development history of this module.
+# It provides context for AI agents across sessions.
+#
+# DO NOT EDIT MANUALLY - Use 'deca log' commands
+
+module:
+  path: src
+  name: Core Source Module
+current_state:
+  status: stable
+  last_updated: 2025-12-29T18:13:12.224Z
+  description: Module initialized
+sessions: []
+decisions:
+  - date: 2025-12-29
+    decision: Use DEV_LOG for session continuity
+    rationale: Enables AI agents to understand previous session context and handoff notes
+known_issues:
+  - id: DEBT-001
+    added_session: 20251229_181312_CZX5
+    description: Session continuity not integrated with DecaEngine yet
+    severity: medium
+    suggested_fix: Integrate DevLogManager with startSession/endSession

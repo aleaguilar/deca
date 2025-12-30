@@ -1,0 +1,383 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>DECA Daily Checklist - Print Poster</title>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&family=Space+Grotesk:wght@400;600;700&display=swap');
+    
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+    
+    body {
+      font-family: 'Space Grotesk', sans-serif;
+      background: linear-gradient(135deg, #0f0f23 0%, #1a1a2e 50%, #16213e 100%);
+      min-height: 100vh;
+      padding: 40px;
+      color: #e0e0e0;
+    }
+    
+    .poster {
+      max-width: 800px;
+      margin: 0 auto;
+      background: linear-gradient(145deg, #1e1e3f 0%, #252550 100%);
+      border-radius: 24px;
+      padding: 48px;
+      box-shadow: 
+        0 25px 50px -12px rgba(0, 0, 0, 0.5),
+        0 0 0 1px rgba(255, 255, 255, 0.1),
+        inset 0 1px 0 rgba(255, 255, 255, 0.1);
+    }
+    
+    .header {
+      text-align: center;
+      margin-bottom: 40px;
+    }
+    
+    .logo {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 48px;
+      font-weight: 700;
+      background: linear-gradient(135deg, #00d4ff 0%, #7b2cbf 50%, #ff6b6b 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+      letter-spacing: 8px;
+      margin-bottom: 8px;
+    }
+    
+    .subtitle {
+      font-size: 14px;
+      color: #888;
+      letter-spacing: 4px;
+      text-transform: uppercase;
+    }
+    
+    .mantra {
+      text-align: center;
+      font-style: italic;
+      color: #00d4ff;
+      font-size: 18px;
+      margin-bottom: 40px;
+      padding: 16px;
+      background: rgba(0, 212, 255, 0.1);
+      border-radius: 12px;
+      border-left: 4px solid #00d4ff;
+    }
+    
+    .phases {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 24px;
+      margin-bottom: 40px;
+    }
+    
+    .phase {
+      background: rgba(0, 0, 0, 0.3);
+      border-radius: 16px;
+      padding: 24px;
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      transition: transform 0.2s ease, box-shadow 0.2s ease;
+    }
+    
+    .phase:hover {
+      transform: translateY(-4px);
+      box-shadow: 0 12px 24px rgba(0, 0, 0, 0.3);
+    }
+    
+    .phase-header {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+    
+    .phase-number {
+      width: 36px;
+      height: 36px;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 700;
+      font-size: 16px;
+    }
+    
+    .phase-1 .phase-number { background: linear-gradient(135deg, #10b981, #059669); }
+    .phase-2 .phase-number { background: linear-gradient(135deg, #f59e0b, #d97706); }
+    .phase-3 .phase-number { background: linear-gradient(135deg, #8b5cf6, #7c3aed); }
+    .phase-4 .phase-number { background: linear-gradient(135deg, #ef4444, #dc2626); }
+    
+    .phase-title {
+      font-size: 18px;
+      font-weight: 600;
+    }
+    
+    .phase-1 .phase-title { color: #10b981; }
+    .phase-2 .phase-title { color: #f59e0b; }
+    .phase-3 .phase-title { color: #8b5cf6; }
+    .phase-4 .phase-title { color: #ef4444; }
+    
+    .phase-content {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 13px;
+      line-height: 1.8;
+    }
+    
+    .command {
+      color: #00d4ff;
+      background: rgba(0, 212, 255, 0.1);
+      padding: 2px 8px;
+      border-radius: 4px;
+      display: inline-block;
+      margin: 4px 0;
+    }
+    
+    .action {
+      color: #a0a0a0;
+      font-size: 12px;
+    }
+    
+    .checkbox {
+      display: inline-block;
+      width: 18px;
+      height: 18px;
+      border: 2px solid currentColor;
+      border-radius: 4px;
+      margin-right: 8px;
+      vertical-align: middle;
+    }
+    
+    .ai-prompt {
+      background: linear-gradient(145deg, #0d1117, #161b22);
+      border-radius: 16px;
+      padding: 24px;
+      border: 1px solid #30363d;
+      margin-bottom: 32px;
+    }
+    
+    .ai-prompt-header {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 16px;
+      color: #58a6ff;
+      font-weight: 600;
+    }
+    
+    .ai-prompt-header svg {
+      width: 24px;
+      height: 24px;
+    }
+    
+    .ai-prompt-content {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 12px;
+      line-height: 1.8;
+      color: #8b949e;
+      white-space: pre-wrap;
+    }
+    
+    .copy-hint {
+      text-align: center;
+      color: #666;
+      font-size: 12px;
+      margin-top: 12px;
+    }
+    
+    .footer {
+      text-align: center;
+      padding-top: 24px;
+      border-top: 1px solid rgba(255, 255, 255, 0.1);
+    }
+    
+    .pledge {
+      font-style: italic;
+      color: #888;
+      line-height: 1.8;
+      font-size: 14px;
+    }
+    
+    .pledge strong {
+      color: #00d4ff;
+      font-weight: 600;
+    }
+    
+    .version {
+      margin-top: 16px;
+      font-size: 11px;
+      color: #555;
+      font-family: 'JetBrains Mono', monospace;
+    }
+    
+    /* Print styles */
+    @media print {
+      body {
+        background: white;
+        padding: 0;
+        color: #1a1a1a;
+      }
+      
+      .poster {
+        background: white;
+        box-shadow: none;
+        border: 2px solid #1a1a1a;
+        padding: 32px;
+      }
+      
+      .logo {
+        background: none;
+        -webkit-text-fill-color: #1a1a1a;
+        color: #1a1a1a;
+      }
+      
+      .mantra {
+        background: #f5f5f5;
+        border-left-color: #1a1a1a;
+        color: #1a1a1a;
+      }
+      
+      .phase {
+        background: #f9f9f9;
+        border-color: #ddd;
+      }
+      
+      .command {
+        background: #e0e0e0;
+        color: #1a1a1a;
+      }
+      
+      .ai-prompt {
+        background: #f5f5f5;
+        border-color: #ddd;
+      }
+      
+      .ai-prompt-content {
+        color: #333;
+      }
+      
+      .phase:hover {
+        transform: none;
+        box-shadow: none;
+      }
+    }
+    
+    @page {
+      size: A4;
+      margin: 1cm;
+    }
+  </style>
+</head>
+<body>
+  <div class="poster">
+    <header class="header">
+      <div class="logo">DECA</div>
+      <div class="subtitle">Double-Entry Coding Architecture</div>
+    </header>
+    
+    <div class="mantra">
+      "Reconcile before you start, reconcile before you commit."
+    </div>
+    
+    <div class="phases">
+      <div class="phase phase-1">
+        <div class="phase-header">
+          <div class="phase-number">1</div>
+          <div class="phase-title">START SESSION</div>
+        </div>
+        <div class="phase-content">
+          <div><span class="checkbox"></span><span class="command">deca reconcile</span></div>
+          <div><span class="checkbox"></span><span class="command">deca start -d "..."</span></div>
+          <div class="action">↳ Check state, start tracking</div>
+        </div>
+      </div>
+      
+      <div class="phase phase-2">
+        <div class="phase-header">
+          <div class="phase-number">2</div>
+          <div class="phase-title">DURING WORK</div>
+        </div>
+        <div class="phase-content">
+          <div><span class="checkbox"></span> New file? → Update CONTEXT.yaml</div>
+          <div><span class="checkbox"></span> New import? → Add to dependencies</div>
+          <div><span class="checkbox"></span> New export? → Add to exports</div>
+        </div>
+      </div>
+      
+      <div class="phase phase-3">
+        <div class="phase-header">
+          <div class="phase-number">3</div>
+          <div class="phase-title">BEFORE COMMIT</div>
+        </div>
+        <div class="phase-content">
+          <div><span class="checkbox"></span><span class="command">deca reconcile</span></div>
+          <div><span class="checkbox"></span><span class="command">git commit -m "..."</span></div>
+          <div class="action">↳ Include (session: XXXXXX)</div>
+        </div>
+      </div>
+      
+      <div class="phase phase-4">
+        <div class="phase-header">
+          <div class="phase-number">4</div>
+          <div class="phase-title">END SESSION</div>
+        </div>
+        <div class="phase-content">
+          <div><span class="checkbox"></span><span class="command">deca reconcile --strict</span></div>
+          <div><span class="checkbox"></span><span class="command">deca end</span></div>
+          <div class="action">↳ Strict mode, close session</div>
+        </div>
+      </div>
+    </div>
+    
+    <div class="ai-prompt">
+      <div class="ai-prompt-header">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"/>
+        </svg>
+        AI Session Prompt — Copy to your AI assistant
+      </div>
+      <div class="ai-prompt-content">We're working under DECA (Double-Entry Coding Architecture).
+
+Before making changes:
+1. Read CONTEXT.yaml in the affected directory
+2. Verify imports you need are declared in dependencies
+3. If adding new imports, tell me and I'll update the manifest
+
+After changes, I will run `deca reconcile` to verify.</div>
+      <div class="copy-hint">⌘C to copy • Brief every AI session with this</div>
+    </div>
+    
+    <footer class="footer">
+      <div class="pledge">
+        I will reconcile before I start.<br>
+        I will update manifests as I go.<br>
+        I will reconcile before I commit.<br>
+        <strong>Claims match code. Always.</strong>
+      </div>
+      <div class="version">DECA v0.7.0 • docs/DECA_ADOPTION_SOP.md</div>
+    </footer>
+  </div>
+  
+  <script>
+    // Auto-copy AI prompt on click
+    document.querySelector('.ai-prompt').addEventListener('click', function() {
+      const text = document.querySelector('.ai-prompt-content').textContent;
+      navigator.clipboard.writeText(text).then(() => {
+        const hint = document.querySelector('.copy-hint');
+        const original = hint.textContent;
+        hint.textContent = '✓ Copied to clipboard!';
+        hint.style.color = '#10b981';
+        setTimeout(() => {
+          hint.textContent = original;
+          hint.style.color = '';
+        }, 2000);
+      });
+    });
+  </script>
+</body>
+</html>
+

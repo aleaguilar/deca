@@ -21,7 +21,7 @@
 import * as fs from 'fs';
 import * as path from 'path';
 import * as yaml from 'yaml';
-import { execSync } from 'child_process';
+import { execSync, spawnSync } from 'child_process';
 
 const RED = '\x1b[31m';
 const GREEN = '\x1b[32m';
@@ -119,13 +119,18 @@ function findAllJournals(srcDir: string): string[] {
 function detectCurrentViolations(srcDir: string): string[] {
   const violations: string[] = [];
   
-  // Check circular dependencies
+  // Validate srcDir to prevent path traversal
+  const resolvedPath = path.resolve(srcDir);
+  
+  // Check circular dependencies (secure: uses spawnSync with array args)
   try {
-    const output = execSync(`npx madge --circular --json --extensions ts,tsx "${srcDir}" 2>/dev/null`, {
+    const result = spawnSync('npx', ['madge', '--circular', '--json', '--extensions', 'ts,tsx', resolvedPath], {
       encoding: 'utf-8',
-      maxBuffer: 50 * 1024 * 1024
+      maxBuffer: 50 * 1024 * 1024,
+      shell: false
     });
     
+    const output = result.stdout?.toString() || '';
     if (output.trim()) {
       const cycles = JSON.parse(output);
       for (const cycle of cycles) {
@@ -276,12 +281,21 @@ function reconcileJournalsWithLedger(
 // ============================================================================
 
 function runLevel1Reconciliation(srcDir: string): { passed: boolean; issues: string[] } {
+  // Validate srcDir to prevent path traversal
+  const resolvedPath = path.resolve(srcDir);
+  
   try {
-    execSync(`npx ts-node scripts/deca-reconcile.ts --src "${srcDir}"`, {
+    // Use spawnSync with array arguments to prevent command injection
+    const result = spawnSync('npx', ['ts-node', 'scripts/deca-reconcile.ts', '--src', resolvedPath], {
       encoding: 'utf-8',
-      stdio: 'pipe'
+      stdio: 'pipe',
+      shell: false
     });
-    return { passed: true, issues: [] };
+    
+    if (result.status === 0) {
+      return { passed: true, issues: [] };
+    }
+    throw new Error('Level 1 reconciliation failed');
   } catch (error: any) {
     return { 
       passed: false, 

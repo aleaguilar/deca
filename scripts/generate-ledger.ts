@@ -19,7 +19,7 @@
 import * as fs from 'fs';
 import * as path from 'path';
 import * as yaml from 'yaml';
-import { execSync } from 'child_process';
+import { spawnSync } from 'child_process';
 
 const RED = '\x1b[31m';
 const GREEN = '\x1b[32m';
@@ -214,13 +214,18 @@ function generateCrossModuleRules(modules: ModuleJournal[], pattern: string): Cr
 function detectViolations(srcDir: string, modules: ModuleJournal[], rules: CrossModuleRule[]): BaselineViolation[] {
   const violations: BaselineViolation[] = [];
   
-  // 1. Check for circular dependencies
+  // Validate srcDir to prevent path traversal
+  const resolvedPath = path.resolve(srcDir);
+  
+  // 1. Check for circular dependencies (secure: uses spawnSync with array args)
   try {
-    const output = execSync(`npx madge --circular --json --extensions ts,tsx "${srcDir}" 2>/dev/null`, {
+    const result = spawnSync('npx', ['madge', '--circular', '--json', '--extensions', 'ts,tsx', resolvedPath], {
       encoding: 'utf-8',
-      maxBuffer: 50 * 1024 * 1024
+      maxBuffer: 50 * 1024 * 1024,
+      shell: false
     });
     
+    const output = result.stdout?.toString() || '';
     if (output.trim()) {
       const cycles = JSON.parse(output);
       for (const cycle of cycles) {
@@ -253,15 +258,17 @@ function detectViolations(srcDir: string, modules: ModuleJournal[], rules: Cross
     }
   }
   
-  // 3. Check for orphan files
+  // 3. Check for orphan files (secure: uses spawnSync with array args)
   try {
-    const output = execSync(`npx madge --orphans --extensions ts,tsx "${srcDir}" 2>/dev/null`, {
+    const orphanResult = spawnSync('npx', ['madge', '--orphans', '--extensions', 'ts,tsx', resolvedPath], {
       encoding: 'utf-8',
-      maxBuffer: 50 * 1024 * 1024
+      maxBuffer: 50 * 1024 * 1024,
+      shell: false
     });
     
-    if (output.trim()) {
-      const orphans = output.trim()
+    const orphanOutput = orphanResult.stdout?.toString() || '';
+    if (orphanOutput.trim()) {
+      const orphans = orphanOutput.trim()
         .split('\n')
         .filter(f => f.length > 0 && !f.startsWith('Processed') && !f.startsWith('-'));
       

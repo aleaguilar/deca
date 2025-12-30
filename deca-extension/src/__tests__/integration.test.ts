@@ -51,7 +51,8 @@ describe('Integration Tests', () => {
 
       // Start session
       const session = await engine.startSession(testDir);
-      expect(session.id).toMatch(/^DECA-[A-Z0-9]{6}$/);
+      // Session ID format: YYYYMMDD_HHMMSS_XXXX (like migrations)
+      expect(session.id).toMatch(/^\d{8}_\d{6}_[A-Z0-9]{4}$/);
       expect(fs.existsSync(path.join(testDir, '.deca_session.json'))).toBe(true);
       expect(fs.existsSync(path.join(testDir, 'DECA_SESSION_PROMPT.md'))).toBe(true);
 
@@ -200,19 +201,35 @@ dependencies:
         JSON.stringify({ name: 'test' })
       );
 
-      await engine.install(testDir);
-
-      // Manually add unused declaration to manifest
+      // Create manifest directly with unused declaration (lodash)
+      // v0.5.2: New per-file format
       const contextPath = path.join(testDir, 'src', 'CONTEXT.yaml');
-      let content = fs.readFileSync(contextPath, 'utf-8');
-      content = content.replace('external:', 'external:\n    - "lodash"');
-      fs.writeFileSync(contextPath, content);
+      const manifestContent = `# DECA Context Manifest
+directory:
+  path: src/
+  type: directory
+  scope: directory
 
-      // Re-install to update baseline with new manifest
+modules:
+  - path: "src/index.ts"
+    type: module
+    dependencies:
+      internal: []
+      external:
+        - "react"
+        - "lodash"
+
+permissions:
+  allowed_to_modify:
+    - "src/index.ts"
+`;
+      fs.writeFileSync(contextPath, manifestContent);
+
+      // Install to create baseline with this manifest
       await engine.install(testDir);
       await engine.startSession(testDir);
 
-      // Reconcile should detect unused declaration
+      // Reconcile should detect unused declaration (lodash not actually imported)
       const result = await engine.reconcile(testDir);
       expect(result.passed).toBe(false);
       expect(result.mismatches.some(m => m.type === 'unused_declaration')).toBe(true);

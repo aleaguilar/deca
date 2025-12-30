@@ -7,7 +7,38 @@ globs: *
 
 ## TECH STACK
 
+*   **`@vercel/nft` (Node File Trace):** Analyzes Node.js applications to determine required files and modules at runtime.
+*   **`trace-pkg`:** Performs dependency tracing for packaging Node.js applications, creating optimized deployment packages.
+*   **`dd-trace`:** Datadog's APM client for Node.js, providing tracing capabilities to monitor and analyze application performance.
+*   **`deptrace`:** Traces and formats recursive dependency trees asynchronously, useful for visualizing dependency structure.
+*   **`npm-dependency-graph`:** Visualizes npm package dependencies using Sprotty.
+
 ## PROJECT DOCUMENTATION & CONTEXT SYSTEM
+
+Along with each `CONTEXT.yaml` file, there should be a `DEV_LOG.yaml` file to track the evolution of the code and the reasoning behind changes. Start each day with a coding session:
+
+*   A chat with an agent to determine the work to be done.
+*   A unique coding session ID with timestamp.
+*   As the agent codes, it updates the DEV_LOG to document how things evolved and the reasoning behind the changes.
+*   The coding session becomes a PRD (Product Requirements Document).
+*   The agent parses the PRD with Taskmaster.
+*   Tasks are created and executed.
+*   A coding session can be categorized as a new feature, upgrade, debug, or plan.
+
+### Proposed File Structure
+
+```
+src/
+├── components/
+│   ├── CONTEXT.yaml        # Module manifest (existing)
+│   ├── DEV_LOG.yaml   # Development journal (NEW)
+│   └── ...components...
+├── features/
+│   ├── auth/
+│   │   ├── CONTEXT.yaml
+│   │   ├── DEV_LOG.yaml
+│   │   └── ...files...
+```
 
 ## CODING STANDARDS
 
@@ -20,6 +51,20 @@ On every pull request and push to `main` and `develop` branches:
 - Run DECA reconciliation and verification checks
 - Monitor for changes to protected DECA files (`DECA_BASELINE.json` and `CONTEXT.yaml`)
 - Fail the workflow if violations are detected
+- When writing DECA CLI commands or workflow steps, always capture the exit code of the `deca reconcile` command and use it to determine success or failure. Do not rely on the exit code of preceding `echo` commands.
+- When defining variables within `case` statements in TypeScript, always wrap the case body in curly braces `{}` to ensure proper scoping and prevent variable leakage into other cases. For example:
+
+  ```typescript
+  switch (command) {
+    case 'new': { // Add curly braces for proper scoping
+      const projectName = options.name || 'my-deca-project';
+      // ... rest of the code for this case
+      break;
+    }
+    // ... other cases
+  }
+  ```
+- Apply the above scoping rule to these cases in `deca-extension/src/cli.ts`: `start`, `sandbox`, and `new`.
 
 ## DEBUGGING
 
@@ -50,49 +95,16 @@ When writing Markdown documents:
 
 ## SECURITY
 
-## TESTING
+### Gitignore Configuration
 
-### Installation Scenario Tests
+Ensure `.env` and `.mcp.json` are included in `.gitignore` to prevent accidental commit of sensitive information:
 
-When creating DECA installation scenario tests, follow these steps:
-
-1.  New Project (DECA before first commit)
-2.  Existing Project
-3.  Existing Project with a previous DECA Version
-
-When starting a new project, install DECA right before the first commit:
-
-```bash
-# 1. Initialize project
-mkdir my-project && cd my-project
-git init
-npm init -y
-
-# 2. Create initial code structure
-mkdir src
-echo "export const hello = 'world';" > src/index.ts
-echo "import { hello } from './index';" > src/app.ts
-
-# 3. Install DECA (before any commit)
-# VS Code: DECA: Install
-# This generates:
-#   - DECA_BASELINE.json (with real module data)
-#   - src/CONTEXT.yaml (with actual imports)
-#   - AGENT.md
-#   - .cursorrules
-#   - .dependency-cruiser.js
-
-# 4. Commit everything together
-git add .
-git commit -m "Initial project setup with DECA verification"
+```text
+# Secrets & API Keys
+.env
+.env.*
+.mcp.json
 ```
-
-This ensures:
-
-1.  A single initial commit includes code and DECA infrastructure.
-2.  The baseline reflects real code and not empty data.
-3.  DECA protocol is enforced from the first commit.
-4.  Infrastructure is treated as code, version-controlled and visible to contributors.
 
 ### API Keys for Task Master
 
@@ -115,7 +127,7 @@ Then reload: `source ~/.zshrc`
 
 Create `.env` in your project root:
 
-```
+```text
 ANTHROPIC_API_KEY=sk-ant-xxxxxxxxxxxxxxxxxxxxx
 OPENAI_API_KEY=sk-xxxxxxxxxxxxxxxxxxxxx
 XAI_API_KEY=xai-xxxxxxxxxxxxxxxxxxxxx
@@ -127,26 +139,97 @@ Make sure `.env` is in your `.gitignore`.
 
 If using taskmaster as an MCP server, you may also configure keys in Cursor's MCP config at:
 
-```
+```text
 ~/.cursor/mcp.json
 ```
 
 The env vars would go in the `env` section of the taskmaster server config.
 
-### Gitignore Configuration
+## TESTING
 
-Ensure `.env` and `.mcp.json` are included in `.gitignore` to prevent accidental commit of sensitive information:
+### Installation Scenario Tests
 
+When creating DECA installation scenario tests, follow these steps:
+
+1.  New Project (DECA before first commit)
+2.  Existing Project
+3.  Existing Project with a previous DECA Version
+
+## DECA Installation Timing
+
+### Option 1: Install at the very beginning (empty project)
+
+**Requirements:**
+
+*   Create source directories first (e.g., `src/`, `app/`)
+*   Even if empty, DECA needs the directories to exist
+
+**What happens:**
+
+```bash
+mkdir my-project
+cd my-project
+git init
+mkdir src                    # Create source directory
+# Install DECA now
 ```
-# Secrets & API Keys
-.env
-.env.*
-.mcp.json
+
+**Result:**
+
+*   Creates empty baseline (0 modules, 0 manifests)
+*   Sets up `.cursorrules` and `AGENT.md`
+*   Ready for AI to work from the start
+
+**Pros:**
+
+*   AI follows DECA protocol from the first line of code
+*   No retroactive manifest updates needed
+*   Establishes DECA workflow early
+
+**Cons:**
+
+*   Empty baseline/manifests initially
+*   Must create source directories before install
+
+---
+
+### Option 2: Install after first commit (some code exists)
+
+**Workflow:**
+
+```bash
+mkdir my-project
+cd my-project
+git init
+mkdir src
+echo "export const hello = 'world';" > src/index.ts
+git add .
+git commit -m "Initial commit"
+# Install DECA now
 ```
 
-### DECA Installation Timing
+**Result:**
 
-When starting a new project, install DECA right before the first commit:
+*   Baseline reflects actual code state
+*   Manifests generated from real imports
+*   Meaningful initial state
+
+**Pros:**
+
+*   Baseline contains real data
+*   Manifests reflect actual dependencies
+*   More informative initial state
+
+**Cons:**
+
+*   First commit doesn't follow DECA protocol
+*   Need to ensure AI follows DECA going forward
+
+---
+
+### Recommendation: Install before first commit (Preferred)
+
+**Recommended workflow:**
 
 ```bash
 # 1. Initialize project
@@ -173,9 +256,564 @@ git add .
 git commit -m "Initial project setup with DECA verification"
 ```
 
-This ensures:
+**Why this works well:**
 
-1.  A single initial commit includes code and DECA infrastructure.
-2.  The baseline reflects real code and not empty data.
-3.  DECA protocol is enforced from the first commit.
-4.  Infrastructure is treated as code, version-controlled and visible to contributors.
+1.  Single initial commit
+
+    *   Code and DECA infrastructure together
+    *   Cleaner history than separate commits
+2.  Baseline reflects real code
+
+    *   Not empty; captures actual initial state
+    *   Manifests include real imports
+3.  DECA from commit #1
+
+    *   AI follows DECA protocol from the start
+    *   No retroactive updates needed
+4.  Infrastructure as code
+
+    *   DECA files are part of the project from day one
+    *   New contributors see DECA setup immediately
+
+**What gets committed:**
+
+```bash
+# First commit includes:
+src/
+├── index.ts              # Your code
+├── app.ts                # Your code
+└── CONTEXT.yaml          # DECA manifest (generated)
+
+DECA_BASELINE.json        # DECA baseline
+.deca_baseline.sha256     # Integrity hash
+AGENT.md                  # AI instructions
+.cursorrules              # Cursor AI rules
+.dependency-cruiser.js    # Dependency config
+.gitignore                # (should include .deca_audit.log)
+```
+
+**Important: Gitignore setup**
+
+Make sure your `.gitignore` includes:
+
+```gitignore
+# DECA audit log (append-only, don't commit)
+.deca_audit.log
+
+# DECA session files (temporary)
+.deca_session.json
+DECA_SESSION_PROMPT.md
+
+# But DO commit these:
+# DECA_BASELINE.json ✅
+# .deca_baseline.sha256 ✅
+# **/CONTEXT.yaml ✅
+# AGENT.md ✅
+```
+
+### Comparison of approaches
+
+| Approach                   | Baseline Quality | Git History   | DECA from Start |
+| -------------------------- | ---------------- | ------------- | --------------- |
+| **Before first commit** ✅ | Real code        | Single commit | Yes             |
+| After first commit         | Real code        | Two commits   | Yes (from commit #2) |
+| Very beginning             | Empty            | Single commit | Yes             |
+
+### Edge case: Completely empty project
+
+If you install DECA on a project with no source directories:
+
+```bash
+# This will FAIL:
+Error: No source directories found. Checked: src, app, lib, pages, components, features, modules, packages. 
+Create a deca.config.json to specify custom source roots.
+```
+
+**Solution:** Create at least one source directory first:
+
+```bash
+mkdir src
+# Now DECA install will work (creates empty baseline)
+```
+
+---
+
+### Best practice summary
+
+**Timeline:**
+
+1.  Project initialization → Basic structure + first commit
+2.  Install DECA → Generates manifests from real code
+3.  Commit DECA files → Separate commit for clarity
+4.  Start AI development → AI follows DECA protocol from this point
+
+**Key principle:** Install DECA when you have at least one source file, so the baseline and manifests reflect actual code. This provides a meaningful starting point while ensuring AI follows DECA protocol from the beginning of active development.
+
+---
+
+## DECA True Value Proposition
+
+DECA (Double-Entry Coding Architecture) is inspired by double-entry bookkeeping in accounting. The core idea: **Every code claim should be verifiable against the actual code.**
+
+When you say a file "imports X and exports Y" - DECA can verify that's actually true.
+
+### How It Works (The Real Mechanics)
+
+```text
+┌─────────────────────────────────────────────────────────────┐
+│                    YOUR CODEBASE                            │
+├─────────────────────────────┤
+│  src/                                                       │
+│  ├── auth/                                                  │
+│  │   ├── CONTEXT.yaml  ← "Manifest" (your claims)          │
+│  │   ├── DEV_LOG.yaml   ← Development journal          │
+│  │   └── login.ts      ← Actual code                       │
+│  ├── api/                                                   │
+│  │   ├── CONTEXT.yaml                                       │
+│  │   ├── DEV_LOG.yaml   ← Development journal          │
+│  │   └── routes.ts                                          │
+│  └── ...                                                    │
+│                                                             │
+│  DECA_BASELINE.json  ← Signed snapshot of all claims        │
+└─────────────────────────────┘
+```
+
+**CONTEXT.yaml** (manifest) contains claims like:
+
+```yaml
+module:
+  path: src/auth/login.ts
+  type: feature
+  imports:
+    - ../api/routes
+  exports:
+    - loginUser
+    - validateToken
+```
+
+**DECA verifies** these claims match the actual TypeScript imports/exports.
+
+### What It Actually Does (v0.5.0)
+
+| Feature | What It Checks | Realistic Value |
+|---------|---------------|-----------------|
+| **Import Verification** | Do manifest claims match actual imports? | ✅ High - catches drift |
+| **Export Verification** | Do exports match claims? | ✅ High - catches drift |
+| **Broken Import Detection** | Files importing non-existent modules | ✅ High - catches drift |
+| **Orphan Detection** | Unused/dead code files | ⚠️ Medium - heuristic, has false positives |
+| **Hot File Detection** | High-coupling files | ⚠️ Medium - informational only |
+| **SSOT Violations** | Same DB query in multiple files | ⚠️ Medium - pattern-based, not semantic |
+| **Baseline Tamper Detection** | HMAC signature verification | ✅ High - cryptographic integrity |
+| **Sandbox Mode** | Isolated development workspace | ✅ High - practical utility |
+
+### Honest Assessment: What's Realistic?
+
+**✅ DECA IS Good At:**
+
+1.  **Documentation-as-Code** - Forces you to document module boundaries
+2.  **Drift Detection** - Catches when code changes but docs don't
+3.  **CI/CD Gate** - Prevents merging code that violates declared architecture
+4.  **AI Context** - Gives AI assistants accurate, verified context
+
+**⚠️ DECA Is NOT:**
+
+1.  **A Type Checker** - TypeScript is better at finding type errors
+2.  **A Linter** - ESLint is better at code style
+3.  **Magic** - It only verifies what you claim, not correctness
+4.  **Zero Effort** - You have to maintain CONTEXT.yaml files
+
+### The Real Value Proposition
+
+```text
+Without DECA:
+┌──────────────────────────────────────────┐
+│ AI: "This file imports auth/login.ts"    │
+│ Reality: File was moved 3 weeks ago      │
+│ Result: AI writes broken code            │
+└──────────────────────────┘
+
+With DECA:
+┌──────────────────────────────────────────┐
+│ deca reconcile → FAIL                    │
+│ "Manifest claims import './auth/login'   │
+│  but file doesn't exist"                 │
+│ → You fix manifest OR code               │
+│ → AI gets accurate context               │
+└──────────────────────────┘
+```
+
+### The Complete Toolchain
+
+DECA works in conjunction with several other other tools:
+
+*   **dependency-cruiser:** Enforces architectural rules and provides import graph
+*   **madge:** Detects circular dependencies and orphans quickly
+*   **knip:** Identifies unused code (exports, files, dependencies)
+*   **ts-prune:** Finds unused exports in TypeScript
+*   **ast-grep:** Performs pattern-based code searches
+
+These tools run independently, and their findings are stored in the baseline which is then verified by DECA.
+
+### Tools for Dependency Tracing and Impact Analysis
+
+Consider these npm packages for deterministic dependency tracing and impact analysis:
+
+1.  **`@vercel/nft` (Node File Trace):** Analyzes Node.js applications to determine required files and modules at runtime.
+2.  **`trace-pkg`:** Performs dependency tracing for packaging Node.js applications, creating optimized deployment packages.
+3.  **`dd-trace`:** Datadog's APM client for Node.js, providing tracing capabilities to monitor and analyze application performance.
+4.  **`deptrace`:** Traces and formats recursive dependency trees asynchronously, useful for visualizing dependency structure.
+5.  **`npm-dependency-graph`:** Visualizes npm package dependencies using Sprotty.
+
+## Working with AI Coding Assistants
+
+DECA is built for AI-Driven coding. For non-technical founders using 100% AI to write software, it is important to note the following:
+
+1.  **DECA does NOT rely on the same agent judging its own work.** It relies on verifying the claims in `CONTEXT.yaml` against the code, regardless of who or what wrote the code.
+
+2.  To ensure DECA is always in mind when working with an agent the day after, use the following prompt template:
+
+    ```text
+    You are a coding agent operating under DECA (Double-Entry Coding Architecture) protocol.
+
+    Before making any changes, ALWAYS read the CONTEXT.yaml file in the directory, and the DEV_LOG.yaml file.
+
+    Verify that your imports are declared in `dependencies`.
+
+    If you need a new import, follow the protocol:
+    ```
+
+## Improving Detection Accuracy
+
+*   Update orphan detection to exclude entry points from orphan checks.
+*   Add framework detection to exclude framework-specific directories and files automatically.
+
+### Smarter Hot File Detection
+
+*   Use change frequency and risk scoring to prioritize hot files that are more likely to cause issues.
+
+### Smarter SSOT Detection
+
+*   Add ownership declarations in CONTEXT.yaml to specify which modules are allowed to access certain resources, reducing false positives.
+
+## SECURITY VULNERABILITIES
+
+### ReDoS Vulnerability
+
+When handling user-provided patterns, especially in file matching scenarios, be aware of potential ReDoS (Regular Expression Denial of Service) vulnerabilities. Avoid constructing regular expressions directly from user input. Instead:
+
+*   Use well-tested glob matching libraries like `picomatch` or `micromatch`.
+*   If regular expressions are necessary, validate and sanitize the input pattern:
+    *   Enforce a maximum length.
+    *   Escape all regex metacharacters except allowed glob tokens.
+    *   Replace `**` and `*` with safe, non-backtracking equivalents.
+    *   Wrap RegExp construction and testing in try/catch blocks.
+    *   Reject or log any suspicious or too-long patterns.
+
+### Shell Injection Vulnerability
+
+When executing shell commands, avoid interpolating user-provided input directly into the command string. This can lead to shell injection vulnerabilities. Instead:
+
+*   Use `spawnSync` (or `execFileSync`) and pass the command and arguments as an array.
+*   Set the `cwd` and `encoding` options.
+*   Check for errors and exit codes.
+*   Parse the stdout safely.
+
+Example (safer approach):
+
+```typescript
+import { spawnSync } from 'child_process';
+
+function getFileChangeCount(workspacePath: string, filePath: string, days: number = 30): number {
+  try {
+    const result = spawnSync('git', [
+      'log',
+      `--since=${days} days ago`,
+      '--oneline',
+      '--',
+      filePath
+    ], {
+      cwd: workspacePath,
+      encoding: 'utf-8'
+    });
+
+    if (result.error || result.status !== 0) {
+      return 0;
+    }
+
+    const stdout = result.stdout || '';
+    const lines = stdout.split('\n').filter(line => line.trim().length > 0);
+    return lines.length;
+  } catch {
+    return 0;
+  }
+}
+```
+
+This approach passes `filePath` as a literal argument to `git`, preventing shell injection.
+
+## DECA CLI & Workflow Best Practices
+
+*   When writing DECA CLI commands or workflow steps, always capture the exit code of the `deca reconcile` command and use it to determine success or failure. Do not rely on the exit code of preceding `echo` commands.
+- When defining variables within `case` statements in TypeScript, always wrap the case body in curly braces `{}` to ensure proper scoping and prevent variable leakage into other cases. For example:
+
+  ```typescript
+  switch (command) {
+    case 'new': { // Add curly braces for proper scoping
+      const projectName = options.name || 'my-deca-project';
+      // ... rest of the code for this case
+      break;
+    }
+    // ... other cases
+  }
+  ```
+- Apply the above scoping rule to these cases in `deca-extension/src/cli.ts`: `start`, `sandbox`, and `new`.
+
+## DECA Adoption SOP (Standard Operating Procedure)
+
+> **Purpose:** Build muscle memory for DECA-assisted development through consistent, repeatable process.
+
+---
+
+## The DECA Rhythm
+
+Every coding session follows this rhythm:
+
+```
+┌─────────────────────────────────────────────────────────────────┐
+│                    THE DECA RHYTHM                              │
+├─────────────────────────────────────────────────────────────────┤
+│                                                                 │
+│   START  ──▶  WORK  ──▶  CHECK  ──▶  COMMIT  ──▶  END          │
+│     │          │          │           │           │             │
+│  reconcile   update    reconcile    include     reconcile       │
+│             CONTEXT                 session ID   --strict       │
+│                                                                 │
+└─────────────────────────────────────────────────────────────────┘
+```
+
+**Mantra:** *"Reconcile before you start, reconcile before you commit."*
+
+---
+
+## Quick Reference Card
+
+Print this and keep it visible:
+
+```
+╔═══════════════════════════════════════════════════════════════╗
+║                 DECA DAILY CHECKLIST                          ║
+╠═══════════════════════════════════════════════════════════════╣
+║                                                               ║
+║  ▢ START SESSION                                              ║
+║    $ deca reconcile                                           ║
+║    $ deca start --description "What I'm working on"           ║
+║                                                               ║
+║  ▢ DURING WORK                                                ║
+║    - New file? → Update CONTEXT.yaml                          ║
+║    - New import? → Add to dependencies                        ║
+║    - New export? → Add to exports                             ║
+║                                                               ║
+║  ▢ BEFORE COMMIT                                              ║
+║    $ deca reconcile                                           ║
+║    $ git commit -m "feat: ... (session: XXXXXX)"              ║
+║                                                               ║
+║  ▢ END SESSION                                                ║
+║    $ deca reconcile --strict                                  ║
+║    $ deca end                                                 ║
+║                                                               ║
+╠═══════════════════════════════════════════════════════════════╣
+║  Mantra: "Reconcile before you start,                           ║
+║           reconcile before you commit."                       ║
+╚═══════════════════════════════════════════════════════════════╝
+
+AI Session Prompt:
+─────────────────────────────────────────────────────────────────────
+We're working under DECA (Double-Entry Coding Architecture).
+
+Before making changes:
+1. Read CONTEXT.yaml in the affected directory
+2. Verify imports you need are declared in dependencies
+3. If adding new imports, tell me and I'll update the manifest
+
+After changes, I will run 'deca reconcile' to verify.
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+More info: See docs/DECA_ADOPTION_SOP.md
+```
+
+## Working with AI Coding Assistants
+
+DECA is built for AI-Driven coding. For non-technical founders using 100% AI to write software, it is important to note the following:
+
+1.  **DECA does NOT rely on the same agent judging its own work.** It relies on verifying the claims in `CONTEXT.yaml` against the code, regardless of who or what wrote the code.
+
+2.  To ensure DECA is always in mind when working with an agent the day after, use the following prompt template:
+
+    ```text
+    You are a coding agent operating under DECA (Double-Entry Coding Architecture) protocol.
+
+    Before making any changes, ALWAYS read the CONTEXT.yaml file in the directory, and the DEV_LOG.yaml file.
+
+    Verify that your imports are declared in `dependencies`.
+
+    If you need a new import, follow the protocol:
+    ```
+
+## Improving Detection Accuracy
+
+*   Update orphan detection to exclude entry points from orphan checks.
+*   Add framework detection to exclude framework-specific directories and files automatically.
+
+### Smarter Hot File Detection
+
+*   Use change frequency and risk scoring to prioritize hot files that are more likely to cause issues.
+
+### Smarter SSOT Detection
+
+*   Add ownership declarations in CONTEXT.yaml to specify which modules are allowed to access certain resources, reducing false positives.
+
+## SECURITY VULNERABILITIES
+
+### ReDoS Vulnerability
+
+When handling user-provided patterns, especially in file matching scenarios, be aware of potential ReDoS (Regular Expression Denial of Service) vulnerabilities. Avoid constructing regular expressions directly from user input. Instead:
+
+*   Use well-tested glob matching libraries like `picomatch` or `micromatch`.
+*   If regular expressions are necessary, validate and sanitize the input pattern:
+    *   Enforce a maximum length.
+    *   Escape all regex metacharacters except allowed glob tokens.
+    *   Replace `**` and `*` with safe, non-backtracking equivalents.
+    *   Wrap RegExp construction and testing in try/catch blocks.
+    *   Reject or log any suspicious or too-long patterns.
+
+### Shell Injection Vulnerability
+
+When executing shell commands, avoid interpolating user-provided input directly into the command string. This can lead to shell injection vulnerabilities. Instead:
+
+*   Use `spawnSync` (or `execFileSync`) and pass the command and arguments as an array.
+*   Set the `cwd` and `encoding` options.
+*   Check for errors and exit codes.
+*   Parse the stdout safely.
+
+Example (safer approach):
+
+```typescript
+import { spawnSync } from 'child_process';
+
+function getFileChangeCount(workspacePath: string, filePath: string, days: number = 30): number {
+  try {
+    const result = spawnSync('git', [
+      'log',
+      `--since=${days} days ago`,
+      '--oneline',
+      '--',
+      filePath
+    ], {
+      cwd: workspacePath,
+      encoding: 'utf-8'
+    });
+
+    if (result.error || result.status !== 0) {
+      return 0;
+    }
+
+    const stdout = result.stdout || '';
+    const lines = stdout.split('\n').filter(line => line.trim().length > 0);
+    return lines.length;
+  } catch {
+    return 0;
+  }
+}
+```
+
+This approach passes `filePath` as a literal argument to `git`, preventing shell injection.
+
+## DECA CLI & Workflow Best Practices
+
+*   When writing DECA CLI commands or workflow steps, always capture the exit code of the `deca reconcile` command and use it to determine success or failure. Do not rely on the exit code of preceding `echo` commands.
+- When defining variables within `case` statements in TypeScript, always wrap the case body in curly braces `{}` to ensure proper scoping and prevent variable leakage into other cases. For example:
+
+  ```typescript
+  switch (command) {
+    case 'new': { // Add curly braces for proper scoping
+      const projectName = options.name || 'my-deca-project';
+      // ... rest of the code for this case
+      break;
+    }
+    // ... other cases
+  }
+  ```
+- Apply the above scoping rule to these cases in `deca-extension/src/cli.ts`: `start`, `sandbox`, and `new`.
+
+## DECA Adoption SOP (Standard Operating Procedure)
+
+> **Purpose:** Build muscle memory for DECA-assisted development through consistent, repeatable process.
+
+---
+
+## The DECA Rhythm
+
+Every coding session follows this rhythm:
+
+```
+┌─────────────────────────────────────────────────────────────────┐
+│                    THE DECA RHYTHM                              │
+├─────────────────────────────────────────────────────────────────┤
+│                                                                 │
+│   START  ──▶  WORK  ──▶  CHECK  ──▶  COMMIT  ──▶  END          │
+│     │          │          │           │           │             │
+│  reconcile   update    reconcile    include     reconcile       │
+│             CONTEXT                 session ID   --strict       │
+│                                                                 │
+└─────────────────────────────────────────────────────────────────┘
+```
+
+**Mantra:** *"Reconcile before you start, reconcile before you commit."*
+
+---
+
+## Quick Reference Card
+
+Print this and keep it visible:
+
+```
+╔═══════════════════════════════════════════════════════════════╗
+║                 DECA DAILY CHECKLIST                          ║
+╠═══════════════════════════════════════════════════════════════╣
+║                                                               ║
+║  ▢ START SESSION                                              ║
+║    $ deca reconcile                                           ║
+║    $ deca start --description "What I'm working on"           ║
+║                                                               ║
+║  ▢ DURING WORK                                                ║
+║    - New file? → Update CONTEXT.yaml                          ║
+║    - New import? → Add to dependencies                        ║
+║    - New export? → Add to exports                             ║
+║                                                               ║
+║  ▢ BEFORE COMMIT                                              ║
+║    $ deca reconcile                                           ║
+║    $ git commit -m "feat: ... (session: XXXXXX)"              ║
+║                                                               ║
+║  ▢ END SESSION                                                ║
+║    $ deca reconcile --strict                                  ║
+║    $ deca end                                                 ║
+║                                                               ║
+╠═══════════════════════════════════════════════════════════════╣
+║  Mantra: "Reconcile before you start,                           ║
+║           reconcile before you commit."                       ║
+╚═══════════════════════════════════════════════════════════════╝
+
+AI Session Prompt:
+─────────────────────────────────────────────────────────────────────
+We're working under DECA (Double-Entry Coding Architecture).
+
+Before making changes:
+1. Read CONTEXT.yaml in the affected directory
+2. Verify imports you need are declared in dependencies
+3. If adding new imports, tell me and I'll update the manifest
+
+After changes, I will run 'deca reconcile' to verify.
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+More info: See docs/DECA_ADOPTION_SOP.md
+```

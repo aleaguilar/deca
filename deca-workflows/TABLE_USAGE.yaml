@@ -1,0 +1,6 @@
+tables:
+  tablename:
+    reads: 1
+    writes: 0
+    files:
+      - src/analyzer.ts

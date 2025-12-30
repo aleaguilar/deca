@@ -1,18 +1,42 @@
 # DECA - Double-Entry Coding Architecture
 
-**Version 0.4.0 - Security Hardening Release**
+**Version 0.7.0 - Session Continuity Release**
 
 DECA applies accounting principles to AI-assisted development. Every code change is a transaction that must be audited and reconciled against a ledger of declared dependencies.
 
 > **The AI is not the source of truth—the manifests are.**
 
-## What's New in v0.4.0
+## What's New in v0.7.0
 
-🔐 **Baseline Integrity Protection** - HMAC signatures detect tampering  
-🌳 **AST-Based Import Extraction** - TypeScript compiler API for accuracy  
-⚠️ **Dangerous Pattern Detection** - Warns about `eval()`, dynamic imports  
-📊 **Comprehensive Audit Logging** - Append-only forensic trail  
-🔄 **CI/CD Enforcement** - GitHub Actions workflow included  
+📓 **DEV_LOG** — Development journal alongside manifests for session continuity  
+🔄 **Session Categories** — feature, upgrade, debug, refactor, fix, plan, docs  
+🧠 **Decision Records** — Track architectural decisions with rationale  
+🔧 **Tech Debt Tracking** — Known issues with severity and suggested fixes  
+🗺️ **Roadmap** — Future plans prioritized by importance  
+✍️ **Handoff Notes** — Context for the next session/agent
+
+### Previous Releases
+
+<details>
+<summary>v0.6.0 - Sandbox by Default</summary>
+
+🛡️ **Sandbox Mode** — Isolated development by default  
+🔧 **Tool Integration** — dependency-cruiser, madge, knip orchestration  
+📊 **Enhanced Manifests** — Exports, endpoints, database, env vars  
+🩺 **Fix Proposals** — Actionable suggestions in warnings
+
+</details>
+
+<details>
+<summary>v0.4.0 - Security Hardening</summary>
+
+🔐 **Baseline Integrity Protection** — HMAC signatures detect tampering  
+🌳 **AST-Based Import Extraction** — TypeScript compiler API for accuracy  
+⚠️ **Dangerous Pattern Detection** — Warns about `eval()`, dynamic imports  
+📊 **Comprehensive Audit Logging** — Append-only forensic trail  
+🔄 **CI/CD Enforcement** — GitHub Actions workflow included
+
+</details>  
 
 ## Quick Start
 
@@ -89,10 +113,31 @@ your-project/
 ├── DECA_BASELINE.json       # Truth ledger (commit this)
 ├── .deca_baseline.sha256    # Integrity hash (commit this)
 ├── .deca_audit.log          # Forensic trail (gitignore)
+├── .deca_sessions.log       # Session history (commit this)
 ├── AGENT.md                 # AI instructions (commit this)
 ├── .cursorrules             # Cursor AI rules (commit this)
 └── src/
-    └── CONTEXT.yaml         # Module manifest (commit this)
+    ├── CONTEXT.yaml         # Module manifest (commit this)
+    └── DEV_LOG.yaml         # Development journal (commit this) ← NEW
+```
+
+## DEV_LOG Quick Start
+
+```bash
+# Initialize DEV_LOG for a module
+deca log init src --name "Source Module"
+
+# View development log
+deca log show src
+
+# Add architectural decision
+deca log decision "Use JWT tokens" --rationale "Stateless scaling"
+
+# Track tech debt
+deca log debt "Hardcoded callback URL" --severity medium
+
+# Start session with category
+deca start --category feature --description "Add OAuth"
 ```
 
 ## CI/CD Integration
@@ -137,8 +182,11 @@ npm test
 
 ## Documentation
 
-- [Technical Report](docs/DECA_TECHNICAL_REPORT_v040.md)
-- [Press Release](docs/PRESS_RELEASE_v040.md)
+- [User Guide](docs/USER_GUIDE.md)
+- [Technical Report v0.7.0](docs/DECA_TECHNICAL_REPORT_v070.md)
+- [Press Release v0.7.0](docs/PRESS_RELEASE_v070.md)
+- [The DECA Promise v0.7.0](docs/DECA_PROMISE_v070.md)
+- [Technical Report v0.6.0](docs/DECA_TECHNICAL_REPORT_v060.md)
 - [L11 Implementation Plan](docs/L11-IMPLEMENTATION-PLAN.md)
 
 ## License

@@ -2,6 +2,120 @@ import * as vscode from 'vscode';
 import { DecaEngine, StatusInfo } from './DecaEngine';
 
 // ============================================================================
+// MIGRATION DETECTION PATTERNS
+// ============================================================================
+
+const MIGRATION_FILE_PATTERNS = [
+  /migrations?\//i,
+  /schema\.prisma$/,
+  /\.migration\.(ts|js)$/,
+  /\.sql$/,
+  /db\/migrate\//,
+  /supabase\/migrations\//
+];
+
+const MIGRATION_KEYWORDS = [
+  /ALTER\s+TABLE/i,
+  /ADD\s+COLUMN/i,
+  /DROP\s+COLUMN/i,
+  /RENAME\s+COLUMN/i,
+  /CREATE\s+TABLE/i,
+  /DROP\s+TABLE/i,
+  /ADD\s+INDEX/i,
+  /DROP\s+INDEX/i,
+  /createTable/,
+  /dropTable/,
+  /addColumn/,
+  /removeColumn/,
+  /\.create\s*\(\s*['"`]\w+['"`]/,  // Prisma create
+  /\.drop\s*\(\s*['"`]\w+['"`]/,    // Prisma drop
+  /model\s+\w+\s*\{/                 // Prisma model definition
+];
+
+function isMigrationFile(fileName: string): boolean {
+  return MIGRATION_FILE_PATTERNS.some(pattern => pattern.test(fileName));
+}
+
+function containsMigrationKeywords(text: string): boolean {
+  return MIGRATION_KEYWORDS.some(pattern => pattern.test(text));
+}
+
+function extractTableFromContent(text: string): string | null {
+  // Try to extract table name from common patterns
+  const patterns = [
+    /\.from\s*\(\s*['"`](\w+)['"`]\s*\)/,           // Supabase .from('table')
+    /prisma\.(\w+)\./,                               // Prisma prisma.table.
+    /ALTER\s+TABLE\s+['"`]?(\w+)['"`]?/i,           // ALTER TABLE table
+    /CREATE\s+TABLE\s+['"`]?(\w+)['"`]?/i,          // CREATE TABLE table
+    /DROP\s+TABLE\s+['"`]?(\w+)['"`]?/i,            // DROP TABLE table
+    /INSERT\s+INTO\s+['"`]?(\w+)['"`]?/i,           // INSERT INTO table
+    /UPDATE\s+['"`]?(\w+)['"`]?\s+SET/i,            // UPDATE table SET
+    /FROM\s+['"`]?(\w+)['"`]?/i                     // FROM table
+  ];
+  
+  for (const pattern of patterns) {
+    const match = text.match(pattern);
+    if (match) return match[1];
+  }
+  return null;
+}
+
+// ============================================================================
+// MIGRATION DIAGNOSTICS COLLECTION
+// ============================================================================
+
+const migrationDiagnostics = vscode.languages.createDiagnosticCollection('deca-migrations');
+
+function updateMigrationDiagnostics(document: vscode.TextDocument): void {
+  const diagnostics: vscode.Diagnostic[] = [];
+  const fileName = document.fileName;
+  const text = document.getText();
+  
+  // Check if this is a migration file
+  if (isMigrationFile(fileName)) {
+    const range = new vscode.Range(0, 0, 0, 0);
+    const diagnostic = new vscode.Diagnostic(
+      range,
+      '🗄️ Migration file detected! Run "deca impact" before committing.',
+      vscode.DiagnosticSeverity.Warning
+    );
+    diagnostic.source = 'DECA';
+    diagnostic.code = 'migration-file';
+    diagnostics.push(diagnostic);
+  }
+  
+  // Check for migration keywords in the content
+  const lines = text.split('\n');
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i];
+    
+    // Skip comments
+    if (line.trim().startsWith('//') || line.trim().startsWith('*')) continue;
+    
+    for (const pattern of MIGRATION_KEYWORDS) {
+      const match = line.match(pattern);
+      if (match) {
+        const startCol = line.indexOf(match[0]);
+        const range = new vscode.Range(i, startCol, i, startCol + match[0].length);
+        
+        const table = extractTableFromContent(line) || 'unknown';
+        const diagnostic = new vscode.Diagnostic(
+          range,
+          `🗄️ Schema change detected: "${match[0]}". Run: deca impact ${table}.*`,
+          vscode.DiagnosticSeverity.Information
+        );
+        diagnostic.source = 'DECA';
+        diagnostic.code = 'schema-change';
+        diagnostics.push(diagnostic);
+        break; // Only one diagnostic per line
+      }
+    }
+  }
+  
+  migrationDiagnostics.set(document.uri, diagnostics);
+}
+
+// ============================================================================
 // SIDEBAR PROVIDER
 // ============================================================================
 
@@ -58,6 +172,9 @@ class DecaSidebarProvider implements vscode.WebviewViewProvider {
           break;
         case 'workflow':
           vscode.commands.executeCommand('deca.generateWorkflow');
+          break;
+        case 'impact':
+          vscode.commands.executeCommand('deca.impact');
           break;
         case 'uninstall':
           vscode.commands.executeCommand('deca.uninstall');
@@ -191,6 +308,7 @@ class DecaSidebarProvider implements vscode.WebviewViewProvider {
   <div class="section">
     <button class="secondary" onclick="send('rescan')">🔍 Re-scan Baseline</button>
     <button class="secondary" onclick="send('workflow')">📈 Generate Workflow</button>
+    <button class="secondary" onclick="send('impact')">🗄️ Impact Analysis</button>
     <button class="secondary" onclick="send('refresh')">🔄 Refresh</button>
   </div>
 
@@ -537,10 +655,123 @@ export function activate(context: vscode.ExtensionContext) {
     })
   );
 
+  // -------------------------------------------------------------------------
+  // IMPACT ANALYSIS COMMAND
+  // -------------------------------------------------------------------------
+  context.subscriptions.push(
+    vscode.commands.registerCommand('deca.impact', async () => {
+      const workspacePath = getWorkspacePath();
+      if (!workspacePath) {
+        vscode.window.showErrorMessage('DECA: No workspace folder open');
+        return;
+      }
+
+      // Get active editor to suggest table/field
+      const editor = vscode.window.activeTextEditor;
+      let defaultValue = '';
+      
+      if (editor) {
+        const text = editor.document.getText();
+        const table = extractTableFromContent(text);
+        if (table) {
+          defaultValue = `${table}.*`;
+        }
+      }
+
+      const fieldSpec = await vscode.window.showInputBox({
+        prompt: 'Enter table.field to analyze (e.g., users.email or users.*)',
+        placeHolder: 'table.field or table.*',
+        value: defaultValue
+      });
+
+      if (!fieldSpec) return;
+
+      sidebarProvider.addLog(`🔍 Analyzing impact: ${fieldSpec}...`);
+
+      try {
+        // Run deca impact via CLI
+        const terminal = vscode.window.createTerminal({
+          name: 'DECA Impact Analysis',
+          cwd: workspacePath
+        });
+        terminal.show();
+        terminal.sendText(`npx ts-node deca-extension/src/cli.ts impact ${fieldSpec}`);
+        
+        sidebarProvider.addLog(`✅ Impact analysis started for ${fieldSpec}`);
+        vscode.window.showInformationMessage(`DECA Impact: Analyzing ${fieldSpec}...`);
+      } catch (err: any) {
+        sidebarProvider.addLog(`❌ Impact analysis failed: ${err.message}`);
+        vscode.window.showErrorMessage(`DECA Impact failed: ${err.message}`);
+      }
+    })
+  );
+
+  // -------------------------------------------------------------------------
+  // MIGRATION FILE WATCHER & DIAGNOSTICS
+  // -------------------------------------------------------------------------
+  
+  // Update diagnostics for active editor
+  if (vscode.window.activeTextEditor) {
+    updateMigrationDiagnostics(vscode.window.activeTextEditor.document);
+  }
+  
+  // Watch for editor changes
+  context.subscriptions.push(
+    vscode.window.onDidChangeActiveTextEditor(editor => {
+      if (editor) {
+        updateMigrationDiagnostics(editor.document);
+      }
+    })
+  );
+  
+  // Watch for document changes
+  context.subscriptions.push(
+    vscode.workspace.onDidChangeTextDocument(event => {
+      updateMigrationDiagnostics(event.document);
+    })
+  );
+  
+  // Watch for document open
+  context.subscriptions.push(
+    vscode.workspace.onDidOpenTextDocument(document => {
+      updateMigrationDiagnostics(document);
+    })
+  );
+  
+  // Clean up on close
+  context.subscriptions.push(
+    vscode.workspace.onDidCloseTextDocument(document => {
+      migrationDiagnostics.delete(document.uri);
+    })
+  );
+  
+  // Add diagnostics collection to subscriptions
+  context.subscriptions.push(migrationDiagnostics);
+  
+  // Show migration warning on file open if migration file
+  context.subscriptions.push(
+    vscode.workspace.onDidOpenTextDocument(async document => {
+      if (isMigrationFile(document.fileName)) {
+        const action = await vscode.window.showWarningMessage(
+          '🗄️ Migration file detected! Run impact analysis before committing.',
+          'Run Impact Analysis',
+          'Dismiss'
+        );
+        
+        if (action === 'Run Impact Analysis') {
+          vscode.commands.executeCommand('deca.impact');
+        }
+      }
+    })
+  );
+
   sidebarProvider.addLog('🚀 DECA Extension v0.2.0 activated');
+  sidebarProvider.addLog('🗄️ Migration detection enabled');
 }
 
-export function deactivate() {}
+export function deactivate() {
+  migrationDiagnostics.clear();
+}
 
 // ============================================================================
 // WORKFLOW HTML GENERATOR
@@ -580,6 +811,7 @@ function generateWorkflowHtml(workflow: { mermaid: string; nodeContexts: Record<
     mermaid.initialize({ startOnLoad: false, theme: 'default' });
     async function render() {
       const { svg } = await mermaid.render('diagram', \`${workflow.mermaid.replace(/`/g, '\\`')}\`);
+      // Note: Mermaid SVG is trusted library output from workflow data, not user input - safe for innerHTML
       document.getElementById('mermaid-diagram').innerHTML = svg;
     }
     render();

@@ -10,7 +10,7 @@
 import { DecaEngine } from '../DecaEngine';
 import * as fs from 'fs';
 import * as path from 'path';
-import { execSync } from 'child_process';
+import { execSync, spawnSync } from 'child_process';
 import { BASELINE_VERSION_CURRENT, BASELINE_VERSION_MIN_SUPPORTED } from '../types';
 
 describe('Installation Scenarios', () => {
@@ -50,10 +50,18 @@ describe('Installation Scenarios', () => {
     execSync('git config user.name "Test"', { cwd: testDir, stdio: 'pipe' });
   }
 
-  // Helper to make a git commit
+  // Helper to make a git commit (secure: uses spawnSync to prevent command injection)
   function gitCommit(message: string) {
     execSync('git add .', { cwd: testDir, stdio: 'pipe' });
-    execSync(`git commit -m "${message}"`, { cwd: testDir, stdio: 'pipe' });
+    // Use spawnSync with array arguments to prevent command injection
+    const result = spawnSync('git', ['commit', '-m', message], { 
+      cwd: testDir, 
+      stdio: 'pipe',
+      shell: false 
+    });
+    if (result.status !== 0) {
+      throw new Error(`git commit failed: ${result.stderr?.toString()}`);
+    }
   }
 
   // Helper to create old-format baseline

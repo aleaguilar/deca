@@ -15,7 +15,7 @@
  *   npx ts-node scripts/deca-bootstrap.ts --output ./deca-output/
  */
 
-import { execSync } from 'child_process';
+import { execSync, spawnSync } from 'child_process';
 import * as fs from 'fs';
 import * as path from 'path';
 
@@ -119,12 +119,26 @@ function runCommand(cmd: string, ignoreError = false): string {
 }
 
 function checkToolAvailable(tool: string): boolean {
+  // Whitelist of allowed tools to prevent command injection
+  const allowedTools = ['madge', 'depcruise', 'knip', 'ts-prune', 'sg'];
+  if (!allowedTools.includes(tool)) {
+    return false;
+  }
+  
   try {
-    execSync(`which ${tool} || npx ${tool} --version`, { 
+    // Try 'which' first (secure: uses spawnSync with array args)
+    const whichResult = spawnSync('which', [tool], { 
       stdio: 'pipe',
-      encoding: 'utf-8'
+      shell: false
     });
-    return true;
+    if (whichResult.status === 0) return true;
+    
+    // Fall back to npx version check
+    const npxResult = spawnSync('npx', [tool, '--version'], { 
+      stdio: 'pipe',
+      shell: false
+    });
+    return npxResult.status === 0;
   } catch {
     return false;
   }

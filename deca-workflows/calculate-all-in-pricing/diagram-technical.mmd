@@ -1,0 +1,40 @@
+flowchart TD
+
+    subgraph INPUTS["📱 Inputs"]
+        _products_pricing["/products/pricing<br/><small>src/pages/AllInPricingPage.tsx</small>"]
+    end
+
+    subgraph FUNCTIONS["⚙️ Functions"]
+        validateProduct["validateProduct()<br/><small>src/lib/products/validation.ts</small>"]
+        lookupHSCode["lookupHSCode()<br/><small>src/lib/hs/lookup.ts</small>"]
+        getCarrierRates["getCarrierRates()<br/><small>src/lib/carriers/rates.ts</small>"]
+        calculateDuties["calculateDuties()<br/><small>src/lib/pricing/duties.ts</small>"]
+        computeAllInPrice["🎯 computeAllInPrice()<br/><small>src/lib/pricing/all-in.ts</small>"]
+    end
+
+    subgraph TABLES["🗄️ Tables"]
+        table_products["products"]
+        table_hs_codes["hs_codes"]
+        table_tariffs["tariffs"]
+        table_carrier_rates["carrier_rates"]
+        table_zones["zones"]
+        table_tariff_rules["tariff_rules"]
+        table_price_calculations["price_calculations"]
+    end
+
+    %% Data flow
+    _products_pricing --> validateProduct
+    validateProduct -.->|"📖 sku, hs_code"| table_products
+    validateProduct -->|"ValidatedProduct"| lookupHSCode
+    validateProduct -->|"ValidatedProduct"| getCarrierRates
+    lookupHSCode -.->|"📖 code, description"| table_hs_codes
+    lookupHSCode -.->|"📖 rate, min_value"| table_tariffs
+    lookupHSCode -->|"HSCodeDetails"| calculateDuties
+    getCarrierRates -.->|"📖 zone_id, price_per_kg"| table_carrier_rates
+    getCarrierRates -.->|"📖 country_code, region"| table_zones
+    getCarrierRates -->|"CarrierQuote[]"| computeAllInPrice
+    calculateDuties -.->|"📖 threshold, percentage"| table_tariff_rules
+    calculateDuties -->|"DutyBreakdown"| computeAllInPrice
+    computeAllInPrice -->|"✏️ product_id, total"| table_price_calculations
+
+    style computeAllInPrice fill:#ff6b6b,stroke:#c92a2a,stroke-width:2px

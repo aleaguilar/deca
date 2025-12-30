@@ -1,0 +1,139 @@
+workflow:
+  id: pages-products-pricingpage
+  name: Pricing Page
+  entry_point:
+    type: page
+    file: pages/products/PricingPage.tsx
+    route: /products/PricingPage
+  execution_graph:
+    - step: 1
+      function: calculateAllInPrice
+      file: lib/pricing/calculator.ts
+      line: 19
+      is_critical: true
+      reads:
+[]
+      writes:
+        - table: price_calculations
+          columns:
+            - product_id
+            - base_price
+            - duties
+            - shipping
+            - total
+            - calculated_at
+      returns:
+        type: unknown
+        fields:
+    - step: 2
+      function: getProduct
+      file: lib/db/products.ts
+      line: 12
+      is_critical: false
+      reads:
+        - table: products
+          columns:
+            - id
+            - sku
+            - name
+            - price
+            - hs_code
+            - weight_kg
+      writes:
+[]
+      returns:
+        type: unknown
+        fields:
+    - step: 3
+      function: getProducts
+      file: lib/db/products.ts
+      line: 23
+      is_critical: false
+      reads:
+        - table: products
+          columns:
+            - id
+            - sku
+            - name
+            - price
+      writes:
+[]
+      returns:
+        type: unknown
+        fields:
+    - step: 4
+      function: createProduct
+      file: lib/db/products.ts
+      line: 31
+      is_critical: true
+      reads:
+[]
+      writes:
+        - table: products
+          columns:
+            - sku
+            - name
+            - price
+            - hs_code
+            - weight_kg
+      returns:
+        type: unknown
+        fields:
+    - step: 5
+      function: lookupHSCode
+      file: lib/db/hs-codes.ts
+      line: 10
+      is_critical: false
+      reads:
+        - table: hs_codes
+          columns:
+            - code
+            - description
+            - duty_rate
+            - category
+      writes:
+[]
+      returns:
+        type: unknown
+        fields:
+    - step: 6
+      function: getHSCodesByCategory
+      file: lib/db/hs-codes.ts
+      line: 21
+      is_critical: false
+      reads:
+        - table: hs_codes
+          columns:
+            - code
+            - description
+            - duty_rate
+      writes:
+[]
+      returns:
+        type: unknown
+        fields:
+    - step: 7
+      function: getCarrierRates
+      file: lib/db/carrier-rates.ts
+      line: 10
+      is_critical: false
+      reads:
+        - table: carrier_rates
+          columns:
+            - carrier_id
+            - zone_id
+            - price_per_kg
+            - min_charge
+      writes:
+[]
+      returns:
+        type: unknown
+        fields:
+  tables:
+    read:
+      - products
+      - hs_codes
+      - carrier_rates
+    written:
+      - price_calculations
+      - products

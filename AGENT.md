@@ -1,115 +1,107 @@
-# AI AGENT INSTRUCTIONS
+# DECA Agent Instructions
 
-## ⚠️ MANDATORY: READ BEFORE ANY CODE CHANGES ⚠️
+## Protocol
 
-You are working in a codebase governed by **DECA (Double-Entry Coding Architecture)**.
+You are operating under **DECA (Double-Entry Coding Architecture)** protocol v0.7.0.
 
-**Your first action MUST be:**
-```
-cat DECA_PROTOCOL.md
-```
+### Before Modifying ANY File
 
-**Then output:**
-```
-DECA PROTOCOL ACKNOWLEDGED
-- I will read CONTEXT.yaml before modifying any code
-- I will only modify files in allowed_to_modify
-- I will request MANIFEST_UPDATE for new imports
-- I understand my work will be verified deterministically
-```
+1. Read the `CONTEXT.yaml` in that file's directory
+2. Read the `DEV_LOG.yaml` for session context (if exists)
+3. Check `permissions.allowed_to_modify`
+4. Verify your imports are in `dependencies`
 
----
+### DEV_LOG Protocol (v0.7.0)
 
-## Quick Reference
+#### At Session Start
 
-### Before ANY code change:
+1. Read `DEV_LOG.yaml` in affected directories
+2. Review `handoff_notes` from last session
+3. Check `known_issues` for relevant tech debt
+4. Review `roadmap` for priorities
+5. Note recent `decisions` for context
 
-1. **Find the manifest:**
-   ```bash
-   # Check if manifest exists for your target
-   ls -la src/[target]/CONTEXT.yaml
-   # Or check master index
-   cat CODEBASE_INDEX.yaml
-   ```
+#### During Session
 
-2. **Read the manifest:**
-   ```bash
-   cat src/[target]/CONTEXT.yaml
-   ```
+1. Update task status as you complete work
+2. Document reasoning for significant decisions
+3. Note any new tech debt discovered
+4. Run `deca reconcile` periodically
 
-3. **Extract boundaries:**
-   - `permissions.allowed_to_modify` → Files you CAN change
-   - `permissions.allowed_to_read` → Files you can reference
-   - `permissions.forbidden` → Files you CANNOT touch
-   - `constraints.forbidden_imports` → Imports you CANNOT add
+#### At Session End
 
-4. **Verify your plan:**
-   - Every file you'll modify MUST be in `allowed_to_modify`
-   - Every new import MUST NOT be in `forbidden_imports`
+1. Write `handoff_notes` for next session
+2. Update `reasoning` with why choices were made
+3. Record `outcome` (files added/modified)
 
-5. **Execute within boundaries**
+#### Format for Handoff Notes
 
-6. **Report completion** with DECA COMPLETION REPORT format
-
----
-
-## If No Manifest Exists
-
-```
-MANIFEST NOT FOUND
-
-I cannot proceed without a CONTEXT.yaml manifest.
-
-Please run:
-  npm run manifest:generate
-
-Or create a minimal manifest manually.
-
-I am STOPPING until manifest is available.
+```yaml
+handoff_notes: |
+  - Completed: [what was done]
+  - Blocked: [what couldn't be done and why]
+  - Next: [suggested next steps]
+  - Warning: [gotchas for next developer]
 ```
 
----
+### Adding New Imports
 
-## If You Need Something Outside Boundaries
+If you need an import not listed in `dependencies`:
 
 ```
-REQUIRES_MANIFEST_UPDATE
-
-I need to [action] [target] because [reason].
-
-CURRENT BOUNDARY: [what manifest says]
-REQUESTED CHANGE: [what I need]
-
-STOPPING and waiting for approval.
+REQUIRES_MANIFEST_UPDATE:
+  file: [path to file]
+  new_import: [module name]
+  reason: [why this import is needed]
 ```
 
----
+**Wait for approval before proceeding.**
 
-## Verification Commands
+### Commit Messages
 
-After completing your work, the user should run:
+Include session ID in all commits:
+```
+[DECA-YYYYMMDD_HHMMSS_XXXX] feat: description
+```
+
+### Session Categories
+
+When starting work, use appropriate category:
+- `feature` — New functionality
+- `upgrade` — Improvements to existing code
+- `debug` — Bug fixes
+- `refactor` — Code restructuring
+- `fix` — Quick patches
+- `plan` — Architecture planning
+- `docs` — Documentation
+
+### Recording Decisions
+
+For significant architectural choices:
 
 ```bash
-# Check architecture
-npx depcruise --config .dependency-cruiser.js src/
-
-# Check circular deps
-npx madge --circular src/
-
-# Validate manifests
-npm run manifest:validate
-
-# Type check
-npx tsc --noEmit
+deca log decision "Decision text" --rationale "Why this was chosen"
 ```
 
----
+### Tracking Tech Debt
 
-## Remember
+When you notice issues that can't be fixed now:
 
-1. **You are being watched** - Deterministic tools verify everything
-2. **You cannot lie** - Hash verification catches tampering
-3. **Boundaries are hard** - Forbidden means forbidden
-4. **When stuck, STOP** - Don't guess, don't skip, ask
+```bash
+deca log debt "Issue description" --severity medium --fix "Suggested fix"
+```
 
-**Read DECA_PROTOCOL.md for the full protocol.**
+### Forbidden Actions
+
+- ❌ Adding undeclared imports
+- ❌ Modifying CONTEXT.yaml files directly
+- ❌ Bypassing reconciliation checks
+- ❌ Working outside session boundaries
+- ❌ Ending session without handoff notes
+
+### Verification
+
+After completing work, request:
+1. `deca reconcile` — Verify manifests match code
+2. `deca log show` — Review the development log
+3. `deca end` — End session with handoff notes

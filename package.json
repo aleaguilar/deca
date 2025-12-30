@@ -41,7 +41,7 @@
     "analyze:patterns:json": "sg scan --config sgconfig.yml --json",
     "precommit": "npm run analyze:deps && npm run manifest:validate",
     "ci": "npm run analyze:circular && npm run analyze:deps && npm run manifest:validate",
-    "deca:uninstall": "ts-node scripts/deca-uninstall.ts"
+    "deca:uninstall": "npx ts-node deca-extension/src/cli.ts uninstall"
   },
   "dependencies": {
     "@typescript-eslint/parser": "^7.0.0",

@@ -7,7 +7,7 @@ import { DecaEngine } from '../DecaEngine';
 import * as fs from 'fs';
 import * as path from 'path';
 import * as os from 'os';
-import { execSync } from 'child_process';
+import { execSync, spawnSync } from 'child_process';
 
 describe('Sandbox Mode (F8)', () => {
   let engine: DecaEngine;
@@ -38,8 +38,13 @@ describe('Sandbox Mode (F8)', () => {
   const gitCommit = (message: string) => {
     try {
       execSync('git add -A', { cwd: testDir, stdio: 'ignore' });
-      execSync(`git commit -m "${message}" --allow-empty`, { cwd: testDir, stdio: 'ignore' });
-      return true;
+      // Use spawnSync with array arguments to prevent command injection
+      const result = spawnSync('git', ['commit', '-m', message, '--allow-empty'], { 
+        cwd: testDir, 
+        stdio: 'ignore',
+        shell: false 
+      });
+      return result.status === 0;
     } catch {
       return false;
     }

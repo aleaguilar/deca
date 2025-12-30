@@ -1,15 +1,31 @@
 import * as fs from 'fs';
 import * as path from 'path';
-import * as crypto from 'crypto';
-import { execSync } from 'child_process';
+import { spawnSync } from 'child_process';
 import YAML from 'yaml';
 import * as ts from 'typescript';
+import picomatch from 'picomatch';
+
+// DECA utilities (consolidated imports)
+import * as gitUtils from './utils/git';
+import * as cryptoUtils from './utils/crypto';
+import { safeReadJsonFile, logDebug, safeTry } from './utils/errors';
+import {
+  EXEC_MAX_BUFFER,
+  DEFAULT_HOT_FILE_THRESHOLD,
+  DEFAULT_MAX_MANIFEST_AGE_HOURS,
+  MS_PER_HOUR,
+} from './constants';
 import {
   DecaConfig,
   DEFAULT_CONFIG,
   AUTO_DETECT_ROOTS,
   ModuleInfo,
+  ModuleExports,
+  ModuleDatabaseUsage,
+  EndpointInfo,
+  EnvVarUsage,
   ReconcileResult,
+  ReconcileOptions,
   VerifyResult,
   SessionInfo,
   SessionSnapshot,
@@ -17,6 +33,7 @@ import {
   StatusInfo,
   WorkflowData,
   BaselineData,
+  BaselineModuleDetail,
   ManifestScope,
   ParsedManifest,
   ManifestCoverage,
@@ -26,9 +43,11 @@ import {
   BASELINE_VERSION_CURRENT,
   BASELINE_VERSION_MIN_SUPPORTED
 } from './types';
+import { ToolIntegration, checkToolsInstalled } from './ToolIntegration';
 
 // Re-export types for external use
 export * from './types';
+export { ToolIntegration, checkToolsInstalled } from './ToolIntegration';
 
 // ============================================================================
 // DECA ENGINE - v0.4.0 Security Hardening Release
@@ -444,18 +463,81 @@ export class DecaEngine {
   }
 
   /**
-   * Detect SSOT violations - same database operations used in multiple files.
+   * Maximum allowed length for ownership patterns to prevent DoS.
+   */
+  private static readonly MAX_OWNERSHIP_PATTERN_LENGTH = 256;
+
+  /**
+   * Check if a file matches an ownership declaration pattern.
+   * Uses picomatch for safe, well-tested glob matching (no ReDoS risk).
+   */
+  private fileMatchesOwnership(filePath: string, ownerPattern: string): boolean {
+    // Validate pattern length to prevent resource exhaustion
+    if (!ownerPattern || ownerPattern.length > DecaEngine.MAX_OWNERSHIP_PATTERN_LENGTH) {
+      console.warn(
+        `[DECA] Ownership pattern rejected: ${ownerPattern ? 'exceeds max length' : 'empty pattern'} ` +
+        `(max: ${DecaEngine.MAX_OWNERSHIP_PATTERN_LENGTH} chars)`
+      );
+      return false;
+    }
+
+    try {
+      // Use picomatch for safe glob matching - it's well-tested and prevents ReDoS
+      const isMatch = picomatch(ownerPattern, {
+        // Match against the full path
+        matchBase: false,
+        // Use POSIX paths for consistency
+        posix: true,
+        // Be strict about bracket parsing
+        strictBrackets: true
+      });
+      return isMatch(filePath);
+    } catch (error) {
+      // Log pattern compilation errors but don't crash
+      console.warn(
+        `[DECA] Failed to compile ownership pattern "${ownerPattern}": ${error instanceof Error ? error.message : 'unknown error'}`
+      );
+      return false;
+    }
+  }
+
+  /**
+   * Get the owner file for a resource, if declared.
+   */
+  private getResourceOwner(
+    config: DecaConfig,
+    resourceType: 'tables' | 'rpc' | 'apis',
+    resourceName: string
+  ): string | undefined {
+    const ownership = config.ownership || [];
+    for (const decl of ownership) {
+      const resources = decl[resourceType];
+      if (resources && resources.includes(resourceName)) {
+        return decl.owner;
+      }
+    }
+    return undefined;
+  }
+
+  /**
+   * Detect SSOT violations with ownership awareness (v0.5.1).
+   * If an owner is declared, only files outside the owner are violations.
    */
   detectSSOTViolations(workspacePath: string): Array<{
     operationType: 'rpc' | 'table' | 'invoke';
     operationName: string;
     files: string[];
+    owner?: string;
+    violators?: string[];
   }> {
+    const config = this.loadConfig(workspacePath);
     const opsMap = this.buildDatabaseOperationsMap(workspacePath);
     const violations: Array<{
       operationType: 'rpc' | 'table' | 'invoke';
       operationName: string;
       files: string[];
+      owner?: string;
+      violators?: string[];
     }> = [];
 
     // Build index of operation -> files
@@ -479,15 +561,36 @@ export class DecaEngine {
       }
     }
 
-    // Find duplicates
+    // Find violations with ownership awareness
     for (const [key, files] of index) {
       if (files.length > 1) {
         const [type, name] = key.split(':');
-        violations.push({
-          operationType: type as 'rpc' | 'table' | 'invoke',
-          operationName: name,
-          files: files.sort()
-        });
+        const resourceType = type === 'table' ? 'tables' : type as 'rpc';
+        
+        // Check if there's an owner declared
+        const owner = this.getResourceOwner(config, resourceType, name);
+        
+        if (owner) {
+          // Only files that DON'T match the owner pattern are violators
+          const violators = files.filter(f => !this.fileMatchesOwnership(f, owner));
+          
+          if (violators.length > 0) {
+            violations.push({
+              operationType: type as 'rpc' | 'table' | 'invoke',
+              operationName: name,
+              files: files.sort(),
+              owner,
+              violators: violators.sort()
+            });
+          }
+        } else {
+          // No owner declared - all duplicates are violations
+          violations.push({
+            operationType: type as 'rpc' | 'table' | 'invoke',
+            operationName: name,
+            files: files.sort()
+          });
+        }
       }
     }
 
@@ -537,7 +640,7 @@ export class DecaEngine {
           }
         }
 
-        // Check module.files[]
+        // Check module.files[] (old format)
         if (manifest.module?.files && Array.isArray(manifest.module.files)) {
           const basePath = manifest.module?.path?.replace(/\/$/, '') || '';
           
@@ -547,6 +650,18 @@ export class DecaEngine {
             
             if (!fs.existsSync(fullFilePath)) {
               missingPaths.push(filePath.replace(/\\/g, '/'));
+            }
+          }
+        }
+        
+        // v0.5.2: Check modules[] array (new per-file format)
+        if (manifest.modules && Array.isArray(manifest.modules)) {
+          for (const mod of manifest.modules) {
+            if (mod.path) {
+              const fullFilePath = path.join(workspacePath, mod.path);
+              if (!fs.existsSync(fullFilePath)) {
+                missingPaths.push(mod.path);
+              }
             }
           }
         }
@@ -675,27 +790,79 @@ export class DecaEngine {
   }
 
   /**
-   * Detect hot files (files imported by many other files).
-   * Returns list of hot files with their importer count.
+   * Detect hot files with risk scoring (v0.5.1).
+   * Risk = (importerWeight * normalizedImporters) + (changeWeight * normalizedChanges)
    */
-  detectHotFiles(workspacePath: string): Array<{ file: string; importerCount: number }> {
+  detectHotFiles(workspacePath: string): Array<{ 
+    file: string; 
+    importerCount: number; 
+    changeCount?: number;
+    riskScore: number;
+    riskLevel: 'low' | 'medium' | 'high' | 'critical';
+  }> {
     const config = this.loadConfig(workspacePath);
-    const threshold = config.hotFileThreshold ?? 5;
+    const threshold = config.hotFileThreshold ?? DEFAULT_HOT_FILE_THRESHOLD;
+    const riskConfig = config.hotFileRisk ?? {
+      useChangeFrequency: true,
+      changeWindowDays: 30,
+      importerWeight: 0.4,
+      changeWeight: 0.6
+    };
     const importedBy = this.buildImportedByGraph(workspacePath);
     
-    const hotFiles: Array<{ file: string; importerCount: number }> = [];
+    const hotFiles: Array<{ 
+      file: string; 
+      importerCount: number; 
+      changeCount?: number;
+      riskScore: number;
+      riskLevel: 'low' | 'medium' | 'high' | 'critical';
+    }> = [];
+    
+    // Find max values for normalization
+    let maxImporters = 0;
+    let maxChanges = 0;
+    const fileData: Array<{ file: string; importerCount: number; changeCount: number }> = [];
     
     for (const [file, importers] of importedBy) {
       if (importers.size >= threshold) {
-        hotFiles.push({
-          file,
-          importerCount: importers.size
-        });
+        const importerCount = importers.size;
+        const changeCount = riskConfig.useChangeFrequency 
+          ? this.getFileChangeCount(workspacePath, file, riskConfig.changeWindowDays)
+          : 0;
+        
+        maxImporters = Math.max(maxImporters, importerCount);
+        maxChanges = Math.max(maxChanges, changeCount);
+        fileData.push({ file, importerCount, changeCount });
       }
     }
     
-    // Sort by importer count descending
-    return hotFiles.sort((a, b) => b.importerCount - a.importerCount);
+    // Calculate risk scores
+    for (const { file, importerCount, changeCount } of fileData) {
+      const normalizedImporters = maxImporters > 0 ? importerCount / maxImporters : 0;
+      const normalizedChanges = maxChanges > 0 ? changeCount / maxChanges : 0;
+      
+      const riskScore = riskConfig.useChangeFrequency
+        ? (riskConfig.importerWeight * normalizedImporters) + (riskConfig.changeWeight * normalizedChanges)
+        : normalizedImporters;
+      
+      // Determine risk level
+      let riskLevel: 'low' | 'medium' | 'high' | 'critical';
+      if (riskScore >= 0.8) riskLevel = 'critical';
+      else if (riskScore >= 0.6) riskLevel = 'high';
+      else if (riskScore >= 0.4) riskLevel = 'medium';
+      else riskLevel = 'low';
+      
+      hotFiles.push({
+        file,
+        importerCount,
+        changeCount: riskConfig.useChangeFrequency ? changeCount : undefined,
+        riskScore: Math.round(riskScore * 100) / 100,
+        riskLevel
+      });
+    }
+    
+    // Sort by risk score descending
+    return hotFiles.sort((a, b) => b.riskScore - a.riskScore);
   }
 
   /**
@@ -752,26 +919,53 @@ export class DecaEngine {
   // UTILITY METHODS
   // --------------------------------------------------------------------------
 
+  /**
+   * Generate a traceable session ID like migrations: YYYYMMDD_HHMMSS_XXXX
+   * This makes sessions easy to trace chronologically.
+   * @deprecated Use cryptoUtils.generateSessionId directly for new code
+   */
   private generateSessionId(): string {
-    const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-    let id = 'DECA-';
-    for (let i = 0; i < 6; i++) {
-      id += chars.charAt(Math.floor(Math.random() * chars.length));
-    }
-    return id;
+    return cryptoUtils.generateSessionId();
   }
 
+  /**
+   * Get the current git branch name
+   * @deprecated Use gitUtils.getGitBranch directly for new code
+   */
+  private getGitBranch(workspacePath: string): string | undefined {
+    return gitUtils.getGitBranch(workspacePath);
+  }
+
+  /**
+   * Get the current git commit hash
+   * @deprecated Use gitUtils.getGitCommit directly for new code
+   */
+  private getGitCommit(workspacePath: string): string | undefined {
+    return gitUtils.getGitCommit(workspacePath);
+  }
+
+  /**
+   * Get file change count from git log
+   * @deprecated Use gitUtils.getFileChangeCount directly for new code
+   */
+  private getFileChangeCount(workspacePath: string, filePath: string, days: number = 30): number {
+    return gitUtils.getFileChangeCount(workspacePath, filePath, days);
+  }
+
+  /**
+   * Hash content using SHA-256
+   * @deprecated Use cryptoUtils.hashContent directly for new code
+   */
   hashContent(content: string): string {
-    return crypto.createHash('sha256').update(content).digest('hex').slice(0, 32);
+    return cryptoUtils.hashContent(content);
   }
 
+  /**
+   * Hash a file's content
+   * @deprecated Use cryptoUtils.hashFile directly for new code
+   */
   hashFile(filePath: string): string {
-    try {
-      const content = fs.readFileSync(filePath, 'utf-8');
-      return this.hashContent(content);
-    } catch {
-      return 'FILE_NOT_FOUND';
-    }
+    return cryptoUtils.hashFile(filePath);
   }
 
   // --------------------------------------------------------------------------
@@ -783,14 +977,7 @@ export class DecaEngine {
    */
   private signBaseline(baseline: BaselineData, workspacePath: string): string {
     // Use git commit hash as part of signing key (ties to repo state)
-    let gitHash = 'no-git';
-    try {
-      gitHash = execSync('git rev-parse HEAD', { 
-        cwd: workspacePath, 
-        encoding: 'utf-8',
-        stdio: ['pipe', 'pipe', 'pipe']
-      }).trim().slice(0, 12);
-    } catch {}
+    const gitHash = gitUtils.getGitCommitForSigning(workspacePath);
     
     const key = `deca-${gitHash}-${baseline.createdAt}`;
     const content = JSON.stringify({
@@ -799,7 +986,7 @@ export class DecaEngine {
       manifestHashes: baseline.manifestHashes
     });
     
-    return crypto.createHmac('sha256', key).update(content).digest('hex').slice(0, 32);
+    return cryptoUtils.createHmacSignature(content, key);
   }
 
   /**
@@ -1111,9 +1298,23 @@ export class DecaEngine {
 
   /**
    * Determine manifest scope from parsed content
+   * Supports both old format (module:) and new format (directory: + modules:)
    */
   getManifestScope(manifest: ParsedManifest): ManifestScope {
-    // Explicit scope takes precedence
+    // v0.5.2: New per-file format always uses directory scope
+    if (manifest.modules && Array.isArray(manifest.modules)) {
+      return 'directory';
+    }
+    
+    // v0.5.2: Check new directory field
+    if (manifest.directory?.scope) {
+      return manifest.directory.scope;
+    }
+    if (manifest.directory?.path) {
+      return 'directory';
+    }
+    
+    // Explicit scope in legacy module takes precedence
     if (manifest.module?.scope) {
       return manifest.module.scope;
     }
@@ -1129,12 +1330,20 @@ export class DecaEngine {
 
   /**
    * Get all files covered by a manifest
+   * Supports both old format (module:) and new format (modules: array)
    */
   getManifestCoveredFiles(
     workspacePath: string,
     manifestPath: string,
     manifest: ParsedManifest
   ): string[] {
+    // v0.5.2: Check for new per-file modules array format
+    if (manifest.modules && Array.isArray(manifest.modules)) {
+      return manifest.modules
+        .filter((m: any) => m.path)
+        .map((m: any) => m.path);
+    }
+    
     const scope = this.getManifestScope(manifest);
     
     if (scope === 'file') {
@@ -1142,14 +1351,14 @@ export class DecaEngine {
       return manifest.module?.path ? [manifest.module.path] : [];
     }
     
-    // Directory scope
-    const modulePath = manifest.module?.path;
+    // Directory scope - check both old 'module' and new 'directory' keys
+    const modulePath = manifest.module?.path || manifest.directory?.path;
     if (!modulePath) return [];
     
     // Remove trailing slash for path operations
     const cleanModulePath = modulePath.replace(/\/$/, '');
     
-    // If explicit files list, use that
+    // If explicit files list in module, use that (old format)
     if (manifest.module?.files?.length) {
       return manifest.module.files.map(f => 
         path.join(cleanModulePath, f).replace(/\\/g, '/')
@@ -1176,7 +1385,11 @@ export class DecaEngine {
             files.push(relativePath);
           }
         }
-      } catch {}
+      } catch (error) {
+        logDebug(`Failed to scan directory: ${dir}`, { 
+          error: error instanceof Error ? error.message : String(error) 
+        });
+      }
     };
     
     scanDir(dirPath);
@@ -1203,7 +1416,11 @@ export class DecaEngine {
         };
         
         coverageMap.set(relativePath, coverage);
-      } catch {}
+      } catch (error) {
+        logDebug(`Failed to parse manifest: ${relativePath}`, { 
+          error: error instanceof Error ? error.message : String(error) 
+        });
+      }
     }
     
     return coverageMap;
@@ -1255,7 +1472,11 @@ export class DecaEngine {
             contextFiles.push(fullPath);
           }
         }
-      } catch {}
+      } catch (error) {
+        logDebug(`Failed to scan for CONTEXT.yaml files: ${dir}`, { 
+          error: error instanceof Error ? error.message : String(error) 
+        });
+      }
     };
     
     scanDir(workspacePath);
@@ -1272,7 +1493,8 @@ export class DecaEngine {
     for (const root of config.sourceRoots) {
       const rootPath = path.join(workspacePath, root);
       if (fs.existsSync(rootPath)) {
-        this.scanDirectory(rootPath, workspacePath, modules, config.exclude);
+        // v0.5.3: Pass config for enhanced metadata extraction
+        this.scanDirectory(rootPath, workspacePath, modules, config.exclude, config);
       }
     }
     
@@ -1280,20 +1502,105 @@ export class DecaEngine {
   }
 
   /**
-   * Recursively scan a directory for source files
+   * Scan modules using external tools (v0.5.3)
+   * Uses dependency-cruiser, madge, knip for accurate analysis
+   * Falls back to built-in scanning if tools aren't available
+   */
+  async scanModulesWithTools(workspacePath: string): Promise<{
+    modules: ModuleInfo[];
+    toolResults: {
+      orphans: string[];
+      circular: string[][];
+      unusedExports: Map<string, string[]>;
+      violations: Array<{ from: string; to: string; rule: string }>;
+    };
+    toolsUsed: string[];
+  }> {
+    const config = this.loadConfig(workspacePath);
+    const { installed, missing } = checkToolsInstalled(workspacePath);
+    
+    // Start with basic scan
+    const modules = this.scanModules(workspacePath);
+    const toolResults = {
+      orphans: [] as string[],
+      circular: [] as string[][],
+      unusedExports: new Map<string, string[]>(),
+      violations: [] as Array<{ from: string; to: string; rule: string }>
+    };
+
+    // If tools are available, enhance with their output
+    if (installed.length > 0) {
+      const tools = new ToolIntegration(workspacePath);
+      
+      // Run full analysis
+      const analysis = await tools.runFullAnalysis(config.sourceRoots);
+      
+      toolResults.orphans = analysis.orphans;
+      toolResults.circular = analysis.circular;
+      toolResults.unusedExports = analysis.unusedExports;
+      toolResults.violations = analysis.violations;
+      
+      // Enhance modules with tool data (more accurate than regex)
+      for (const mod of modules) {
+        // Enhance exports with TypeScript compiler analysis
+        const toolExports = analysis.exports.get(mod.path);
+        if (toolExports) {
+          mod.exportDetails = toolExports;
+          // Also update simple exports list from detailed exports
+          mod.exports = toolExports.raw || mod.exports;
+        }
+        
+        // Enhance imports from dependency-cruiser (more accurate than regex)
+        const toolImports = analysis.imports.get(mod.path);
+        if (toolImports && toolImports.length > 0) {
+          mod.imports = toolImports;
+        }
+      }
+    }
+
+    return {
+      modules,
+      toolResults,
+      toolsUsed: installed
+    };
+  }
+
+  /**
+   * Get tool installation status
+   */
+  getToolStatus(workspacePath: string): {
+    installed: string[];
+    missing: string[];
+    recommendation: string;
+  } {
+    const { installed, missing } = checkToolsInstalled(workspacePath);
+    
+    let recommendation = '';
+    if (missing.length > 0) {
+      recommendation = `For best results, install: npm install -D ${missing.join(' ')}`;
+    } else {
+      recommendation = 'All analysis tools are installed!';
+    }
+    
+    return { installed, missing, recommendation };
+  }
+
+  /**
+   * Recursively scan a directory for source files (enhanced v0.5.3)
    */
   private scanDirectory(
     dir: string,
     workspacePath: string,
     modules: ModuleInfo[],
-    exclude: string[]
+    exclude: string[],
+    config?: DecaConfig
   ): void {
     try {
       const entries = fs.readdirSync(dir, { withFileTypes: true });
       
       for (const entry of entries) {
         const fullPath = path.join(dir, entry.name);
-        const relativePath = path.relative(workspacePath, fullPath);
+        const relativePath = path.relative(workspacePath, fullPath).replace(/\\/g, '/');
         
         // Skip excluded paths
         if (this.isExcluded(relativePath, exclude)) continue;
@@ -1301,13 +1608,60 @@ export class DecaEngine {
         // Skip hidden directories and node_modules
         if (entry.isDirectory()) {
           if (!entry.name.startsWith('.') && entry.name !== 'node_modules') {
-            this.scanDirectory(fullPath, workspacePath, modules, exclude);
+            this.scanDirectory(fullPath, workspacePath, modules, exclude, config);
           }
         } else if (/\.(tsx?|jsx?)$/.test(entry.name)) {
           const imports = this.extractImports(fullPath);
           const exports = this.extractExports(fullPath);
           const type = this.determineModuleType(relativePath);
-          modules.push({ path: relativePath, imports, exports, type });
+          
+          // v0.5.3: Enhanced module info
+          const moduleInfo: ModuleInfo = { 
+            path: relativePath, 
+            imports, 
+            exports, 
+            type 
+          };
+          
+          // Extract enhanced metadata
+          try {
+            const content = fs.readFileSync(fullPath, 'utf-8');
+            
+            // Export details
+            moduleInfo.exportDetails = this.extractExportDetails(fullPath);
+            
+            // Endpoints (for API files)
+            if (type === 'api' || type === 'service' || relativePath.includes('/api/')) {
+              const endpoints = this.extractEndpoints(relativePath, content);
+              if (endpoints.length > 0) {
+                moduleInfo.endpoints = endpoints;
+              }
+            }
+            
+            // Environment variables
+            const envVars = this.extractEnvVars(content);
+            if (envVars.length > 0) {
+              moduleInfo.envVars = envVars;
+            }
+            
+            // Database usage (if config provided)
+            if (config) {
+              const dbUsage = this.extractModuleDatabaseUsage(content, config);
+              if (dbUsage) {
+                moduleInfo.database = dbUsage;
+              }
+              
+              // External API calls
+              const apiCalls = this.extractModuleExternalApis(content, config);
+              if (apiCalls) {
+                moduleInfo.externalApis = apiCalls;
+              }
+            }
+          } catch {
+            // Skip enhanced extraction on error, basic info is still available
+          }
+          
+          modules.push(moduleInfo);
         }
       }
     } catch (err) {
@@ -1316,6 +1670,26 @@ export class DecaEngine {
   }
 
   private determineModuleType(modulePath: string): ModuleInfo['type'] {
+    const fileName = path.basename(modulePath);
+    
+    // v0.5.3: Check for API route files first (more specific)
+    // Next.js 13+ app router: route.ts in /api/ directories
+    if (fileName === 'route.ts' || fileName === 'route.tsx' || fileName === 'route.js') {
+      if (modulePath.includes('/api/')) {
+        return 'api';
+      }
+    }
+    // Next.js pages router API routes
+    if ((modulePath.includes('/pages/api/') || modulePath.startsWith('pages/api/')) &&
+        !modulePath.includes('/pages/api/_')) {
+      return 'api';
+    }
+    // Express-style API directories
+    if ((modulePath.includes('/api/routes/') || modulePath.includes('/routes/api/')) ||
+        (modulePath.includes('/api/') && (fileName.includes('route') || fileName.includes('controller')))) {
+      return 'api';
+    }
+    
     // Check for page patterns - including app/ at root for Next.js
     if (modulePath.includes('/pages/') || 
         modulePath.includes('/routes/') || 
@@ -1323,7 +1697,8 @@ export class DecaEngine {
         modulePath.startsWith('app/') ||
         modulePath.startsWith('pages/')) {
       return 'page';
-    } else if (modulePath.includes('/hooks/') || modulePath.startsWith('hooks/')) {
+    } else if (modulePath.includes('/hooks/') || modulePath.startsWith('hooks/') ||
+               fileName.startsWith('use') && fileName[3] === fileName[3].toUpperCase()) {
       return 'hook';
     } else if (modulePath.includes('/components/') || modulePath.startsWith('components/')) {
       return 'component';
@@ -1333,8 +1708,8 @@ export class DecaEngine {
     } else if (modulePath.includes('/stores/') || modulePath.includes('/store/') ||
                modulePath.startsWith('stores/') || modulePath.startsWith('store/')) {
       return 'store';
-    } else if (modulePath.includes('/services/') || modulePath.includes('/api/') ||
-               modulePath.startsWith('services/') || modulePath.startsWith('api/')) {
+    } else if (modulePath.includes('/services/') || 
+               modulePath.startsWith('services/')) {
       return 'service';
     }
     return 'module';
@@ -1405,6 +1780,358 @@ export class DecaEngine {
     }
   }
 
+  /**
+   * Extract detailed export information (v0.5.3)
+   * Provides structured data about what a module exports
+   */
+  private extractExportDetails(filePath: string): ModuleExports {
+    const result: ModuleExports = {
+      functions: [],
+      components: [],
+      hooks: [],
+      types: [],
+      constants: [],
+      raw: []
+    };
+
+    try {
+      const content = fs.readFileSync(filePath, 'utf-8');
+      
+      // Extract exported functions (async and regular)
+      const funcRegex = /export\s+(async\s+)?function\s+(\w+)\s*(?:<[^>]*>)?\s*\(([^)]*)\)(?:\s*:\s*([^\{]+))?/g;
+      let match;
+      while ((match = funcRegex.exec(content)) !== null) {
+        const name = match[2];
+        const isAsync = !!match[1];
+        const params = match[3] ? match[3].split(',').map(p => p.trim()).filter(Boolean) : [];
+        const returnType = match[4]?.trim();
+        
+        // Check if it's a hook (starts with 'use')
+        if (name.startsWith('use') && name.length > 3 && name[3] === name[3].toUpperCase()) {
+          result.hooks.push({ name, params, returns: returnType });
+        } else {
+          result.functions.push({ name, async: isAsync, params, returnType });
+        }
+        result.raw.push(name);
+      }
+      
+      // Extract exported arrow functions/const functions
+      const arrowFuncRegex = /export\s+const\s+(\w+)\s*(?::\s*[^=]+)?\s*=\s*(async\s*)?\s*(?:\([^)]*\)|[^=])\s*=>/g;
+      while ((match = arrowFuncRegex.exec(content)) !== null) {
+        const name = match[1];
+        const isAsync = !!match[2];
+        
+        if (name.startsWith('use') && name.length > 3 && name[3] === name[3].toUpperCase()) {
+          result.hooks.push({ name });
+        } else {
+          result.functions.push({ name, async: isAsync });
+        }
+        result.raw.push(name);
+      }
+      
+      // Extract exported constants (non-function)
+      const constRegex = /export\s+const\s+(\w+)\s*(?::\s*[^=]+)?\s*=\s*(?!async\s*\(|async\s*[^=]*=>|\([^)]*\)\s*=>|[^=]\s*=>)/g;
+      while ((match = constRegex.exec(content)) !== null) {
+        const name = match[1];
+        if (!result.raw.includes(name)) {
+          result.constants.push(name);
+          result.raw.push(name);
+        }
+      }
+      
+      // Extract types and interfaces
+      const typeRegex = /export\s+(type|interface|enum|class)\s+(\w+)/g;
+      while ((match = typeRegex.exec(content)) !== null) {
+        const kind = match[1] as 'type' | 'interface' | 'enum' | 'class';
+        const name = match[2];
+        result.types.push({ name, kind });
+        result.raw.push(name);
+      }
+      
+      // Detect React components (function returning JSX or React.createElement)
+      // Look for capitalized exports that return JSX
+      const componentRegex = /export\s+(?:default\s+)?(?:function|const)\s+([A-Z]\w*)\s*(?::\s*[^=]+)?\s*[=]?\s*(?:\([^)]*\)|[^=])\s*(?:=>|{)/g;
+      while ((match = componentRegex.exec(content)) !== null) {
+        const name = match[1];
+        // Check if it contains JSX patterns
+        const funcBody = this.extractFunctionBody(content, match.index);
+        if (funcBody && (funcBody.includes('<') || funcBody.includes('React.createElement'))) {
+          // Extract props if it's a typed component
+          const propsMatch = content.slice(Math.max(0, match.index - 200), match.index + 100)
+            .match(new RegExp(`${name}\\s*(?::\\s*React\\.FC<(\\w+)>|\\(\\{([^}]+)\\})`));
+          const props = propsMatch ? (propsMatch[1] || propsMatch[2]?.split(',').map(p => p.trim())) : undefined;
+          
+          if (!result.components.find(c => c.name === name)) {
+            result.components.push({ 
+              name, 
+              props: Array.isArray(props) ? props : props ? [props] : undefined 
+            });
+          }
+        }
+      }
+      
+      // Check for default export
+      if (/export\s+default/.test(content)) {
+        if (!result.raw.includes('default')) {
+          result.raw.push('default');
+        }
+      }
+      
+    } catch {
+      // Return empty result on error
+    }
+
+    return result;
+  }
+
+  /**
+   * Extract function body starting from a position (helper for component detection)
+   */
+  private extractFunctionBody(content: string, startIndex: number): string | null {
+    try {
+      let braceCount = 0;
+      let started = false;
+      let bodyStart = startIndex;
+      
+      for (let i = startIndex; i < Math.min(content.length, startIndex + 5000); i++) {
+        if (content[i] === '{' || content[i] === '(') {
+          if (!started) {
+            started = true;
+            bodyStart = i;
+          }
+          braceCount++;
+        } else if (content[i] === '}' || content[i] === ')') {
+          braceCount--;
+          if (started && braceCount === 0) {
+            return content.slice(bodyStart, i + 1);
+          }
+        }
+      }
+      return content.slice(bodyStart, Math.min(content.length, startIndex + 500));
+    } catch {
+      return null;
+    }
+  }
+
+  /**
+   * Extract API endpoints from a file (v0.5.3)
+   * Detects Express.js, Next.js API routes, and similar patterns
+   */
+  private extractEndpoints(filePath: string, content: string): EndpointInfo[] {
+    const endpoints: EndpointInfo[] = [];
+    
+    // Express.js patterns: app.get('/path', handler), router.post('/path', ...)
+    const expressRegex = /(?:app|router)\.(get|post|put|delete|patch|all)\s*\(\s*['"`]([^'"`]+)['"`]/gi;
+    let match;
+    while ((match = expressRegex.exec(content)) !== null) {
+      endpoints.push({
+        method: match[1].toUpperCase() as EndpointInfo['method'],
+        path: match[2]
+      });
+    }
+    
+    // Next.js API route pattern (file-based)
+    // /pages/api/users.ts → GET /api/users (if exports GET function)
+    // /app/api/users/route.ts → handles based on exported functions
+    if (filePath.includes('/api/') || filePath.includes('/pages/api/')) {
+      const apiPath = this.filePathToApiRoute(filePath);
+      
+      // Check for Next.js 13+ route handlers
+      const nextMethods = ['GET', 'POST', 'PUT', 'DELETE', 'PATCH'];
+      for (const method of nextMethods) {
+        if (new RegExp(`export\\s+(?:async\\s+)?function\\s+${method}\\b`).test(content) ||
+            new RegExp(`export\\s+const\\s+${method}\\s*=`).test(content)) {
+          endpoints.push({
+            method: method as EndpointInfo['method'],
+            path: apiPath,
+            handler: method
+          });
+        }
+      }
+      
+      // Legacy Next.js API routes (default export handler)
+      if (/export\s+default/.test(content) && endpoints.length === 0) {
+        endpoints.push({
+          method: 'ALL',
+          path: apiPath,
+          handler: 'default'
+        });
+      }
+    }
+    
+    return endpoints;
+  }
+
+  /**
+   * Convert file path to API route path
+   */
+  private filePathToApiRoute(filePath: string): string {
+    // Remove file extension
+    let route = filePath.replace(/\.(tsx?|jsx?|js)$/, '');
+    
+    // Handle Next.js app router
+    if (route.includes('/app/api/')) {
+      route = route.replace(/.*\/app\/api/, '/api');
+      route = route.replace(/\/route$/, '');
+    }
+    // Handle Next.js pages router
+    else if (route.includes('/pages/api/')) {
+      route = route.replace(/.*\/pages\/api/, '/api');
+    }
+    
+    // Handle index files
+    route = route.replace(/\/index$/, '');
+    
+    // Convert dynamic segments [id] to :id
+    route = route.replace(/\[([^\]]+)\]/g, ':$1');
+    
+    return route || '/';
+  }
+
+  /**
+   * Extract environment variable usage (v0.5.3)
+   */
+  private extractEnvVars(content: string): EnvVarUsage[] {
+    const envVars: EnvVarUsage[] = [];
+    const seen = new Set<string>();
+    
+    // process.env.VAR_NAME
+    const processEnvRegex = /process\.env\.(\w+)(?:\s*\|\|\s*['"`]([^'"`]*)['"`])?/g;
+    let match;
+    while ((match = processEnvRegex.exec(content)) !== null) {
+      const name = match[1];
+      if (!seen.has(name)) {
+        seen.add(name);
+        envVars.push({
+          name,
+          required: !match[2] // No fallback = required
+        });
+      }
+    }
+    
+    // process.env['VAR_NAME'] or process.env["VAR_NAME"]
+    const bracketRegex = /process\.env\[['"`](\w+)['"`]\]/g;
+    while ((match = bracketRegex.exec(content)) !== null) {
+      const name = match[1];
+      if (!seen.has(name)) {
+        seen.add(name);
+        envVars.push({ name, required: true });
+      }
+    }
+    
+    // import.meta.env.VITE_* (Vite)
+    const viteEnvRegex = /import\.meta\.env\.(\w+)/g;
+    while ((match = viteEnvRegex.exec(content)) !== null) {
+      const name = match[1];
+      if (!seen.has(name)) {
+        seen.add(name);
+        envVars.push({ name, required: true });
+      }
+    }
+    
+    return envVars;
+  }
+
+  /**
+   * Extract database operations for a module (v0.5.3)
+   * Reuses existing patterns but returns structured data
+   */
+  private extractModuleDatabaseUsage(content: string, config: DecaConfig): ModuleDatabaseUsage | undefined {
+    const dbConfig = config.databaseTracking;
+    if (!dbConfig?.enabled) return undefined;
+    
+    const usage: ModuleDatabaseUsage = {
+      tables: [],
+      rpc: [],
+      operations: []
+    };
+    
+    const patterns = dbConfig.patterns;
+    
+    // Extract table accesses
+    if (patterns.table) {
+      const tableRegex = new RegExp(patterns.table, 'g');
+      let match;
+      while ((match = tableRegex.exec(content)) !== null) {
+        const table = match[1];
+        if (!usage.tables.includes(table)) {
+          usage.tables.push(table);
+        }
+        
+        // Detect operation type
+        const context = content.slice(Math.max(0, match.index - 50), match.index + 100);
+        let opType: 'select' | 'insert' | 'update' | 'delete' | 'upsert' = 'select';
+        if (/\.insert\s*\(/.test(context)) opType = 'insert';
+        else if (/\.update\s*\(/.test(context)) opType = 'update';
+        else if (/\.delete\s*\(/.test(context)) opType = 'delete';
+        else if (/\.upsert\s*\(/.test(context)) opType = 'upsert';
+        
+        usage.operations.push({ type: opType, target: table });
+      }
+    }
+    
+    // Extract RPC calls
+    if (patterns.rpc) {
+      const rpcRegex = new RegExp(patterns.rpc, 'g');
+      let match;
+      while ((match = rpcRegex.exec(content)) !== null) {
+        const rpc = match[1];
+        if (!usage.rpc.includes(rpc)) {
+          usage.rpc.push(rpc);
+        }
+        usage.operations.push({ type: 'rpc', target: rpc });
+      }
+    }
+    
+    // Extract invoke calls
+    if (patterns.invoke) {
+      const invokeRegex = new RegExp(patterns.invoke, 'g');
+      let match;
+      while ((match = invokeRegex.exec(content)) !== null) {
+        usage.operations.push({ type: 'invoke', target: match[1] });
+      }
+    }
+    
+    // Only return if there's actual usage
+    if (usage.tables.length === 0 && usage.rpc.length === 0 && usage.operations.length === 0) {
+      return undefined;
+    }
+    
+    return usage;
+  }
+
+  /**
+   * Extract external API calls for a module (v0.5.3)
+   */
+  private extractModuleExternalApis(
+    content: string, 
+    config: DecaConfig
+  ): Array<{ api: string; endpoints: string[] }> | undefined {
+    const apiConfig = config.externalApiTracking;
+    if (!apiConfig?.enabled) return undefined;
+    
+    const apis: Array<{ api: string; endpoints: string[] }> = [];
+    
+    for (const pattern of apiConfig.patterns) {
+      const regex = new RegExp(pattern.pattern, 'g');
+      const endpoints: string[] = [];
+      let match;
+      
+      while ((match = regex.exec(content)) !== null) {
+        const endpoint = match[1] || match[0];
+        if (!endpoints.includes(endpoint)) {
+          endpoints.push(endpoint);
+        }
+      }
+      
+      if (endpoints.length > 0) {
+        apis.push({ api: pattern.name, endpoints });
+      }
+    }
+    
+    return apis.length > 0 ? apis : undefined;
+  }
+
   // --------------------------------------------------------------------------
   // INSTALL (UPDATED in v0.2.1)
   // --------------------------------------------------------------------------
@@ -1425,44 +2152,64 @@ export class DecaEngine {
       );
     }
     
-    // Scan modules
-    const modules = this.scanModules(workspacePath);
+    // v0.6.0: Use tools for more accurate manifest generation when available
+    const { installed: toolsInstalled } = checkToolsInstalled(workspacePath);
+    let modules: ModuleInfo[];
+    let toolAnalysis: {
+      orphans: string[];
+      circular: string[][];
+      unusedExports: Map<string, string[]>;
+      violations: Array<{ from: string; to: string; rule: string }>;
+    } | null = null;
     
-    // Calculate issue count (simplified - would use dep-cruiser in full impl)
+    if (toolsInstalled.length > 0) {
+      // Use tools for enhanced scanning
+      console.log(`Using analysis tools: ${toolsInstalled.join(', ')}`);
+      const result = await this.scanModulesWithTools(workspacePath);
+      modules = result.modules;
+      toolAnalysis = result.toolResults;
+    } else {
+      // Fallback to built-in scanning
+      modules = this.scanModules(workspacePath);
+    }
+    
+    // Calculate issue count from tool analysis
     let issueCount = 0;
     const findings: any[] = [];
     
-    // Group modules by feature directory
-    const featureGroups = new Map<string, ModuleInfo[]>();
-    const standaloneModules: ModuleInfo[] = [];
+    if (toolAnalysis) {
+      // Add findings from tools
+      issueCount = toolAnalysis.orphans.length + 
+                   toolAnalysis.circular.length + 
+                   toolAnalysis.violations.length;
+      
+      for (const orphan of toolAnalysis.orphans) {
+        findings.push({ type: 'orphan', file: orphan });
+      }
+      for (const cycle of toolAnalysis.circular) {
+        findings.push({ type: 'circular', files: cycle });
+      }
+      for (const violation of toolAnalysis.violations) {
+        findings.push({ type: 'violation', ...violation });
+      }
+    }
+    
+    // Group ALL modules by directory (v0.5.2 - full coverage)
+    // This ensures every file in a directory is covered by that directory's manifest
+    const directoryGroups = new Map<string, ModuleInfo[]>();
     
     for (const mod of modules) {
       const dirPath = path.dirname(mod.path);
       
-      if (this.isFeatureDirectory(mod.path)) {
-        // Get the feature directory (e.g., 'src/features/auth' from 'src/features/auth/useAuth.ts')
-        const featurePath = this.getFeaturePath(mod.path);
-        if (featurePath) {
-          if (!featureGroups.has(featurePath)) {
-            featureGroups.set(featurePath, []);
-          }
-          featureGroups.get(featurePath)!.push(mod);
-        } else {
-          standaloneModules.push(mod);
-        }
-      } else {
-        standaloneModules.push(mod);
+      if (!directoryGroups.has(dirPath)) {
+        directoryGroups.set(dirPath, []);
       }
+      directoryGroups.get(dirPath)!.push(mod);
     }
     
-    // Generate feature manifests (directory-scoped)
-    for (const [featurePath, files] of featureGroups) {
-      await this.generateFeatureManifest(workspacePath, featurePath, files);
-    }
-    
-    // Generate single-file manifests for standalone modules
-    for (const mod of standaloneModules) {
-      await this.generateContextYaml(workspacePath, mod);
+    // Generate one manifest per directory covering ALL files in it
+    for (const [dirPath, files] of directoryGroups) {
+      await this.generateDirectoryManifest(workspacePath, dirPath, files);
     }
     
     // Hash all manifests after generation
@@ -1490,11 +2237,79 @@ export class DecaEngine {
     const importedBy = this.importedByToObject(importedByMap);
     
     // Detect hot files (files with many dependents)
-    const hotFileThreshold = config.hotFileThreshold ?? 5;
+    const hotFileThreshold = config.hotFileThreshold ?? DEFAULT_HOT_FILE_THRESHOLD;
     const hotFiles = [...importedByMap.entries()]
       .filter(([_, importers]) => importers.size >= hotFileThreshold)
       .map(([file]) => file)
       .sort();
+
+    // v0.6.0: Build detailed module metadata for full verification
+    const moduleDetails: Record<string, BaselineModuleDetail> = {};
+    let totalExports = 0;
+    let totalEnvVars = 0;
+    let totalEndpoints = 0;
+    
+    for (const mod of modules) {
+      const detail: BaselineModuleDetail = {
+        path: mod.path,
+        type: mod.type,
+      };
+      
+      // Exports
+      if (mod.exportDetails) {
+        detail.exports = {
+          functions: mod.exportDetails.functions?.map(f => f.name) || [],
+          components: mod.exportDetails.components?.map(c => c.name) || [],
+          hooks: mod.exportDetails.hooks?.map(h => h.name) || [],
+          types: mod.exportDetails.types?.map(t => t.name) || [],
+          constants: mod.exportDetails.constants || [],
+        };
+        totalExports += (detail.exports.functions?.length || 0) +
+                        (detail.exports.components?.length || 0) +
+                        (detail.exports.hooks?.length || 0) +
+                        (detail.exports.types?.length || 0) +
+                        (detail.exports.constants?.length || 0);
+      } else if (mod.exports && mod.exports.length > 0) {
+        // Fallback to simple exports list
+        detail.exports = { functions: mod.exports };
+        totalExports += mod.exports.length;
+      }
+      
+      // Dependencies
+      const internalDeps = mod.imports.filter(i => i.startsWith('.') || i.startsWith('@/'));
+      const externalDeps = mod.imports.filter(i => !i.startsWith('.') && !i.startsWith('@/'));
+      detail.dependencies = {
+        internal: internalDeps,
+        external: externalDeps,
+      };
+      
+      // Env vars
+      if (mod.envVars && mod.envVars.length > 0) {
+        detail.envVars = mod.envVars.map(e => e.name);
+        totalEnvVars += mod.envVars.length;
+      }
+      
+      // Endpoints
+      if (mod.endpoints && mod.endpoints.length > 0) {
+        detail.endpoints = mod.endpoints.map(e => ({ method: e.method, path: e.path }));
+        totalEndpoints += mod.endpoints.length;
+      }
+      
+      // Database
+      if (mod.database) {
+        detail.database = {
+          tables: mod.database.tables || [],
+          rpc: mod.database.rpc || [],
+        };
+      }
+      
+      // External APIs
+      if (mod.externalApis && mod.externalApis.length > 0) {
+        detail.externalApis = mod.externalApis.map(a => a.api);
+      }
+      
+      moduleDetails[mod.path] = detail;
+    }
 
     const baseline: BaselineData = {
       version: BASELINE_VERSION_CURRENT,
@@ -1506,15 +2321,22 @@ export class DecaEngine {
         issues: issueCount,
         manifests: Object.keys(manifestHashes).length,
         features: featureCount,
-        hotFiles: hotFiles.length  // v0.5.0
+        hotFiles: hotFiles.length,  // v0.5.0
+        // v0.6.0 counts
+        exports: totalExports,
+        envVars: totalEnvVars,
+        endpoints: totalEndpoints,
       },
       findings,
       modules: modules.map(m => m.path),
+      moduleDetails,  // v0.6.0: Detailed metadata for verification
       manifestHashes,
       manifestCoverage,
       // v0.5.0 fields
       importedBy,
-      hotFiles
+      hotFiles,
+      // v0.6.0: Record tools used for manifest generation
+      toolsUsed: toolsInstalled.length > 0 ? toolsInstalled : undefined
     };
     
     // Save with integrity protection (v0.4.0)
@@ -1546,6 +2368,264 @@ export class DecaEngine {
     
     // Install git hooks
     await this.installGitHooks(workspacePath);
+  }
+
+  // --------------------------------------------------------------------------
+  // UPDATE (v0.6.0) - Incremental baseline update
+  // --------------------------------------------------------------------------
+
+  /**
+   * Incrementally update baseline - only process changed files
+   * Much faster than full install for small changes
+   */
+  async update(workspacePath: string): Promise<{
+    added: string[];
+    removed: string[];
+    modified: string[];
+    unchanged: number;
+  }> {
+    const config = this.loadConfig(workspacePath);
+    const baselinePath = path.join(workspacePath, 'DECA_BASELINE.json');
+    
+    // Must have existing baseline
+    if (!fs.existsSync(baselinePath)) {
+      throw new Error('No baseline found. Run "deca init" first.');
+    }
+    
+    const baseline = JSON.parse(fs.readFileSync(baselinePath, 'utf-8')) as BaselineData;
+    const oldModules = new Set(baseline.modules || []);
+    
+    // Scan current files
+    const { installed: toolsInstalled } = checkToolsInstalled(workspacePath);
+    let currentModules: ModuleInfo[];
+    
+    if (toolsInstalled.length > 0) {
+      const result = await this.scanModulesWithTools(workspacePath);
+      currentModules = result.modules;
+    } else {
+      currentModules = this.scanModules(workspacePath);
+    }
+    
+    const currentPaths = new Set(currentModules.map(m => m.path));
+    
+    // Detect changes
+    const added: string[] = [];
+    const removed: string[] = [];
+    const modified: string[] = [];
+    
+    // Find added files (in current but not in baseline)
+    for (const mod of currentModules) {
+      if (!oldModules.has(mod.path)) {
+        added.push(mod.path);
+      }
+    }
+    
+    // Find removed files (in baseline but not in current)
+    for (const oldPath of oldModules) {
+      if (!currentPaths.has(oldPath)) {
+        removed.push(oldPath);
+      }
+    }
+    
+    // Find modified files (hash changed)
+    // We need to check manifest coverage for each file
+    const oldManifestHashes = baseline.manifestHashes || {};
+    
+    for (const mod of currentModules) {
+      if (oldModules.has(mod.path)) {
+        // File exists in both - check if its directory manifest changed
+        const dirPath = path.dirname(mod.path);
+        const manifestPath = path.join(dirPath, 'CONTEXT.yaml');
+        const fullManifestPath = path.join(workspacePath, manifestPath);
+        
+        if (fs.existsSync(fullManifestPath)) {
+          const currentHash = this.hashFile(fullManifestPath);
+          const oldHash = oldManifestHashes[manifestPath];
+          
+          // If manifest doesn't exist in baseline or hash differs, mark as modified
+          if (!oldHash) {
+            modified.push(mod.path);
+          }
+        }
+      }
+    }
+    
+    // If no changes, return early
+    if (added.length === 0 && removed.length === 0 && modified.length === 0) {
+      return {
+        added: [],
+        removed: [],
+        modified: [],
+        unchanged: currentModules.length
+      };
+    }
+    
+    // Update only affected directories
+    const affectedDirs = new Set<string>();
+    
+    for (const file of [...added, ...modified]) {
+      affectedDirs.add(path.dirname(file));
+    }
+    for (const file of removed) {
+      affectedDirs.add(path.dirname(file));
+    }
+    
+    // Group current modules by directory
+    const directoryGroups = new Map<string, ModuleInfo[]>();
+    for (const mod of currentModules) {
+      const dirPath = path.dirname(mod.path);
+      if (!directoryGroups.has(dirPath)) {
+        directoryGroups.set(dirPath, []);
+      }
+      directoryGroups.get(dirPath)!.push(mod);
+    }
+    
+    // Regenerate only affected manifests
+    for (const dirPath of affectedDirs) {
+      const files = directoryGroups.get(dirPath);
+      if (files && files.length > 0) {
+        await this.generateDirectoryManifest(workspacePath, dirPath, files);
+      } else {
+        // Directory is now empty - remove manifest
+        const manifestPath = path.join(workspacePath, dirPath, 'CONTEXT.yaml');
+        if (fs.existsSync(manifestPath)) {
+          fs.unlinkSync(manifestPath);
+        }
+      }
+    }
+    
+    // Rebuild baseline with updated info
+    const manifestHashes: Record<string, string> = {};
+    const contextFiles = this.findContextFiles(workspacePath);
+    for (const ctxPath of contextFiles) {
+      const relativePath = path.relative(workspacePath, ctxPath).replace(/\\/g, '/');
+      manifestHashes[relativePath] = this.hashFile(ctxPath);
+    }
+    
+    // Build coverage map
+    const coverageMap = this.buildManifestCoverageMap(workspacePath);
+    const manifestCoverage: Record<string, string[]> = {};
+    let featureCount = 0;
+    for (const [manifestPath, coverage] of coverageMap) {
+      manifestCoverage[manifestPath] = coverage.coveredFiles;
+      if (coverage.scope === 'directory') {
+        featureCount++;
+      }
+    }
+    
+    // Rebuild import graph
+    const importedByMap = this.buildImportedByGraph(workspacePath);
+    const importedBy = this.importedByToObject(importedByMap);
+    
+    // Detect hot files
+    const hotFileThreshold = config.hotFileThreshold ?? DEFAULT_HOT_FILE_THRESHOLD;
+    const hotFiles = [...importedByMap.entries()]
+      .filter(([_, importers]) => importers.size >= hotFileThreshold)
+      .map(([file]) => file)
+      .sort();
+    
+    // v0.6.0: Build detailed module metadata
+    const moduleDetails: Record<string, BaselineModuleDetail> = {};
+    let totalExports = 0;
+    let totalEnvVars = 0;
+    let totalEndpoints = 0;
+    
+    for (const mod of currentModules) {
+      const detail: BaselineModuleDetail = {
+        path: mod.path,
+        type: mod.type,
+      };
+      
+      if (mod.exportDetails) {
+        detail.exports = {
+          functions: mod.exportDetails.functions?.map(f => f.name) || [],
+          components: mod.exportDetails.components?.map(c => c.name) || [],
+          hooks: mod.exportDetails.hooks?.map(h => h.name) || [],
+          types: mod.exportDetails.types?.map(t => t.name) || [],
+          constants: mod.exportDetails.constants || [],
+        };
+        totalExports += (detail.exports.functions?.length || 0) +
+                        (detail.exports.components?.length || 0) +
+                        (detail.exports.hooks?.length || 0) +
+                        (detail.exports.types?.length || 0) +
+                        (detail.exports.constants?.length || 0);
+      }
+      
+      const internalDeps = mod.imports.filter(i => i.startsWith('.') || i.startsWith('@/'));
+      const externalDeps = mod.imports.filter(i => !i.startsWith('.') && !i.startsWith('@/'));
+      detail.dependencies = { internal: internalDeps, external: externalDeps };
+      
+      if (mod.envVars && mod.envVars.length > 0) {
+        detail.envVars = mod.envVars.map(e => e.name);
+        totalEnvVars += mod.envVars.length;
+      }
+      
+      if (mod.endpoints && mod.endpoints.length > 0) {
+        detail.endpoints = mod.endpoints.map(e => ({ method: e.method, path: e.path }));
+        totalEndpoints += mod.endpoints.length;
+      }
+      
+      if (mod.database) {
+        detail.database = { tables: mod.database.tables || [], rpc: mod.database.rpc || [] };
+      }
+      
+      if (mod.externalApis && mod.externalApis.length > 0) {
+        detail.externalApis = mod.externalApis.map(a => a.api);
+      }
+      
+      moduleDetails[mod.path] = detail;
+    }
+    
+    // Create updated baseline
+    const updatedBaseline: BaselineData = {
+      version: BASELINE_VERSION_CURRENT,
+      createdAt: baseline.createdAt, // Preserve original creation time
+      generatedAt: new Date().toISOString(), // Update generation time
+      config: { ...config, sourceRoots: config.sourceRoots.filter(r => 
+        fs.existsSync(path.join(workspacePath, r))
+      )},
+      counts: {
+        modules: currentModules.length,
+        issues: baseline.counts?.issues || 0,
+        manifests: Object.keys(manifestHashes).length,
+        features: featureCount,
+        hotFiles: hotFiles.length,
+        exports: totalExports,
+        envVars: totalEnvVars,
+        endpoints: totalEndpoints,
+      },
+      findings: baseline.findings || [],
+      modules: currentModules.map(m => m.path),
+      moduleDetails,
+      manifestHashes,
+      manifestCoverage,
+      importedBy,
+      hotFiles,
+      toolsUsed: toolsInstalled.length > 0 ? toolsInstalled : undefined
+    };
+    
+    // Save with integrity protection
+    this.saveBaselineWithIntegrity(workspacePath, updatedBaseline);
+    
+    // Log to audit trail
+    this.appendAuditLog(workspacePath, {
+      timestamp: new Date().toISOString(),
+      operation: 'update',
+      result: 'pass',
+      details: {
+        added: added.length,
+        removed: removed.length,
+        modified: modified.length,
+        total: currentModules.length
+      }
+    });
+    
+    return {
+      added,
+      removed,
+      modified,
+      unchanged: currentModules.length - added.length - modified.length
+    };
   }
 
   /**
@@ -1629,6 +2709,178 @@ permissions:
 constraints:
   max_imports: 30
   max_files: 15
+  forbidden_imports: []
+`;
+    
+    // Ensure directory exists
+    const dir = path.dirname(contextPath);
+    if (!fs.existsSync(dir)) {
+      fs.mkdirSync(dir, { recursive: true });
+    }
+    
+    fs.writeFileSync(contextPath, yaml);
+  }
+
+  /**
+   * Generate a CONTEXT.yaml for a directory with FULL module metadata (v0.5.3)
+   * Each file gets dependencies, exports, endpoints, database, and env vars
+   */
+  private async generateDirectoryManifest(
+    workspacePath: string,
+    dirPath: string,
+    files: ModuleInfo[]
+  ): Promise<void> {
+    const contextPath = path.join(workspacePath, dirPath, 'CONTEXT.yaml');
+    
+    // Don't overwrite existing manifests
+    if (fs.existsSync(contextPath)) return;
+    
+    // Build per-file module entries with full metadata
+    const moduleEntries: string[] = [];
+    
+    for (const file of files) {
+      const internalImports = file.imports
+        .filter(i => i.startsWith('.') || i.startsWith('@/') || i.startsWith('~/'))
+        .sort();
+      const externalImports = file.imports
+        .filter(i => !i.startsWith('.') && !i.startsWith('@/') && !i.startsWith('~/'))
+        .sort();
+      
+      // Start building the entry
+      let entry = `  - path: "${file.path}"
+    type: ${file.type}`;
+      
+      // Add exports section (v0.5.3)
+      if (file.exportDetails) {
+        const ed = file.exportDetails;
+        const hasExports = ed.functions.length > 0 || ed.components.length > 0 || 
+                          ed.hooks.length > 0 || ed.types.length > 0 || ed.constants.length > 0;
+        
+        if (hasExports) {
+          entry += `\n    exports:`;
+          
+          if (ed.functions.length > 0) {
+            entry += `\n      functions:`;
+            for (const fn of ed.functions) {
+              entry += `\n        - name: "${fn.name}"`;
+              if (fn.async) entry += `\n          async: true`;
+            }
+          }
+          
+          if (ed.components.length > 0) {
+            entry += `\n      components:`;
+            for (const comp of ed.components) {
+              entry += `\n        - name: "${comp.name}"`;
+              if (comp.props && comp.props.length > 0) {
+                entry += `\n          props: [${comp.props.map(p => `"${p}"`).join(', ')}]`;
+              }
+            }
+          }
+          
+          if (ed.hooks.length > 0) {
+            entry += `\n      hooks:`;
+            for (const hook of ed.hooks) {
+              entry += `\n        - name: "${hook.name}"`;
+            }
+          }
+          
+          if (ed.types.length > 0) {
+            entry += `\n      types:`;
+            for (const type of ed.types) {
+              entry += `\n        - { name: "${type.name}", kind: "${type.kind}" }`;
+            }
+          }
+          
+          if (ed.constants.length > 0) {
+            entry += `\n      constants: [${ed.constants.map(c => `"${c}"`).join(', ')}]`;
+          }
+        }
+      }
+      
+      // Add dependencies section
+      entry += `\n    dependencies:
+      internal: ${internalImports.length > 0 ? '\n' + internalImports.map(i => `        - "${i}"`).join('\n') : '[]'}
+      external: ${externalImports.length > 0 ? '\n' + externalImports.map(i => `        - "${i}"`).join('\n') : '[]'}`;
+      
+      // Add endpoints section (v0.5.3) - for API files
+      if (file.endpoints && file.endpoints.length > 0) {
+        entry += `\n    endpoints:`;
+        for (const ep of file.endpoints) {
+          entry += `\n      - { method: "${ep.method}", path: "${ep.path}"${ep.handler ? `, handler: "${ep.handler}"` : ''} }`;
+        }
+      }
+      
+      // Add database section (v0.5.3)
+      if (file.database) {
+        entry += `\n    database:`;
+        if (file.database.tables.length > 0) {
+          entry += `\n      tables: [${file.database.tables.map(t => `"${t}"`).join(', ')}]`;
+        }
+        if (file.database.rpc.length > 0) {
+          entry += `\n      rpc: [${file.database.rpc.map(r => `"${r}"`).join(', ')}]`;
+        }
+        if (file.database.operations.length > 0) {
+          entry += `\n      operations:`;
+          for (const op of file.database.operations) {
+            entry += `\n        - { type: "${op.type}", target: "${op.target}" }`;
+          }
+        }
+      }
+      
+      // Add environment variables (v0.5.3)
+      if (file.envVars && file.envVars.length > 0) {
+        entry += `\n    env_vars:`;
+        for (const env of file.envVars) {
+          entry += `\n      - { name: "${env.name}", required: ${env.required} }`;
+        }
+      }
+      
+      // Add external API calls (v0.5.3)
+      if (file.externalApis && file.externalApis.length > 0) {
+        entry += `\n    external_apis:`;
+        for (const api of file.externalApis) {
+          entry += `\n      - api: "${api.api}"`;
+          entry += `\n        endpoints: [${api.endpoints.map(e => `"${e}"`).join(', ')}]`;
+        }
+      }
+      
+      moduleEntries.push(entry);
+    }
+    
+    // Determine scope type
+    const isFeature = this.isFeatureDirectory(files[0]?.path || '');
+    const scopeType = isFeature ? 'feature' : 'directory';
+    
+    const yaml = `# DECA Context Manifest (v0.5.3 Enhanced)
+# Generated: ${new Date().toISOString()}
+# Scope: ${scopeType}
+# Coverage: ${files.length} files in ${dirPath}/
+#
+# Each file declares:
+#   - exports: what it provides (functions, components, hooks, types)
+#   - dependencies: what it uses (imports)
+#   - endpoints: API routes it defines
+#   - database: tables/RPCs it accesses
+#   - env_vars: environment variables it uses
+#   - external_apis: third-party APIs it calls
+
+directory:
+  path: ${dirPath}/
+  type: ${scopeType}
+  scope: directory
+
+modules:
+${moduleEntries.join('\n\n')}
+
+permissions:
+  allowed_to_modify:
+${files.map(f => `    - "${f.path}"`).join('\n')}
+  requires_approval:
+    - "new external imports"
+    - "new files in directory"
+
+constraints:
+  max_files: 20
   forbidden_imports: []
 `;
     
@@ -1835,18 +3087,19 @@ echo "✅ DECA: Pre-commit check passed"
 `;
 
     fs.writeFileSync(path.join(hooksDir, 'pre-commit'), preCommit);
-    try {
-      fs.chmodSync(path.join(hooksDir, 'pre-commit'), '755');
-    } catch {}
+    // Make executable (may fail on Windows)
+    safeTry(() => fs.chmodSync(path.join(hooksDir, 'pre-commit'), '755'), 'chmod pre-commit');
   }
 
   // --------------------------------------------------------------------------
   // SESSION MANAGEMENT
   // --------------------------------------------------------------------------
 
-  async startSession(workspacePath: string): Promise<SessionInfo> {
+  async startSession(workspacePath: string, description?: string): Promise<SessionInfo> {
     const sessionId = this.generateSessionId();
     const startedAt = new Date().toISOString();
+    const branch = this.getGitBranch(workspacePath);
+    const baseCommit = this.getGitCommit(workspacePath);
 
     const manifestHashes: Record<string, string> = {};
     const fileHashes: Record<string, string> = {};
@@ -1868,15 +3121,24 @@ echo "✅ DECA: Pre-commit check passed"
     const snapshot: SessionSnapshot = {
       id: sessionId,
       startedAt,
+      description,
+      branch,
+      baseCommit,
       manifestHashes,
       fileHashes,
       importGraph
     };
 
+    // Save current session
     fs.writeFileSync(
       path.join(workspacePath, '.deca_session.json'),
       JSON.stringify(snapshot, null, 2)
     );
+
+    // Append to session history (traceable like migrations)
+    const historyPath = path.join(workspacePath, '.deca_sessions.log');
+    const historyEntry = `${sessionId} | ${startedAt} | ${branch || 'no-git'} | ${baseCommit || 'no-commit'} | ${description || 'No description'}\n`;
+    fs.appendFileSync(historyPath, historyEntry);
 
     const status = await this.getStatus(workspacePath);
     const prompt = this.generateSessionPrompt(sessionId, status);
@@ -1956,9 +3218,7 @@ Example: \`[${sessionId}] feat: add user dashboard\`
     };
 
     if (fs.existsSync(sessionPath)) {
-      try {
-        session = JSON.parse(fs.readFileSync(sessionPath, 'utf-8'));
-      } catch {}
+      session = safeReadJsonFile(sessionPath, session);
     }
 
     const endState = {
@@ -2011,7 +3271,11 @@ Example: \`[${sessionId}] feat: add user dashboard\`
                 allowed = true;
                 break;
               }
-            } catch {}
+            } catch (error) {
+              logDebug(`Failed to check permissions for ${changedFile} in ${manifestPath}`, {
+                error: error instanceof Error ? error.message : String(error)
+              });
+            }
           }
         }
         
@@ -2064,12 +3328,7 @@ Example: \`[${sessionId}] feat: add user dashboard\`
     };
 
     const auditPath = path.join(workspacePath, '.deca_audit.json');
-    let auditLog: any[] = [];
-    if (fs.existsSync(auditPath)) {
-      try {
-        auditLog = JSON.parse(fs.readFileSync(auditPath, 'utf-8'));
-      } catch {}
-    }
+    let auditLog: any[] = safeReadJsonFile(auditPath, []);
     auditLog.push(auditRecord);
     fs.writeFileSync(auditPath, JSON.stringify(auditLog, null, 2));
 
@@ -2098,14 +3357,10 @@ Example: \`[${sessionId}] feat: add user dashboard\`
 
   /**
    * Check if git is available and the workspace is a git repository.
+   * @deprecated Use gitUtils.isGitAvailable directly for new code
    */
   private isGitAvailable(workspacePath: string): boolean {
-    try {
-      execSync('git --version', { stdio: 'ignore' });
-      return fs.existsSync(path.join(workspacePath, '.git'));
-    } catch {
-      return false;
-    }
+    return gitUtils.isGitAvailable(workspacePath);
   }
 
   /**
@@ -2130,12 +3385,17 @@ Example: \`[${sessionId}] feat: add user dashboard\`
       const branchName = `deca-session-${timestamp}-${rand}`;
       
       try {
-        execSync(`git worktree add "${sandboxPath}" -b ${branchName}`, {
+        // Use spawnSync with array arguments to prevent command injection
+        const result = spawnSync('git', ['worktree', 'add', sandboxPath, '-b', branchName], {
           cwd: workspacePath,
-          stdio: 'ignore'
+          stdio: 'ignore',
+          shell: false
         });
         
-        return { path: sandboxPath, method: 'worktree', branch: branchName };
+        if (result.status === 0) {
+          return { path: sandboxPath, method: 'worktree', branch: branchName };
+        }
+        // Fall back to copy if worktree fails
       } catch {
         // Fall back to copy if worktree fails
       }
@@ -2193,18 +3453,23 @@ Example: \`[${sessionId}] feat: add user dashboard\`
     
     if (isWorktree) {
       try {
-        const diff = execSync('git diff HEAD', {
+        const diffResult = spawnSync('git', ['diff', 'HEAD'], {
           cwd: sandboxPath,
           encoding: 'utf-8',
-          maxBuffer: 10 * 1024 * 1024
+          maxBuffer: EXEC_MAX_BUFFER
         });
         
-        const changedFiles = execSync('git diff HEAD --name-only', {
+        const filesResult = spawnSync('git', ['diff', 'HEAD', '--name-only'], {
           cwd: sandboxPath,
           encoding: 'utf-8'
-        }).trim().split('\n').filter(Boolean);
+        });
         
-        return { changedFiles, diff };
+        if (diffResult.status === 0 && filesResult.status === 0) {
+          const diff = diffResult.stdout || '';
+          const changedFiles = (filesResult.stdout || '').trim().split('\n').filter(Boolean);
+          return { changedFiles, diff };
+        }
+        // Fall through to manual diff if git commands fail
       } catch {
         // Fall through to manual diff
       }
@@ -2271,22 +3536,29 @@ Example: \`[${sessionId}] feat: add user dashboard\`
     
     if (sandboxSession?.method === 'worktree' && sandboxSession.branch) {
       try {
-        // Merge the worktree branch
-        execSync(`git merge ${sandboxSession.branch}`, {
+        // Merge the worktree branch (secure: uses spawnSync to prevent command injection)
+        const mergeResult = spawnSync('git', ['merge', sandboxSession.branch], {
           cwd: workspacePath,
-          stdio: 'inherit'
+          stdio: 'inherit',
+          shell: false
         });
         
-        // Clean up worktree
-        execSync(`git worktree remove "${sandboxPath}"`, {
+        if (mergeResult.status !== 0) {
+          throw new Error(`git merge failed with status ${mergeResult.status}`);
+        }
+        
+        // Clean up worktree (secure: uses spawnSync)
+        spawnSync('git', ['worktree', 'remove', sandboxPath], {
           cwd: workspacePath,
-          stdio: 'ignore'
+          stdio: 'ignore',
+          shell: false
         });
         
-        // Delete branch
-        execSync(`git branch -D ${sandboxSession.branch}`, {
+        // Delete branch (secure: uses spawnSync)
+        spawnSync('git', ['branch', '-D', sandboxSession.branch], {
           cwd: workspacePath,
-          stdio: 'ignore'
+          stdio: 'ignore',
+          shell: false
         });
       } catch (err: any) {
         throw new Error(`Merge failed: ${err.message}`);
@@ -2341,16 +3613,18 @@ Example: \`[${sessionId}] feat: add user dashboard\`
     
     if (sandboxSession?.method === 'worktree' && sandboxSession.branch) {
       try {
-        // Remove worktree
-        execSync(`git worktree remove "${sandboxPath}" --force`, {
+        // Remove worktree (secure: uses spawnSync to prevent command injection)
+        spawnSync('git', ['worktree', 'remove', sandboxPath, '--force'], {
           cwd: workspacePath,
-          stdio: 'ignore'
+          stdio: 'ignore',
+          shell: false
         });
         
-        // Delete branch
-        execSync(`git branch -D ${sandboxSession.branch}`, {
+        // Delete branch (secure: uses spawnSync)
+        spawnSync('git', ['branch', '-D', sandboxSession.branch], {
           cwd: workspacePath,
-          stdio: 'ignore'
+          stdio: 'ignore',
+          shell: false
         });
       } catch {
         // Force delete if worktree commands fail
@@ -2412,13 +3686,14 @@ Example: \`[${sessionId}] feat: add user dashboard\`
   // RECONCILE
   // --------------------------------------------------------------------------
 
-  async reconcile(workspacePath: string): Promise<ReconcileResult> {
+  async reconcile(workspacePath: string, options?: ReconcileOptions): Promise<ReconcileResult> {
     const mismatches: ReconcileResult['mismatches'] = [];
     const warnings: string[] = [];
     
     // Load config to check security level
     const config = this.loadConfig(workspacePath);
-    const securityLevel = config.securityLevel || 'standard';
+    // Use options override if provided, otherwise fall back to config value
+    const securityLevel = options?.securityLevel ?? config.securityLevel ?? 'standard';
     const useAST = config.importExtraction === 'ast';
 
     // SECURITY CHECK 1: Validate baseline integrity (v0.4.0)
@@ -2468,24 +3743,12 @@ Example: \`[${sessionId}] feat: add user dashboard\`
 
     // Load reference hashes
     const baselinePath = path.join(workspacePath, 'DECA_BASELINE.json');
-    let baselineManifestHashes: Record<string, string> = {};
-
-    if (fs.existsSync(baselinePath)) {
-      try {
-        const baseline = JSON.parse(fs.readFileSync(baselinePath, 'utf-8'));
-        baselineManifestHashes = baseline.manifestHashes || {};
-      } catch {}
-    }
+    const baseline = safeReadJsonFile<{ manifestHashes?: Record<string, string> }>(baselinePath, {});
+    const baselineManifestHashes = baseline.manifestHashes || {};
 
     const sessionPath = path.join(workspacePath, '.deca_session.json');
-    let sessionManifestHashes: Record<string, string> = {};
-
-    if (fs.existsSync(sessionPath)) {
-      try {
-        const session: SessionSnapshot = JSON.parse(fs.readFileSync(sessionPath, 'utf-8'));
-        sessionManifestHashes = session.manifestHashes || {};
-      } catch {}
-    }
+    const session = safeReadJsonFile<SessionSnapshot>(sessionPath, {} as SessionSnapshot);
+    const sessionManifestHashes = session.manifestHashes || {};
 
     // Build coverage map for multi-file support
     const coverageMap = this.buildManifestCoverageMap(workspacePath);
@@ -2520,13 +3783,29 @@ Example: \`[${sessionId}] feat: add user dashboard\`
       const manifestContent = fs.readFileSync(manifestFullPath, 'utf-8');
       const manifest = this.parseYaml(manifestContent) as ParsedManifest;
 
-      // Get declared dependencies
-      const declared: string[] = [];
+      // v0.5.2: Support per-file dependency checking with modules array
+      const hasModulesArray = manifest.modules && Array.isArray(manifest.modules);
+      
+      // Build per-file declared dependencies map (for new format)
+      const perFileDeclared = new Map<string, string[]>();
+      if (hasModulesArray) {
+        for (const mod of manifest.modules as any[]) {
+          if (mod.path && mod.dependencies) {
+            const deps: string[] = [];
+            if (mod.dependencies.internal) deps.push(...mod.dependencies.internal);
+            if (mod.dependencies.external) deps.push(...mod.dependencies.external);
+            perFileDeclared.set(mod.path, deps);
+          }
+        }
+      }
+      
+      // Legacy: Get aggregated declared dependencies (old format)
+      const aggregateDeclared: string[] = [];
       if (manifest.dependencies?.internal) {
-        declared.push(...manifest.dependencies.internal);
+        aggregateDeclared.push(...manifest.dependencies.internal);
       }
       if (manifest.dependencies?.external) {
-        declared.push(...manifest.dependencies.external);
+        aggregateDeclared.push(...manifest.dependencies.external);
       }
 
       // Collect all imports from all covered files
@@ -2539,7 +3818,7 @@ Example: \`[${sessionId}] feat: add user dashboard\`
         const fullPath = path.join(workspacePath, filePath);
         if (!fs.existsSync(fullPath)) {
           // Only report missing if using explicit files list
-          if (manifest.module?.files?.length) {
+          if (manifest.module?.files?.length || hasModulesArray) {
             mismatches.push({
               file: filePath,
               type: 'missing_in_code',
@@ -2570,6 +3849,10 @@ Example: \`[${sessionId}] feat: add user dashboard\`
           }
         }
 
+        // Get declared dependencies for this specific file
+        // Use per-file declarations if available (new format), else aggregate (old format)
+        const declared = perFileDeclared.get(filePath) || aggregateDeclared;
+
         // Direction 1: Code → Manifest (undeclared imports)
         for (const imp of actualImports) {
           const isDeclared = declared.some(d => this.importsMatch(imp, d));
@@ -2584,15 +3867,163 @@ Example: \`[${sessionId}] feat: add user dashboard\`
       }
 
       // Direction 2: Manifest → Code (unused declarations)
-      for (const dec of declared) {
-        if (dec.startsWith('#') || dec === '# none') continue;
-        const isUsed = Array.from(allActualImports).some(imp => this.importsMatch(imp, dec));
-        if (!isUsed) {
-          mismatches.push({
-            file: manifestRelPath,
-            type: 'unused_declaration',
-            details: `"${dec}" declared but not imported by any file in scope`
-          });
+      // For per-file format, check each file's declarations against its actual imports
+      if (hasModulesArray) {
+        // Per-file checking: each file's declarations vs its imports
+        for (const [filePath, fileDeclared] of perFileDeclared) {
+          const fullPath = path.join(workspacePath, filePath);
+          if (!fs.existsSync(fullPath)) continue;
+          
+          const fileImports = useAST 
+            ? this.extractImportsAST(fullPath) 
+            : this.extractImports(fullPath);
+          
+          for (const dec of fileDeclared) {
+            if (dec.startsWith('#') || dec === '# none') continue;
+            const isUsed = fileImports.some(imp => this.importsMatch(imp, dec));
+            if (!isUsed) {
+              mismatches.push({
+                file: filePath,
+                type: 'unused_declaration',
+                details: `"${dec}" declared for ${filePath} but not imported`
+              });
+            }
+          }
+        }
+      } else {
+        // Legacy aggregate checking
+        for (const dec of aggregateDeclared) {
+          if (dec.startsWith('#') || dec === '# none') continue;
+          const isUsed = Array.from(allActualImports).some(imp => this.importsMatch(imp, dec));
+          if (!isUsed) {
+            mismatches.push({
+              file: manifestRelPath,
+              type: 'unused_declaration',
+              details: `"${dec}" declared but not imported by any file in scope`
+            });
+          }
+        }
+      }
+      
+      // v0.6.0: Direction 3 - Verify exports match reality
+      if (hasModulesArray && securityLevel !== 'legacy') {
+        for (const modEntry of manifest.modules as any[]) {
+          const filePath = modEntry.path;
+          const fullPath = path.join(workspacePath, filePath);
+          if (!fs.existsSync(fullPath)) continue;
+          
+          const declaredExports = modEntry.exports;
+          if (!declaredExports) continue;
+          
+          // Extract actual exports from code
+          const actualExports = this.extractExports(fullPath);
+          
+          // Get declared export names
+          const declaredNames = new Set<string>();
+          if (declaredExports.functions) {
+            for (const f of declaredExports.functions) {
+              declaredNames.add(typeof f === 'string' ? f : f.name);
+            }
+          }
+          if (declaredExports.types) {
+            for (const t of declaredExports.types) {
+              declaredNames.add(typeof t === 'string' ? t : t.name);
+            }
+          }
+          if (declaredExports.components) {
+            for (const c of declaredExports.components) {
+              declaredNames.add(typeof c === 'string' ? c : c.name);
+            }
+          }
+          if (declaredExports.hooks) {
+            for (const h of declaredExports.hooks) {
+              declaredNames.add(typeof h === 'string' ? h : h.name);
+            }
+          }
+          if (declaredExports.constants) {
+            for (const c of declaredExports.constants) {
+              declaredNames.add(c);
+            }
+          }
+          
+          // Check: Declared but not exported (manifest claims more than reality)
+          for (const declared of declaredNames) {
+            if (!actualExports.includes(declared)) {
+              if (securityLevel === 'strict') {
+                mismatches.push({
+                  file: filePath,
+                  type: 'export_mismatch',
+                  details: `"${declared}" declared as export but not found in code`
+                });
+              } else {
+                warnings.push(`Export mismatch: ${filePath} declares "${declared}" but doesn't export it`);
+              }
+            }
+          }
+          
+          // Check: Exported but not declared (code has more than manifest)
+          for (const actual of actualExports) {
+            if (!declaredNames.has(actual)) {
+              if (securityLevel === 'strict') {
+                mismatches.push({
+                  file: filePath,
+                  type: 'undeclared_export',
+                  details: `"${actual}" exported from code but not declared in manifest`
+                });
+              } else {
+                warnings.push(`Undeclared export: ${filePath} exports "${actual}" but manifest doesn't declare it`);
+              }
+            }
+          }
+        }
+      }
+      
+      // v0.6.0: Direction 4 - Verify env vars if declared
+      if (hasModulesArray && securityLevel !== 'legacy') {
+        for (const modEntry of manifest.modules as any[]) {
+          const filePath = modEntry.path;
+          const fullPath = path.join(workspacePath, filePath);
+          if (!fs.existsSync(fullPath)) continue;
+          
+          const declaredEnvVars = modEntry.env_vars;
+          if (!declaredEnvVars || declaredEnvVars.length === 0) continue;
+          
+          // Extract actual env var usage from code
+          const content = fs.readFileSync(fullPath, 'utf-8');
+          const envVarPattern = /process\.env\.([A-Z_][A-Z0-9_]*)|process\.env\[['"]([A-Z_][A-Z0-9_]*)['"]\]/g;
+          const actualEnvVars = new Set<string>();
+          let match;
+          while ((match = envVarPattern.exec(content)) !== null) {
+            actualEnvVars.add(match[1] || match[2]);
+          }
+          
+          // Get declared names
+          const declaredNames = new Set<string>();
+          for (const env of declaredEnvVars) {
+            declaredNames.add(typeof env === 'string' ? env : env.name);
+          }
+          
+          // Check: Declared but not used
+          for (const declared of declaredNames) {
+            if (!actualEnvVars.has(declared)) {
+              warnings.push(`Env var mismatch: ${filePath} declares "${declared}" but doesn't use it`);
+            }
+          }
+          
+          // Check: Used but not declared
+          for (const actual of actualEnvVars) {
+            if (!declaredNames.has(actual)) {
+              if (securityLevel === 'strict') {
+                mismatches.push({
+                  file: filePath,
+                  type: 'undeclared_env_var',
+                  details: `"${actual}" env var used but not declared in manifest`
+                });
+              } else {
+                warnings.push(`Undeclared env var: ${filePath} uses "${actual}" but manifest doesn't declare it`);
+              }
+            }
+          }
         }
       }
     }
@@ -2610,7 +4041,7 @@ Example: \`[${sessionId}] feat: add user dashboard\`
               details: `Source file has no manifest coverage - run 'Install' to generate`
             });
           } else {
-            warnings.push(`Uncovered file: ${mod.path}`);
+            warnings.push(`Uncovered file: ${mod.path} — FIX: Run 'deca install' to regenerate manifests`);
           }
         }
       }
@@ -2625,8 +4056,8 @@ Example: \`[${sessionId}] feat: add user dashboard\`
           if (baseline.generatedAt) {
             const generatedAt = new Date(baseline.generatedAt);
             const now = new Date();
-            const ageHours = (now.getTime() - generatedAt.getTime()) / (1000 * 60 * 60);
-            const maxAge = config.maxManifestAge ?? 24;
+            const ageHours = (now.getTime() - generatedAt.getTime()) / MS_PER_HOUR;
+            const maxAge = config.maxManifestAge ?? DEFAULT_MAX_MANIFEST_AGE_HOURS;
             
             if (ageHours > maxAge) {
               warnings.push(`Baseline is ${Math.floor(ageHours)} hours old (max: ${maxAge}h). Consider running 'deca install' to refresh.`);
@@ -2663,7 +4094,7 @@ Example: \`[${sessionId}] feat: add user dashboard\`
             details: `File is not imported by any other module (potential dead code)`
           });
         } else {
-          warnings.push(`Orphaned file: ${orphan} - not imported by any other module`);
+          warnings.push(`Orphaned file: ${orphan} — FIX: Delete if unused, or add to entry points in deca.config.json`);
         }
       }
     }
@@ -2751,9 +4182,9 @@ Example: \`[${sessionId}] feat: add user dashboard\`
                 const importedBy = this.buildImportedByGraph(workspacePath);
                 const importerCount = importedBy.get(hotFile)?.size || 0;
                 
-                if (importerCount >= (config.hotFileThreshold ?? 5)) {
+                if (importerCount >= (config.hotFileThreshold ?? DEFAULT_HOT_FILE_THRESHOLD)) {
                   // Still a hot file - add info to warnings
-                  warnings.push(`Hot file: ${hotFile} (${importerCount} dependents) - changes may have wide impact`);
+                  warnings.push(`Hot file: ${hotFile} (${importerCount} dependents) — FIX: Consider splitting into smaller modules to reduce coupling`);
                 }
               }
             }
@@ -2790,17 +4221,13 @@ Example: \`[${sessionId}] feat: add user dashboard\`
 
   async verify(workspacePath: string): Promise<VerifyResult> {
     const newViolations: VerifyResult['newViolations'] = [];
-    let baselinedIssues = 0;
 
     const baselinePath = path.join(workspacePath, 'DECA_BASELINE.json');
-    let baseline: any = { findings: [], counts: { issues: 0 } };
-    
-    if (fs.existsSync(baselinePath)) {
-      try {
-        baseline = JSON.parse(fs.readFileSync(baselinePath, 'utf-8'));
-        baselinedIssues = baseline.counts?.issues || 0;
-      } catch {}
-    }
+    const baseline = safeReadJsonFile<{ findings?: any[]; counts?: { issues?: number } }>(
+      baselinePath, 
+      { findings: [], counts: { issues: 0 } }
+    );
+    const baselinedIssues = baseline.counts?.issues || 0;
 
     const config = this.loadConfig(workspacePath);
     
@@ -2829,12 +4256,18 @@ Example: \`[${sessionId}] feat: add user dashboard\`
 
     for (const root of existingRoots) {
       try {
-        const result = execSync(
-          `npx dependency-cruiser ${root} --output-type json`,
-          { cwd: workspacePath, stdio: 'pipe', maxBuffer: 10 * 1024 * 1024 }
-        ).toString();
+        const cruiserResult = spawnSync('npx', ['dependency-cruiser', root, '--output-type', 'json'], {
+          cwd: workspacePath,
+          encoding: 'utf-8',
+          maxBuffer: EXEC_MAX_BUFFER,
+          stdio: ['pipe', 'pipe', 'pipe']
+        });
         
-        const deps = JSON.parse(result);
+        if (cruiserResult.status !== 0 || !cruiserResult.stdout) {
+          continue;
+        }
+        
+        const deps = JSON.parse(cruiserResult.stdout);
         
         if (deps.modules) {
           for (const mod of deps.modules) {
@@ -2895,31 +4328,23 @@ Example: \`[${sessionId}] feat: add user dashboard\`
     const baselinePath = path.join(workspacePath, 'DECA_BASELINE.json');
     const sessionPath = path.join(workspacePath, '.deca_session.json');
     
-    let hasBaseline = false;
-    let moduleCount = 0;
-    let issueCount = 0;
-    let manifestCount = 0;
+    const hasBaseline = fs.existsSync(baselinePath);
+    const hasSession = fs.existsSync(sessionPath);
     
-    if (fs.existsSync(baselinePath)) {
-      hasBaseline = true;
-      try {
-        const baseline = JSON.parse(fs.readFileSync(baselinePath, 'utf-8'));
-        moduleCount = baseline.counts?.modules || 0;
-        issueCount = baseline.counts?.issues || 0;
-        manifestCount = baseline.counts?.manifests || 0;
-      } catch {}
-    }
+    // Load baseline counts safely
+    const baseline = hasBaseline
+      ? safeReadJsonFile<{ counts?: { modules?: number; issues?: number; manifests?: number } }>(baselinePath, {})
+      : {};
     
-    let hasSession = false;
-    let sessionId: string | undefined;
+    const moduleCount = baseline.counts?.modules || 0;
+    const issueCount = baseline.counts?.issues || 0;
+    const manifestCount = baseline.counts?.manifests || 0;
     
-    if (fs.existsSync(sessionPath)) {
-      hasSession = true;
-      try {
-        const session = JSON.parse(fs.readFileSync(sessionPath, 'utf-8'));
-        sessionId = session.id;
-      } catch {}
-    }
+    // Load session ID safely
+    const session = hasSession
+      ? safeReadJsonFile<{ id?: string }>(sessionPath, {})
+      : {};
+    const sessionId = session.id;
     
     return {
       installed: hasBaseline,
@@ -2971,17 +4396,56 @@ Example: \`[${sessionId}] feat: add user dashboard\`
       removed.push(path.relative(workspacePath, ctxPath));
     }
     
-    const rulesPath = path.join(workspacePath, '.cursorrules');
-    if (fs.existsSync(rulesPath)) {
-      let content = fs.readFileSync(rulesPath, 'utf-8');
-      const decaStart = content.indexOf('# ============================================================================\n# DECA PROTOCOL');
-      if (decaStart > -1) {
-        content = content.substring(0, decaStart).trimEnd();
-        if (content) {
-          fs.writeFileSync(rulesPath, content);
-        } else {
-          fs.unlinkSync(rulesPath);
-          removed.push('.cursorrules');
+    // Remove DECA sections from AI rules files (preserve user content)
+    const aiRulesFiles = [
+      { path: '.cursorrules', name: '.cursorrules' },
+      { path: 'CLAUDE.md', name: 'CLAUDE.md' },
+      { path: '.aider', name: '.aider' },
+      { path: '.github/copilot-instructions.md', name: '.github/copilot-instructions.md' }
+    ];
+    
+    const decaStartMarkers = [
+      '# ═══════════════════════════════════════════════════════════════════════════\n# DECA PROTOCOL',
+      '# ============================================================================\n# DECA PROTOCOL'
+    ];
+    const decaEndMarkers = [
+      '# END DECA PROTOCOL\n# ═══════════════════════════════════════════════════════════════════════════',
+      '# END DECA PROTOCOL RULES\n# ═══════════════════════════════════════════════════════════════════════════',
+      '# END DECA PROTOCOL\n# ============================================================================'
+    ];
+    
+    for (const file of aiRulesFiles) {
+      const filePath = path.join(workspacePath, file.path);
+      if (fs.existsSync(filePath)) {
+        let content = fs.readFileSync(filePath, 'utf-8');
+        let modified = false;
+        
+        // Try each start marker
+        for (const startMarker of decaStartMarkers) {
+          const startIdx = content.indexOf(startMarker);
+          if (startIdx === -1) continue;
+          
+          // Try each end marker
+          for (const endMarker of decaEndMarkers) {
+            const endIdx = content.indexOf(endMarker);
+            if (endIdx !== -1 && endIdx > startIdx) {
+              content = content.substring(0, startIdx) + 
+                        content.substring(endIdx + endMarker.length);
+              content = content.trim();
+              modified = true;
+              break;
+            }
+          }
+          if (modified) break;
+        }
+        
+        if (modified) {
+          if (content) {
+            fs.writeFileSync(filePath, content);
+          } else {
+            fs.unlinkSync(filePath);
+            removed.push(file.name);
+          }
         }
       }
     }

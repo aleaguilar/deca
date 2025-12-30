@@ -515,7 +515,7 @@ dependencies:
       expect(content).toContain('useAuth.ts');
     });
 
-    test('generates single-file manifests for non-feature directories', async () => {
+    test('generates directory-scoped manifests for ALL directories (v0.5.2 full coverage)', async () => {
       fs.mkdirSync(path.join(testDir, 'src', 'utils'), { recursive: true });
       fs.writeFileSync(
         path.join(testDir, 'src', 'utils', 'format.ts'),
@@ -529,9 +529,9 @@ dependencies:
       expect(fs.existsSync(contextPath)).toBe(true);
       
       const content = fs.readFileSync(contextPath, 'utf-8');
-      // Should be file-scoped (legacy behavior for utils)
-      expect(content).not.toContain('scope: directory');
-      expect(content).toContain('src/utils/format.ts');
+      // v0.5.2: ALL directories get directory-scoped manifests for full coverage
+      expect(content).toContain('scope: directory');
+      expect(content).toContain('format.ts');
     });
 
     test('baseline includes feature count', async () => {

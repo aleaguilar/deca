@@ -2,19 +2,19 @@
   "models": {
     "main": {
       "provider": "anthropic",
-      "modelId": "claude-opus-4-5-20251101",
+      "modelId": "claude-sonnet-4-20250514",
       "maxTokens": 64000,
       "temperature": 0.2
     },
     "research": {
-      "provider": "openai",
-      "modelId": "gpt-5.2",
-      "maxTokens": 32000,
+      "provider": "perplexity",
+      "modelId": "sonar",
+      "maxTokens": 8700,
       "temperature": 0.1
     },
     "fallback": {
-      "provider": "xai",
-      "modelId": "grok-4.1",
+      "provider": "anthropic",
+      "modelId": "claude-3-7-sonnet-20250219",
       "maxTokens": 120000,
       "temperature": 0.2
     }

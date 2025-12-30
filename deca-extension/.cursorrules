@@ -1,0 +1,22 @@
+
+
+# ============================================================================
+# DECA PROTOCOL
+# ============================================================================
+
+## Mandatory Steps
+
+1. READ `CONTEXT.yaml` before modifying any file in that directory
+2. CHECK that your imports are declared in `dependencies`
+3. REQUEST approval via `REQUIRES_MANIFEST_UPDATE:` for new imports
+4. INCLUDE session ID in commit messages
+
+## Import Rules
+
+- Only use imports listed in `dependencies.internal` and `dependencies.external`
+- For new imports, emit `REQUIRES_MANIFEST_UPDATE:` block
+- Never modify `CONTEXT.yaml` files directly
+
+## Verification
+
+Request `deca.reconcile` and `deca.verify` after making changes.

@@ -1,0 +1,23 @@
+meta:
+  generated_at: "2025-12-22T05:00:57.972Z"
+  discovery_mode: auto
+  workflow_count: 1
+  total_queries: 7
+tables_detected:
+  - carrier_rates
+  - hs_codes
+  - products
+  - price_calculations
+workflows:
+  - id: pages-products-pricingpage
+    name: Pricing Page
+    type: page
+    route: /products/PricingPage
+    steps: 7
+    tables_read:
+      - products
+      - hs_codes
+      - carrier_rates
+    tables_written:
+      - price_calculations
+      - products

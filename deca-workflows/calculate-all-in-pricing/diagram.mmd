@@ -1,0 +1,19 @@
+flowchart TD
+    trigger["🖱️ onCalculateClick"]
+    step1["<b>Step 1: Validate Product</b><br/>📖 products.sku, products.hs_code..."]
+    step2["<b>Step 2: Lookup HS Classification</b><br/>📖 hs_codes.code, hs_codes.description..."]
+    step3["<b>Step 3: Get Carrier Rates</b><br/>📖 carrier_rates.zone_id, carrier_rates.price_per_kg..."]
+    step4["<b>Step 4: Calculate Duties</b><br/>📖 tariff_rules.threshold, tariff_rules.percentage..."]
+    step5["🎯 <b>Step 5: Compute All-In Price</b><br/>✏️ price_calculations.product_id, price_calculations.total, price_calculations.breakdown, price_calculations.calculated_at"]
+    result["✅ Result"]
+
+    trigger --> step1
+    step1 -->|"productId, hsCode"| step2
+    step1 -->|"productId, hsCode"| step3
+    step2 -->|"dutyRate, tariffRate"| step4
+    step3 -->|"shippingCost, deliveryDays"| step5
+    step4 -->|"dutyAmount, totalTaxes"| step5
+    step5 --> result
+
+    style step5 fill:#ff6b6b,stroke:#c92a2a,stroke-width:2px
+    style result fill:#2ecc71,stroke:#27ae60

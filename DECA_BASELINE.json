@@ -1,0 +1,319 @@
+{
+  "version": "2.6.0",
+  "createdAt": "2025-12-22T02:42:33.692Z",
+  "generatedAt": "2025-12-22T02:42:33.693Z",
+  "config": {
+    "sourceRoots": [
+      "src"
+    ],
+    "exclude": [
+      "**/*.test.ts",
+      "**/*.test.tsx",
+      "**/*.spec.ts",
+      "**/*.spec.tsx",
+      "**/__tests__/**",
+      "**/__mocks__/**",
+      "**/*.d.ts",
+      "**/*.stories.ts",
+      "**/*.stories.tsx",
+      "**/*.config.ts",
+      "**/*.config.js",
+      "**/scripts/**",
+      "**/dist/**",
+      "**/build/**",
+      "**/.next/**",
+      "**/out/**",
+      "**/node_modules/**",
+      "**/.*/**",
+      "**/examples/**",
+      "**/templates/**",
+      "**/docs/**"
+    ],
+    "manifestLocation": "colocated",
+    "orphanDetection": {
+      "enabled": true,
+      "excludePatterns": [
+        "**/pages/**",
+        "**/app/**",
+        "**/main.ts",
+        "**/main.tsx",
+        "**/index.ts",
+        "**/index.tsx",
+        "**/App.tsx",
+        "**/App.ts"
+      ],
+      "treatAsError": false,
+      "entryPoints": [],
+      "detectFrameworks": true
+    },
+    "hotFileThreshold": 5,
+    "maxManifestAge": 24,
+    "databaseTracking": {
+      "enabled": false,
+      "patterns": {
+        "rpc": "\\.rpc\\(['\"`]([^'\"`]+)['\"`]",
+        "table": "\\.from\\(['\"`]([^'\"`]+)['\"`]",
+        "invoke": "\\.invoke\\(['\"`]([^'\"`]+)['\"`]"
+      }
+    },
+    "externalApiTracking": {
+      "enabled": false,
+      "patterns": [
+        {
+          "name": "Stripe",
+          "pattern": "api\\.stripe\\.com"
+        },
+        {
+          "name": "OpenAI",
+          "pattern": "api\\.openai\\.com"
+        }
+      ]
+    },
+    "sandbox": {
+      "enabled": false,
+      "method": "worktree",
+      "autoCleanup": true
+    },
+    "hotFileRisk": {
+      "useChangeFrequency": true,
+      "changeWindowDays": 30,
+      "importerWeight": 0.4,
+      "changeWeight": 0.6
+    },
+    "ownership": []
+  },
+  "counts": {
+    "modules": 6,
+    "issues": 0,
+    "manifests": 1,
+    "features": 1,
+    "hotFiles": 1,
+    "exports": 24,
+    "envVars": 12,
+    "endpoints": 0
+  },
+  "findings": [],
+  "modules": [
+    "src/ai-context.ts",
+    "src/analyzer.ts",
+    "src/index.ts",
+    "src/manifest-generator.ts",
+    "src/validator.ts",
+    "src/verify-ai-work.ts"
+  ],
+  "moduleDetails": {
+    "src/ai-context.ts": {
+      "path": "src/ai-context.ts",
+      "type": "module",
+      "exports": {
+        "functions": [],
+        "components": [],
+        "hooks": [],
+        "types": [
+          "AIContext",
+          "AIContextFile",
+          "DatabaseTableSchema",
+          "EdgeFunctionContext",
+          "ExtractorConfig",
+          "AIContextExtractor"
+        ],
+        "constants": []
+      },
+      "dependencies": {
+        "internal": [
+          "./analyzer"
+        ],
+        "external": [
+          "fs",
+          "path",
+          "yaml"
+        ]
+      }
+    },
+    "src/analyzer.ts": {
+      "path": "src/analyzer.ts",
+      "type": "module",
+      "exports": {
+        "functions": [],
+        "components": [],
+        "hooks": [],
+        "types": [
+          "PageManifest",
+          "DatabaseTableUsage",
+          "ManifestPermissions",
+          "ManifestConstraints",
+          "ForbiddenImport",
+          "DependencyEntry",
+          "AnalysisIssue",
+          "AnalyzerConfig",
+          "CodebaseAnalyzer"
+        ],
+        "constants": []
+      },
+      "dependencies": {
+        "internal": [],
+        "external": [
+          "fs",
+          "path",
+          "@typescript-eslint/parser",
+          "@typescript-eslint/types"
+        ]
+      }
+    },
+    "src/index.ts": {
+      "path": "src/index.ts",
+      "type": "module",
+      "exports": {
+        "functions": [],
+        "components": [],
+        "hooks": [],
+        "types": [],
+        "constants": []
+      },
+      "dependencies": {
+        "internal": [
+          "./analyzer",
+          "./manifest-generator",
+          "./validator",
+          "./ai-context"
+        ],
+        "external": []
+      }
+    },
+    "src/manifest-generator.ts": {
+      "path": "src/manifest-generator.ts",
+      "type": "module",
+      "exports": {
+        "functions": [],
+        "components": [],
+        "hooks": [],
+        "types": [
+          "ManifestGeneratorConfig",
+          "MasterIndex",
+          "PageSummary",
+          "ManifestGenerator"
+        ],
+        "constants": []
+      },
+      "dependencies": {
+        "internal": [
+          "./analyzer"
+        ],
+        "external": [
+          "fs",
+          "path",
+          "yaml"
+        ]
+      },
+      "envVars": [
+        "PAGES_DIR",
+        "COMPONENTS_DIR",
+        "HOOKS_DIR",
+        "UTILS_DIR",
+        "API_DIR",
+        "EDGE_FUNCTIONS_DIR"
+      ]
+    },
+    "src/validator.ts": {
+      "path": "src/validator.ts",
+      "type": "module",
+      "exports": {
+        "functions": [],
+        "components": [],
+        "hooks": [],
+        "types": [
+          "ValidationResult",
+          "ValidationError",
+          "ValidationWarning",
+          "ValidationSummary",
+          "ManifestValidator"
+        ],
+        "constants": []
+      },
+      "dependencies": {
+        "internal": [
+          "./analyzer"
+        ],
+        "external": [
+          "fs",
+          "path",
+          "yaml"
+        ]
+      },
+      "envVars": [
+        "PAGES_DIR",
+        "COMPONENTS_DIR",
+        "HOOKS_DIR",
+        "UTILS_DIR",
+        "API_DIR",
+        "EDGE_FUNCTIONS_DIR"
+      ]
+    },
+    "src/verify-ai-work.ts": {
+      "path": "src/verify-ai-work.ts",
+      "type": "module",
+      "exports": {
+        "functions": [],
+        "components": [],
+        "hooks": [],
+        "types": [],
+        "constants": []
+      },
+      "dependencies": {
+        "internal": [
+          "./analyzer"
+        ],
+        "external": [
+          "fs",
+          "path",
+          "yaml",
+          "child_process",
+          "minimatch",
+          "chalk",
+          "crypto"
+        ]
+      }
+    }
+  },
+  "manifestHashes": {
+    "src/CONTEXT.yaml": "670e74e6e6dca99aa6e46127fb35bdcb"
+  },
+  "manifestCoverage": {
+    "src/CONTEXT.yaml": [
+      "src/ai-context.ts",
+      "src/analyzer.ts",
+      "src/index.ts",
+      "src/manifest-generator.ts",
+      "src/validator.ts",
+      "src/verify-ai-work.ts"
+    ]
+  },
+  "importedBy": {
+    "src/analyzer.ts": [
+      "src/ai-context.ts",
+      "src/index.ts",
+      "src/manifest-generator.ts",
+      "src/validator.ts",
+      "src/verify-ai-work.ts"
+    ],
+    "src/manifest-generator.ts": [
+      "src/index.ts"
+    ],
+    "src/validator.ts": [
+      "src/index.ts"
+    ],
+    "src/ai-context.ts": [
+      "src/index.ts"
+    ]
+  },
+  "hotFiles": [
+    "src/analyzer.ts"
+  ],
+  "toolsUsed": [
+    "depcruise",
+    "madge",
+    "knip",
+    "ts-prune"
+  ],
+  "signature": "6cfe9b66567ebb331b948fbf004b1766"
+}

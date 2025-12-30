@@ -1,0 +1,21 @@
+tables:
+  carrier_rates:
+    reads: 1
+    writes: 0
+    files:
+      - lib/db/carrier-rates.ts
+  hs_codes:
+    reads: 2
+    writes: 0
+    files:
+      - lib/db/hs-codes.ts
+  products:
+    reads: 2
+    writes: 1
+    files:
+      - lib/db/products.ts
+  price_calculations:
+    reads: 0
+    writes: 1
+    files:
+      - lib/pricing/calculator.ts

@@ -3,286 +3,762 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>DECA Workflow - Workflow Explorer</title>
+  <title>DECA Workflow Explorer v0.7.0</title>
   <script src="https://cdn.jsdelivr.net/npm/mermaid/dist/mermaid.min.js"></script>
   <style>
+    :root {
+      --bg-dark: #0f0f1a;
+      --bg-panel: #1a1a2e;
+      --bg-card: #16213e;
+      --accent: #e94560;
+      --accent-light: #ff6b9d;
+      --text: #ffffff;
+      --text-muted: rgba(255,255,255,0.6);
+      --success: #2ecc71;
+      --warning: #f39c12;
+      --danger: #e74c3c;
+      --info: #3498db;
+    }
+    
     * { box-sizing: border-box; margin: 0; padding: 0; }
-    body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: #f5f5f5; }
-    .container { display: flex; height: 100vh; }
-    .diagram-panel { flex: 1; overflow: auto; padding: 20px; background: white; }
-    .sidebar { width: 350px; background: #1a1a2e; color: white; overflow-y: auto; }
-    .sidebar-header { padding: 20px; background: #16213e; border-bottom: 1px solid #0f3460; }
-    .sidebar-header h1 { font-size: 18px; margin-bottom: 5px; }
-    .sidebar-header p { font-size: 12px; opacity: 0.7; }
-    .source-info { padding: 10px 20px; background: #0f3460; font-size: 11px; color: #e94560; }
-    .node-info { padding: 20px; }
-    .node-info h2 { font-size: 16px; margin-bottom: 15px; color: #e94560; }
-    .info-section { margin-bottom: 15px; }
-    .info-section h3 { font-size: 12px; text-transform: uppercase; opacity: 0.6; margin-bottom: 8px; }
-    .info-section ul { list-style: none; }
-    .info-section li { padding: 4px 0; font-size: 13px; }
-    .badge { display: inline-block; padding: 2px 8px; border-radius: 4px; font-size: 11px; margin: 2px; }
-    .badge-read { background: #e3f2fd; color: #1565c0; }
-    .badge-write { background: #fff3e0; color: #ef6c00; }
-    .badge-api { background: #f3e5f5; color: #7b1fa2; }
-    .badge-store { background: #e8f5e9; color: #2e7d32; }
-    .badge-perm { background: #ffebee; color: #c62828; }
-    #mermaid-diagram { min-height: 400px; }
-    .controls { padding: 15px 20px; background: #0f3460; display: flex; gap: 10px; }
-    .controls button { padding: 8px 16px; border: none; border-radius: 4px; cursor: pointer; font-size: 12px; }
-    .btn-primary { background: #e94560; color: white; }
-    .btn-secondary { background: #16213e; color: white; border: 1px solid #e94560; }
+    
+    body { 
+      font-family: 'SF Mono', 'Fira Code', monospace;
+      background: var(--bg-dark); 
+      color: var(--text);
+      min-height: 100vh;
+    }
+    
+    .container { 
+      display: grid;
+      grid-template-columns: 1fr 380px;
+      grid-template-rows: auto 1fr;
+      height: 100vh;
+    }
+    
+    header {
+      grid-column: 1 / -1;
+      background: linear-gradient(135deg, var(--bg-panel) 0%, var(--bg-card) 100%);
+      padding: 16px 24px;
+      border-bottom: 1px solid rgba(233,69,96,0.3);
+      display: flex;
+      align-items: center;
+      gap: 24px;
+    }
+    
+    header h1 {
+      font-size: 20px;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    
+    header h1 span { color: var(--accent); }
+    
+    .workflow-selector {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+    }
+    
+    .workflow-selector select {
+      background: var(--bg-dark);
+      border: 1px solid rgba(255,255,255,0.2);
+      color: var(--text);
+      padding: 8px 12px;
+      border-radius: 6px;
+      font-family: inherit;
+      cursor: pointer;
+    }
+    
+    .view-toggle {
+      margin-left: auto;
+      display: flex;
+      gap: 4px;
+    }
+    
+    .view-toggle button {
+      background: var(--bg-dark);
+      border: 1px solid rgba(255,255,255,0.2);
+      color: var(--text-muted);
+      padding: 8px 16px;
+      cursor: pointer;
+      font-family: inherit;
+      font-size: 12px;
+      transition: all 0.2s;
+    }
+    
+    .view-toggle button:first-child { border-radius: 6px 0 0 6px; }
+    .view-toggle button:last-child { border-radius: 0 6px 6px 0; }
+    
+    .view-toggle button.active {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: white;
+    }
+    
+    .diagram-panel { 
+      overflow: auto;
+      padding: 24px;
+      background: #ffffff;
+    }
+    
+    #mermaid-diagram { 
+      min-height: 400px;
+    }
+    
+    .sidebar { 
+      background: var(--bg-panel);
+      overflow-y: auto;
+      border-left: 1px solid rgba(255,255,255,0.1);
+    }
+    
+    .sidebar-section {
+      padding: 20px;
+      border-bottom: 1px solid rgba(255,255,255,0.1);
+    }
+    
+    .sidebar-section h2 {
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      color: var(--accent);
+      margin-bottom: 12px;
+    }
+    
+    .step-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    
+    .step-item {
+      background: var(--bg-card);
+      border-radius: 8px;
+      padding: 12px;
+      cursor: pointer;
+      transition: all 0.2s;
+      border: 1px solid transparent;
+    }
+    
+    .step-item:hover {
+      border-color: var(--accent);
+    }
+    
+    .step-item.critical {
+      border-left: 3px solid var(--danger);
+    }
+    
+    .step-item .step-header {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 6px;
+    }
+    
+    .step-item .step-number {
+      background: var(--accent);
+      color: white;
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 11px;
+      font-weight: 600;
+    }
+    
+    .step-item .step-label {
+      font-size: 13px;
+      font-weight: 500;
+    }
+    
+    .step-item .step-function {
+      font-size: 11px;
+      color: var(--text-muted);
+      font-family: 'SF Mono', monospace;
+    }
+    
+    .detail-panel {
+      padding: 20px;
+    }
+    
+    .detail-panel h2 {
+      font-size: 16px;
+      margin-bottom: 16px;
+      padding-bottom: 12px;
+      border-bottom: 1px solid rgba(255,255,255,0.1);
+    }
+    
+    .detail-section {
+      margin-bottom: 16px;
+    }
+    
+    .detail-section h3 {
+      font-size: 10px;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      color: var(--text-muted);
+      margin-bottom: 8px;
+    }
+    
+    .field-list {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    
+    .field-tag {
+      background: var(--bg-dark);
+      padding: 4px 10px;
+      border-radius: 4px;
+      font-size: 11px;
+      font-family: 'SF Mono', monospace;
+    }
+    
+    .field-tag.read { border-left: 2px solid var(--info); }
+    .field-tag.write { border-left: 2px solid var(--warning); }
+    .field-tag.return { border-left: 2px solid var(--success); }
+    
+    .impact-summary {
+      background: var(--bg-card);
+      border-radius: 8px;
+      padding: 16px;
+    }
+    
+    .impact-row {
+      display: flex;
+      justify-content: space-between;
+      padding: 6px 0;
+      font-size: 12px;
+    }
+    
+    .impact-row span:first-child {
+      color: var(--text-muted);
+    }
+    
+    .impact-row span:last-child {
+      font-weight: 500;
+    }
+    
+    .risk-badge {
+      padding: 2px 8px;
+      border-radius: 4px;
+      font-size: 10px;
+      font-weight: 600;
+      text-transform: uppercase;
+    }
+    
+    .risk-low { background: var(--success); color: white; }
+    .risk-medium { background: var(--warning); color: white; }
+    .risk-high { background: var(--danger); color: white; }
+    .risk-critical { background: #9b59b6; color: white; }
+    
+    .export-buttons {
+      display: flex;
+      gap: 8px;
+      padding: 16px 20px;
+      background: var(--bg-card);
+    }
+    
+    .export-buttons button {
+      flex: 1;
+      padding: 10px;
+      border: none;
+      border-radius: 6px;
+      cursor: pointer;
+      font-family: inherit;
+      font-size: 12px;
+      font-weight: 500;
+      transition: all 0.2s;
+    }
+    
+    .btn-primary {
+      background: var(--accent);
+      color: white;
+    }
+    
+    .btn-secondary {
+      background: transparent;
+      border: 1px solid var(--accent) !important;
+      color: var(--accent);
+    }
+    
+    .btn-primary:hover { background: var(--accent-light); }
+    .btn-secondary:hover { background: rgba(233,69,96,0.1); }
   </style>
 </head>
 <body>
   <div class="container">
+    <header>
+      <h1>🔄 <span>DECA</span> Workflow Explorer</h1>
+      <div class="workflow-selector">
+        <span style="font-size: 12px; color: var(--text-muted);">Workflow:</span>
+        <select id="workflow-select" onchange="loadWorkflow(this.value)">
+          <option value="calculate-all-in-pricing">Calculate All-In Pricing</option>
+        </select>
+      </div>
+      <div class="view-toggle">
+        <button id="btn-user" class="active" onclick="setView('user')">👤 User View</button>
+        <button id="btn-agent" onclick="setView('agent')">🤖 Agent View</button>
+      </div>
+    </header>
+    
     <div class="diagram-panel">
       <div id="mermaid-diagram"></div>
     </div>
+    
     <div class="sidebar">
-      <div class="sidebar-header">
-        <h1>📊 DECA Workflow</h1>
-        <p>Workflow Explorer</p>
+      <div class="sidebar-section">
+        <h2>📋 Workflow Steps</h2>
+        <div class="step-list" id="step-list">
+          <!-- Generated dynamically -->
+        </div>
       </div>
-      <div class="source-info">
-        📖 Source: CODEBASE_INDEX.yaml (master ledger)
+      
+      <div class="detail-panel" id="detail-panel">
+        <h2>Click a step to see details</h2>
+        <p style="color: var(--text-muted); font-size: 13px;">
+          Select a step from the list or click on the diagram to view field-level details.
+        </p>
       </div>
-      <div class="controls">
-        <button class="btn-primary" onclick="exportPNG()">📷 PNG</button>
-        <button class="btn-secondary" onclick="exportSVG()">📄 SVG</button>
+      
+      <div class="sidebar-section">
+        <h2>📊 Impact Summary</h2>
+        <div class="impact-summary" id="impact-summary">
+          <!-- Generated dynamically -->
+        </div>
       </div>
-      <div class="node-info" id="node-details">
-        <h2>Click a node to see details</h2>
-        <p style="opacity: 0.6; font-size: 13px;">Pages → APIs → RPC/Edge → Tables</p>
+      
+      <div class="export-buttons">
+        <button class="btn-primary" onclick="exportPNG()">📷 Export PNG</button>
+        <button class="btn-secondary" onclick="exportSVG()">📄 Export SVG</button>
       </div>
     </div>
   </div>
 
   <script>
-    const nodeContexts = {"/dashboard":{"route":"/dashboard","module":"src/pages/DashboardPage.tsx","modulePath":"src/pages/DashboardPage.tsx","type":"page","description":"Main dashboard with KPIs","tables":{"reads":[],"writes":[]},"api_routes":{"consumes":["GET /api/v1/analytics/dashboard","GET /api/v1/shipments"],"provides":[]},"rpc_functions":[],"edge_functions":[],"stores":{"uses":["auth","dashboard"],"defines":[]},"query_keys":{"uses":[],"defines":[]},"navigates_to":["/customers","/shipments","/analytics"],"permissions":{"requires":[],"defines":[]}},"GET /api/v1/analytics/dashboard":{"route":"GET /api/v1/analytics/dashboard","module":"external","modulePath":"","type":"api","tables":{"reads":["dashboard"],"writes":[]},"api_routes":{"consumes":[],"provides":["GET /api/v1/analytics/dashboard"]},"rpc_functions":[],"edge_functions":[],"stores":{"uses":[],"defines":[]},"query_keys":{"uses":[],"defines":[]},"navigates_to":[],"permissions":{"requires":[],"defines":[]}},"GET /api/v1/shipments":{"route":"GET /api/v1/shipments","module":"external","modulePath":"","type":"api","tables":{"reads":["shipments"],"writes":[]},"api_routes":{"consumes":[],"provides":["GET /api/v1/shipments"]},"rpc_functions":[],"edge_functions":[],"stores":{"uses":[],"defines":[]},"query_keys":{"uses":[],"defines":[]},"navigates_to":[],"permissions":{"requires":[],"defines":[]}},"/customers":{"route":"/customers","module":"src/pages/CustomersPage.tsx","modulePath":"src/pages/CustomersPage.tsx","type":"page","description":"Customer management","tables":{"reads":[],"writes":[]},"api_routes":{"consumes":["GET /api/v1/customers","POST /api/v1/customers",{"\"PATCH /api/v1/customers/":"id\""},{"\"DELETE /api/v1/customers/":"id\""}],"provides":[]},"rpc_functions":[],"edge_functions":[],"stores":{"uses":["auth"],"defines":[]},"query_keys":{"uses":[],"defines":[]},"navigates_to":["/dashboard","/shipments"],"permissions":{"requires":[{"customers":"read"},{"customers":"write"}],"defines":[]}},"GET /api/v1/customers":{"route":"GET /api/v1/customers","module":"external","modulePath":"","type":"api","tables":{"reads":["customers"],"writes":[]},"api_routes":{"consumes":[],"provides":["GET /api/v1/customers"]},"rpc_functions":[],"edge_functions":[],"stores":{"uses":[],"defines":[]},"query_keys":{"uses":[],"defines":[]},"navigates_to":[],"permissions":{"requires":[],"defines":[]}},"POST /api/v1/customers":{"route":"POST /api/v1/customers","module":"external","modulePath":"","type":"api","tables":{"reads":["customers"],"writes":["customers"]},"api_routes":{"consumes":[],"provides":["POST /api/v1/customers"]},"rpc_functions":[],"edge_functions":[],"stores":{"uses":[],"defines":[]},"query_keys":{"uses":[],"defines":[]},"navigates_to":[],"permissions":{"requires":[],"defines":[]}},"/shipments":{"route":"/shipments","module":"src/pages/ShipmentsPage.tsx","modulePath":"src/pages/ShipmentsPage.tsx","type":"page","description":"Shipment tracking","tables":{"reads":[],"writes":[]},"api_routes":{"consumes":["GET /api/v1/shipments",{"\"GET /api/v1/shipments/":"id\""}],"provides":[]},"rpc_functions":[],"edge_functions":[],"stores":{"uses":["auth","shipments"],"defines":[]},"query_keys":{"uses":[],"defines":[]},"navigates_to":["/dashboard","/customers","/parcels"],"permissions":{"requires":[{"shipments":"read"}],"defines":[]}},"/analytics":{"route":"/analytics","module":"src/pages/AnalyticsPage.tsx","modulePath":"src/pages/AnalyticsPage.tsx","type":"page","description":"Analytics dashboard","tables":{"reads":[],"writes":[]},"api_routes":{"consumes":["GET /api/v1/analytics/dashboard"],"provides":[]},"rpc_functions":[],"edge_functions":[],"stores":{"uses":[],"defines":[]},"query_keys":{"uses":[],"defines":[]},"navigates_to":["/reports"],"permissions":{"requires":[],"defines":[]}},"[Table] dashboard":{"route":"[Table] dashboard","module":"database","modulePath":"","type":"api","tables":{"reads":["dashboard"],"writes":[]},"api_routes":{"consumes":[],"provides":[]},"rpc_functions":[],"edge_functions":[],"stores":{"uses":[],"defines":[]},"query_keys":{"uses":[],"defines":[]},"navigates_to":[],"permissions":{"requires":[],"defines":[]}},"[Table] shipments":{"route":"[Table] shipments","module":"database","modulePath":"","type":"api","tables":{"reads":["shipments"],"writes":[]},"api_routes":{"consumes":[],"provides":[]},"rpc_functions":[],"edge_functions":[],"stores":{"uses":[],"defines":[]},"query_keys":{"uses":[],"defines":[]},"navigates_to":[],"permissions":{"requires":[],"defines":[]}},"[Table] customers":{"route":"[Table] customers","module":"database","modulePath":"","type":"api","tables":{"reads":["customers"],"writes":[]},"api_routes":{"consumes":[],"provides":[]},"rpc_functions":[],"edge_functions":[],"stores":{"uses":[],"defines":[]},"query_keys":{"uses":[],"defines":[]},"navigates_to":[],"permissions":{"requires":[],"defines":[]}},"/parcels":{"route":"/parcels","module":"src/pages/ParcelsPage.tsx","modulePath":"src/pages/ParcelsPage.tsx","type":"page","description":"Parcel management","tables":{"reads":[],"writes":[]},"api_routes":{"consumes":["GET /api/v1/parcels"],"provides":[]},"rpc_functions":[],"edge_functions":[],"stores":{"uses":[],"defines":[]},"query_keys":{"uses":[],"defines":[]},"navigates_to":["/shipments"],"permissions":{"requires":[],"defines":[]}},"GET /api/v1/parcels":{"route":"GET /api/v1/parcels","module":"external","modulePath":"","type":"api","tables":{"reads":["parcels"],"writes":[]},"api_routes":{"consumes":[],"provides":["GET /api/v1/parcels"]},"rpc_functions":[],"edge_functions":[],"stores":{"uses":[],"defines":[]},"query_keys":{"uses":[],"defines":[]},"navigates_to":[],"permissions":{"requires":[],"defines":[]}},"/reports":{"route":"/reports","module":"src/pages/ReportsPage.tsx","modulePath":"src/pages/ReportsPage.tsx","type":"page","description":"Report generation","tables":{"reads":[],"writes":[]},"api_routes":{"consumes":["GET /api/v1/analytics/reports"],"provides":[]},"rpc_functions":[],"edge_functions":[],"stores":{"uses":[],"defines":[]},"query_keys":{"uses":[],"defines":[]},"navigates_to":[],"permissions":{"requires":[],"defines":[]}},"GET /api/v1/analytics/reports":{"route":"GET /api/v1/analytics/reports","module":"external","modulePath":"","type":"api","tables":{"reads":["reports"],"writes":[]},"api_routes":{"consumes":[],"provides":["GET /api/v1/analytics/reports"]},"rpc_functions":[],"edge_functions":[],"stores":{"uses":[],"defines":[]},"query_keys":{"uses":[],"defines":[]},"navigates_to":[],"permissions":{"requires":[],"defines":[]}},"[Table] parcels":{"route":"[Table] parcels","module":"database","modulePath":"","type":"api","tables":{"reads":["parcels"],"writes":[]},"api_routes":{"consumes":[],"provides":[]},"rpc_functions":[],"edge_functions":[],"stores":{"uses":[],"defines":[]},"query_keys":{"uses":[],"defines":[]},"navigates_to":[],"permissions":{"requires":[],"defines":[]}},"[Table] reports":{"route":"[Table] reports","module":"database","modulePath":"","type":"api","tables":{"reads":["reports"],"writes":[]},"api_routes":{"consumes":[],"provides":[]},"rpc_functions":[],"edge_functions":[],"stores":{"uses":[],"defines":[]},"query_keys":{"uses":[],"defines":[]},"navigates_to":[],"permissions":{"requires":[],"defines":[]}}};
-    
-    mermaid.initialize({ startOnLoad: false, theme: 'default', flowchart: { useMaxWidth: true, htmlLabels: true, curve: 'basis' } });
-    
-    async function renderDiagram() {
-      const { svg } = await mermaid.render('diagram', `flowchart TD
-
-    subgraph _dashboard["📊 /dashboard"]
-        direction TB
-        N0_route["/dashboard"]
-        N0_ctx["───────────────────\n🔌 api: [2 endpoints]\n🏪 stores: [auth, dashboard]\n📝 Main dashboard with KPIs\n───────────────────"]
-    end
-
-    subgraph GET__api_v1_analytics_dashboard["📥 GET /api/v1/analytics/dashboard"]
-        direction TB
-        N1_route["GET /api/v1/analytics/dashboard"]
-        N1_ctx["───────────────────\n📖 reads: [dashboard]\n🌐 external\n───────────────────"]
-    end
-
-    subgraph GET__api_v1_shipments["📥 GET /api/v1/shipments"]
-        direction TB
-        N2_route["GET /api/v1/shipments"]
-        N2_ctx["───────────────────\n📖 reads: [shipments]\n🌐 external\n───────────────────"]
-    end
-
-    subgraph _customers["👥 /customers"]
-        direction TB
-        N3_route["/customers"]
-        N3_ctx["───────────────────\n🔌 api: [4 endpoints]\n🏪 stores: [auth]\n🛡️ perms: [[object Object], [object Object]]\n📝 Customer management\n───────────────────"]
-    end
-
-    subgraph GET__api_v1_customers["📥 GET /api/v1/customers"]
-        direction TB
-        N4_route["GET /api/v1/customers"]
-        N4_ctx["───────────────────\n📖 reads: [customers]\n🌐 external\n───────────────────"]
-    end
-
-    subgraph POST__api_v1_customers["📤 POST /api/v1/customers"]
-        direction TB
-        N5_route["POST /api/v1/customers"]
-        N5_ctx["───────────────────\n📖 reads: [customers]\n✏️ writes: [customers]\n🌐 external\n───────────────────"]
-    end
-
-    subgraph _shipments["🚚 /shipments"]
-        direction TB
-        N6_route["/shipments"]
-        N6_ctx["───────────────────\n🔌 api: [2 endpoints]\n🏪 stores: [auth, shipments]\n🛡️ perms: [[object Object]]\n📝 Shipment tracking\n───────────────────"]
-    end
-
-    subgraph _analytics["📊 /analytics"]
-        direction TB
-        N7_route["/analytics"]
-        N7_ctx["───────────────────\n🔌 api: [1 endpoints]\n📝 Analytics dashboard\n───────────────────"]
-    end
-
-    subgraph _Table__dashboard["🗄️ [Table] dashboard"]
-        direction TB
-        N8_route["[Table] dashboard"]
-        N8_ctx["───────────────────\n🗄️ dashboard\n📁 database\n───────────────────"]
-    end
-
-    subgraph _Table__shipments["🗄️ [Table] shipments"]
-        direction TB
-        N9_route["[Table] shipments"]
-        N9_ctx["───────────────────\n🗄️ shipments\n📁 database\n───────────────────"]
-    end
-
-    subgraph _Table__customers["🗄️ [Table] customers"]
-        direction TB
-        N10_route["[Table] customers"]
-        N10_ctx["───────────────────\n🗄️ customers\n📁 database\n───────────────────"]
-    end
-
-    subgraph _parcels["📄 /parcels"]
-        direction TB
-        N11_route["/parcels"]
-        N11_ctx["───────────────────\n🔌 api: [1 endpoints]\n📝 Parcel management\n───────────────────"]
-    end
-
-    subgraph GET__api_v1_parcels["📥 GET /api/v1/parcels"]
-        direction TB
-        N12_route["GET /api/v1/parcels"]
-        N12_ctx["───────────────────\n📖 reads: [parcels]\n🌐 external\n───────────────────"]
-    end
-
-    subgraph _reports["📈 /reports"]
-        direction TB
-        N13_route["/reports"]
-        N13_ctx["───────────────────\n🔌 api: [1 endpoints]\n📝 Report generation\n───────────────────"]
-    end
-
-    subgraph GET__api_v1_analytics_reports["📥 GET /api/v1/analytics/reports"]
-        direction TB
-        N14_route["GET /api/v1/analytics/reports"]
-        N14_ctx["───────────────────\n📖 reads: [reports]\n🌐 external\n───────────────────"]
-    end
-
-    subgraph _Table__parcels["🗄️ [Table] parcels"]
-        direction TB
-        N15_route["[Table] parcels"]
-        N15_ctx["───────────────────\n🗄️ parcels\n📁 database\n───────────────────"]
-    end
-
-    subgraph _Table__reports["🗄️ [Table] reports"]
-        direction TB
-        N16_route["[Table] reports"]
-        N16_ctx["───────────────────\n🗄️ reports\n📁 database\n───────────────────"]
-    end
-
-    %% Navigation flows
-    _dashboard -->|"🖱️ Go to /customers"| _customers
-    _dashboard -->|"🖱️ Go to /shipments"| _shipments
-    _dashboard -->|"🖱️ Go to /analytics"| _analytics
-    _dashboard -.->|"📥 Fetch"| GET__api_v1_analytics_dashboard
-    _dashboard -.->|"📥 Fetch"| GET__api_v1_shipments
-    _customers -->|"🖱️ Go to /dashboard"| _dashboard
-    _customers -->|"🖱️ Go to /shipments"| _shipments
-    _customers -.->|"📥 Fetch"| GET__api_v1_customers
-    _customers -.->|"📤 Create"| POST__api_v1_customers
-    _shipments -->|"🖱️ Go to /dashboard"| _dashboard
-    _shipments -->|"🖱️ Go to /customers"| _customers
-    _shipments -->|"🖱️ Go to /parcels"| _parcels
-    _shipments -.->|"📥 Fetch"| GET__api_v1_shipments
-    _analytics -->|"🖱️ Go to /reports"| _reports
-    _analytics -.->|"📥 Fetch"| GET__api_v1_analytics_dashboard
-    GET__api_v1_analytics_dashboard -.->|"📖 Read"| _Table__dashboard
-    GET__api_v1_shipments -.->|"📖 Read"| _Table__shipments
-    GET__api_v1_customers -.->|"📖 Read"| _Table__customers
-    POST__api_v1_customers -.->|"📖 Read"| _Table__customers
-    POST__api_v1_customers -.->|"✏️ Write"| _Table__customers
-    _parcels -->|"🖱️ Go to /shipments"| _shipments
-    _parcels -.->|"📥 Fetch"| GET__api_v1_parcels
-    _reports -.->|"📥 Fetch"| GET__api_v1_analytics_reports
-    GET__api_v1_parcels -.->|"📖 Read"| _Table__parcels
-    GET__api_v1_analytics_reports -.->|"📖 Read"| _Table__reports
-
-    %% Styling
-    style _dashboard fill:#e8f5e9
-    style GET__api_v1_analytics_dashboard fill:#e3f2fd,stroke:#2196f3,stroke-width:2px
-    style GET__api_v1_shipments fill:#e3f2fd,stroke:#2196f3,stroke-width:2px
-    style _customers fill:#e3f2fd
-    style GET__api_v1_customers fill:#e3f2fd,stroke:#2196f3,stroke-width:2px
-    style POST__api_v1_customers fill:#e8f5e9,stroke:#4caf50,stroke-width:2px
-    style _shipments fill:#fce4ec
-    style _analytics fill:#fff3e0
-    style _Table__dashboard fill:#fafafa,stroke:#607d8b,stroke-width:2px
-    style _Table__shipments fill:#fafafa,stroke:#607d8b,stroke-width:2px
-    style _Table__customers fill:#fafafa,stroke:#607d8b,stroke-width:2px
-    style _parcels fill:#f3e5f5
-    style GET__api_v1_parcels fill:#e3f2fd,stroke:#2196f3,stroke-width:2px
-    style _reports fill:#e0f2f1
-    style GET__api_v1_analytics_reports fill:#e3f2fd,stroke:#2196f3,stroke-width:2px
-    style _Table__parcels fill:#fafafa,stroke:#607d8b,stroke-width:2px
-    style _Table__reports fill:#fafafa,stroke:#607d8b,stroke-width:2px`);
-      document.getElementById('mermaid-diagram').innerHTML = svg;
-      document.querySelectorAll('.node').forEach(node => {
-        node.style.cursor = 'pointer';
-        node.addEventListener('click', () => showNodeDetails(node.textContent || ''));
-      });
+    // XSS prevention: escape HTML special characters for defense-in-depth
+    function escapeHtml(str) {
+      if (!str) return '';
+      const div = document.createElement('div');
+      div.textContent = str;
+      return div.innerHTML;
     }
     
-    function showNodeDetails(nodeText) {
-      const route = Object.keys(nodeContexts).find(r => nodeText.includes(r.replace(/[^a-zA-Z0-9/]/g, '')));
-      if (!route) return;
-      const ctx = nodeContexts[route];
-      if (!ctx) return;
+    // Example workflow data (replace with actual data or fetch from AGENT.yaml)
+    const workflows = {
+      'calculate-all-in-pricing': {
+        id: 'calculate-all-in-pricing',
+        name: 'Calculate All-In Pricing',
+        description: 'Computes total landed cost including duties and shipping',
+        trigger: {
+          type: 'page',
+          route: '/products/pricing',
+          file: 'src/pages/AllInPricingPage.tsx',
+          action: 'onCalculateClick'
+        },
+        steps: [
+          {
+            order: 1,
+            function: 'validateProduct',
+            label: 'Validate Product',
+            description: 'Check product exists and has HS code',
+            file: 'src/lib/products/validation.ts',
+            reads: [{ table: 'products', columns: ['sku', 'hs_code', 'weight_kg', 'price'] }],
+            returns: { type: 'ValidatedProduct', fields: { productId: 'string', hsCode: 'string', weightKg: 'number', productValue: 'number' } },
+            writes: [],
+            calls: ['lookupHSCode', 'getCarrierRates']
+          },
+          {
+            order: 2,
+            function: 'lookupHSCode',
+            label: 'Lookup HS Classification',
+            description: 'Get tariff codes and duty rates',
+            file: 'src/lib/hs/lookup.ts',
+            receives: ['ValidatedProduct.hsCode'],
+            reads: [
+              { table: 'hs_codes', columns: ['code', 'description', 'duty_rate', 'category'] },
+              { table: 'tariffs', columns: ['rate', 'min_value'] }
+            ],
+            returns: { type: 'HSCodeDetails', fields: { dutyRate: 'number', tariffRate: 'number', category: 'string' } },
+            writes: [],
+            calls: ['calculateDuties']
+          },
+          {
+            order: 3,
+            function: 'getCarrierRates',
+            label: 'Get Carrier Rates',
+            description: 'Fetch shipping costs by zone',
+            file: 'src/lib/carriers/rates.ts',
+            receives: ['ValidatedProduct.weightKg'],
+            reads: [
+              { table: 'carrier_rates', columns: ['zone_id', 'price_per_kg', 'min_charge'] },
+              { table: 'zones', columns: ['country_code', 'region'] }
+            ],
+            returns: { type: 'CarrierQuote[]', fields: { shippingCost: 'number', deliveryDays: 'number' } },
+            writes: [],
+            calls: ['computeAllInPrice']
+          },
+          {
+            order: 4,
+            function: 'calculateDuties',
+            label: 'Calculate Duties',
+            description: 'Apply tariff rules to product value',
+            file: 'src/lib/pricing/duties.ts',
+            receives: ['ValidatedProduct.productValue', 'HSCodeDetails.dutyRate', 'HSCodeDetails.tariffRate'],
+            reads: [{ table: 'tariff_rules', columns: ['threshold', 'percentage', 'flat_fee'] }],
+            returns: { type: 'DutyBreakdown', fields: { dutyAmount: 'number', totalTaxes: 'number' } },
+            writes: [],
+            calls: ['computeAllInPrice']
+          },
+          {
+            order: 5,
+            function: 'computeAllInPrice',
+            label: 'Compute All-In Price',
+            description: 'Sum all costs for final price',
+            file: 'src/lib/pricing/all-in.ts',
+            isCritical: true,
+            receives: ['ValidatedProduct.productValue', 'CarrierQuote.shippingCost', 'DutyBreakdown.totalTaxes'],
+            reads: [],
+            returns: { type: 'AllInPrice', fields: { total: 'number', breakdown: 'object' } },
+            writes: [{ table: 'price_calculations', columns: ['product_id', 'total', 'breakdown', 'calculated_at'] }]
+          }
+        ],
+        impact: {
+          tables_read: ['products', 'hs_codes', 'tariffs', 'carrier_rates', 'zones', 'tariff_rules'],
+          tables_written: ['price_calculations'],
+          columns_read_count: 18,
+          columns_written_count: 4
+        }
+      }
+    };
+
+    let currentWorkflow = workflows['calculate-all-in-pricing'];
+    let currentView = 'user';
+    
+    mermaid.initialize({ 
+      startOnLoad: false, 
+      theme: 'default', 
+      flowchart: { 
+        useMaxWidth: true, 
+        htmlLabels: true, 
+        curve: 'basis' 
+      } 
+    });
+    
+    function generateUserMermaid(workflow) {
+      let lines = ['flowchart TD'];
+      lines.push(`    trigger["🖱️ ${workflow.trigger?.action || 'Start'}"]`);
       
-      let html = `<h2>${route}</h2>`;
-      if (ctx.description) html += `<p style="opacity: 0.7; margin-bottom: 15px;">${ctx.description}</p>`;
-      
-      if (ctx.type === 'page' && ctx.api_routes?.consumes?.length) {
-        html += `<div class="info-section"><h3>🔌 APIs</h3><ul>`;
-        ctx.api_routes.consumes.forEach(api => html += `<li><span class="badge badge-api">${api}</span></li>`);
-        html += `</ul></div>`;
-      }
-      if (ctx.stores?.uses?.length) {
-        html += `<div class="info-section"><h3>🏪 Stores</h3><ul>`;
-        ctx.stores.uses.forEach(s => html += `<li><span class="badge badge-store">${s}</span></li>`);
-        html += `</ul></div>`;
-      }
-      if (ctx.tables?.reads?.length) {
-        html += `<div class="info-section"><h3>📖 Tables Read</h3><ul>`;
-        ctx.tables.reads.forEach(t => html += `<li><span class="badge badge-read">${t}</span></li>`);
-        html += `</ul></div>`;
-      }
-      if (ctx.tables?.writes?.length) {
-        html += `<div class="info-section"><h3>✏️ Tables Written</h3><ul>`;
-        ctx.tables.writes.forEach(t => html += `<li><span class="badge badge-write">${t}</span></li>`);
-        html += `</ul></div>`;
-      }
-      if (ctx.permissions?.requires?.length) {
-        html += `<div class="info-section"><h3>🛡️ Permissions</h3><ul>`;
-        ctx.permissions.requires.forEach(p => html += `<li><span class="badge badge-perm">${p}</span></li>`);
-        html += `</ul></div>`;
+      for (const step of workflow.steps) {
+        const nodeId = `step${step.order}`;
+        const critical = step.isCritical ? '🎯 ' : '';
+        const reads = step.reads.flatMap(r => r.columns.map(c => `${r.table}.${c}`));
+        const readsStr = reads.length > 0 ? `<br/>📖 ${reads.slice(0, 2).join(', ')}${reads.length > 2 ? '...' : ''}` : '';
+        const writes = step.writes.flatMap(w => w.columns.map(c => `${w.table}.${c}`));
+        const writesStr = writes.length > 0 ? `<br/>✏️ ${writes.slice(0, 2).join(', ')}${writes.length > 2 ? '...' : ''}` : '';
+        
+        lines.push(`    ${nodeId}["${critical}<b>Step ${step.order}: ${step.label}</b>${readsStr}${writesStr}"]`);
       }
       
-      document.getElementById('node-details').innerHTML = html;
+      lines.push(`    result["✅ Result"]`);
+      lines.push('');
+      lines.push(`    trigger --> step1`);
+      
+      const sortedSteps = [...workflow.steps].sort((a, b) => a.order - b.order);
+      for (let i = 0; i < sortedSteps.length; i++) {
+        const step = sortedSteps[i];
+        const nodeId = `step${step.order}`;
+        
+        if (step.calls && step.calls.length > 0) {
+          for (const called of step.calls) {
+            const calledStep = workflow.steps.find(s => s.function === called);
+            if (calledStep) {
+              const returnsFields = step.returns?.fields ? Object.keys(step.returns.fields).slice(0, 2).join(', ') : '';
+              lines.push(`    ${nodeId} -->|"${returnsFields}"| step${calledStep.order}`);
+            }
+          }
+        } else if (i < sortedSteps.length - 1) {
+          const nextStep = sortedSteps[i + 1];
+          const returnsFields = step.returns?.fields ? Object.keys(step.returns.fields).slice(0, 2).join(', ') : '';
+          lines.push(`    ${nodeId} -->|"${returnsFields}"| step${nextStep.order}`);
+        }
+      }
+      
+      const lastStep = sortedSteps[sortedSteps.length - 1];
+      lines.push(`    step${lastStep.order} --> result`);
+      lines.push('');
+      
+      for (const step of workflow.steps) {
+        if (step.isCritical) {
+          lines.push(`    style step${step.order} fill:#ff6b6b,stroke:#c92a2a,stroke-width:2px`);
+        }
+      }
+      lines.push(`    style result fill:#2ecc71,stroke:#27ae60`);
+      
+      return lines.join('\n');
+    }
+    
+    function generateAgentMermaid(workflow) {
+      let lines = ['flowchart TD'];
+      lines.push('');
+      
+      const tables = new Set();
+      for (const step of workflow.steps) {
+        for (const read of step.reads) tables.add(read.table);
+        for (const write of step.writes) tables.add(write.table);
+      }
+      
+      lines.push('    subgraph INPUTS["📱 Inputs"]');
+      if (workflow.trigger) {
+        const triggerId = (workflow.trigger.route || 'trigger').replace(/[^a-zA-Z0-9]/g, '_');
+        lines.push(`        ${triggerId}["${workflow.trigger.route || 'Trigger'}<br/><small>${workflow.trigger.file || ''}</small>"]`);
+      }
+      lines.push('    end');
+      lines.push('');
+      
+      lines.push('    subgraph FUNCTIONS["⚙️ Functions"]');
+      for (const step of workflow.steps) {
+        const fnId = step.function.replace(/[^a-zA-Z0-9]/g, '_');
+        const critical = step.isCritical ? '🎯 ' : '';
+        lines.push(`        ${fnId}["${critical}${step.function}()<br/><small>${step.file || ''}</small>"]`);
+      }
+      lines.push('    end');
+      lines.push('');
+      
+      lines.push('    subgraph TABLES["🗄️ Tables"]');
+      for (const table of tables) {
+        lines.push(`        table_${table}["${table}"]`);
+      }
+      lines.push('    end');
+      lines.push('');
+      
+      if (workflow.trigger && workflow.steps.length > 0) {
+        const triggerId = (workflow.trigger.route || 'trigger').replace(/[^a-zA-Z0-9]/g, '_');
+        const firstFnId = workflow.steps[0].function.replace(/[^a-zA-Z0-9]/g, '_');
+        lines.push(`    ${triggerId} --> ${firstFnId}`);
+      }
+      
+      for (const step of workflow.steps) {
+        const fnId = step.function.replace(/[^a-zA-Z0-9]/g, '_');
+        
+        for (const read of step.reads) {
+          lines.push(`    ${fnId} -.->|"📖 ${read.columns.slice(0, 2).join(', ')}"| table_${read.table}`);
+        }
+        
+        for (const write of step.writes) {
+          lines.push(`    ${fnId} -->|"✏️ ${write.columns.slice(0, 2).join(', ')}"| table_${write.table}`);
+        }
+        
+        if (step.calls) {
+          for (const called of step.calls) {
+            const calledId = called.replace(/[^a-zA-Z0-9]/g, '_');
+            lines.push(`    ${fnId} -->|"${step.returns?.type || ''}"| ${calledId}`);
+          }
+        }
+      }
+      
+      lines.push('');
+      for (const step of workflow.steps) {
+        if (step.isCritical) {
+          const fnId = step.function.replace(/[^a-zA-Z0-9]/g, '_');
+          lines.push(`    style ${fnId} fill:#ff6b6b,stroke:#c92a2a,stroke-width:2px`);
+        }
+      }
+      
+      return lines.join('\n');
+    }
+    
+    async function renderDiagram() {
+      const mermaidCode = currentView === 'user' 
+        ? generateUserMermaid(currentWorkflow)
+        : generateAgentMermaid(currentWorkflow);
+        
+      try {
+        const { svg } = await mermaid.render('diagram-' + Date.now(), mermaidCode);
+        // Note: Mermaid SVG is trusted library output, not user input - safe for innerHTML
+        document.getElementById('mermaid-diagram').innerHTML = svg;
+        
+        document.querySelectorAll('.node').forEach(node => {
+          node.style.cursor = 'pointer';
+          node.addEventListener('click', () => {
+            const text = node.textContent || '';
+            const stepMatch = text.match(/Step (\d+)/);
+            if (stepMatch) {
+              showStepDetails(parseInt(stepMatch[1]));
+            }
+          });
+        });
+      } catch (e) {
+        console.error('Mermaid render error:', e);
+      }
+    }
+    
+    function renderStepList() {
+      const container = document.getElementById('step-list');
+      // Use escapeHtml for dynamic content to prevent XSS
+      container.innerHTML = currentWorkflow.steps.map(step => `
+        <div class="step-item ${step.isCritical ? 'critical' : ''}" onclick="showStepDetails(${step.order})">
+          <div class="step-header">
+            <span class="step-number">${step.order}</span>
+            <span class="step-label">${escapeHtml(step.label)}</span>
+          </div>
+          <div class="step-function">${escapeHtml(step.function)}()</div>
+        </div>
+      `).join('');
+    }
+    
+    function showStepDetails(stepOrder) {
+      const step = currentWorkflow.steps.find(s => s.order === stepOrder);
+      if (!step) return;
+      
+      const reads = step.reads.flatMap(r => r.columns.map(c => `${r.table}.${c}`));
+      const writes = step.writes.flatMap(w => w.columns.map(c => `${w.table}.${c}`));
+      const returns = step.returns?.fields ? Object.entries(step.returns.fields).map(([k, v]) => `${k}: ${v}`) : [];
+      
+      // Use escapeHtml for dynamic content to prevent XSS
+      document.getElementById('detail-panel').innerHTML = `
+        <h2>${step.isCritical ? '🎯 ' : ''}${escapeHtml(step.label)}</h2>
+        ${step.description ? `<p style="color: var(--text-muted); margin-bottom: 16px; font-size: 13px;">${escapeHtml(step.description)}</p>` : ''}
+        
+        ${step.receives && step.receives.length > 0 ? `
+        <div class="detail-section">
+          <h3>📥 Receives</h3>
+          <div class="field-list">
+            ${step.receives.map(r => `<span class="field-tag">${escapeHtml(r)}</span>`).join('')}
+          </div>
+        </div>
+        ` : ''}
+        
+        ${reads.length > 0 ? `
+        <div class="detail-section">
+          <h3>📖 Reads</h3>
+          <div class="field-list">
+            ${reads.map(r => `<span class="field-tag read">${escapeHtml(r)}</span>`).join('')}
+          </div>
+        </div>
+        ` : ''}
+        
+        ${returns.length > 0 ? `
+        <div class="detail-section">
+          <h3>📤 Returns: ${escapeHtml(step.returns.type)}</h3>
+          <div class="field-list">
+            ${returns.map(r => `<span class="field-tag return">${escapeHtml(r)}</span>`).join('')}
+          </div>
+        </div>
+        ` : ''}
+        
+        ${writes.length > 0 ? `
+        <div class="detail-section">
+          <h3>✏️ Writes</h3>
+          <div class="field-list">
+            ${writes.map(w => `<span class="field-tag write">${escapeHtml(w)}</span>`).join('')}
+          </div>
+        </div>
+        ` : ''}
+        
+        <div class="detail-section">
+          <h3>📁 File</h3>
+          <code style="font-size: 11px; color: var(--text-muted);">${escapeHtml(step.file || 'Unknown')}</code>
+        </div>
+      `;
+    }
+    
+    function renderImpactSummary() {
+      const impact = currentWorkflow.impact;
+      document.getElementById('impact-summary').innerHTML = `
+        <div class="impact-row">
+          <span>Tables Read</span>
+          <span>${impact.tables_read.length}</span>
+        </div>
+        <div class="impact-row">
+          <span>Tables Written</span>
+          <span>${impact.tables_written.length}</span>
+        </div>
+        <div class="impact-row">
+          <span>Columns Read</span>
+          <span>${impact.columns_read_count}</span>
+        </div>
+        <div class="impact-row">
+          <span>Columns Written</span>
+          <span>${impact.columns_written_count}</span>
+        </div>
+        <div class="impact-row" style="margin-top: 12px; padding-top: 12px; border-top: 1px solid rgba(255,255,255,0.1);">
+          <span>Risk Level</span>
+          <span class="risk-badge risk-${getRiskLevel(impact)}">
+            ${getRiskLevel(impact)}
+          </span>
+        </div>
+      `;
+    }
+    
+    function getRiskLevel(impact) {
+      const total = impact.columns_read_count + impact.columns_written_count;
+      if (total >= 30) return 'critical';
+      if (total >= 20) return 'high';
+      if (total >= 10) return 'medium';
+      return 'low';
+    }
+    
+    function setView(view) {
+      currentView = view;
+      document.getElementById('btn-user').classList.toggle('active', view === 'user');
+      document.getElementById('btn-agent').classList.toggle('active', view === 'agent');
+      renderDiagram();
+    }
+    
+    function loadWorkflow(id) {
+      currentWorkflow = workflows[id];
+      renderDiagram();
+      renderStepList();
+      renderImpactSummary();
     }
     
     function exportPNG() {
       const svg = document.querySelector('#mermaid-diagram svg');
+      if (!svg) return;
+      
       const svgData = new XMLSerializer().serializeToString(svg);
       const canvas = document.createElement('canvas');
       const ctx = canvas.getContext('2d');
       const img = new Image();
+      
       img.onload = () => {
-        canvas.width = img.width * 2; canvas.height = img.height * 2;
-        ctx.fillStyle = 'white'; ctx.fillRect(0, 0, canvas.width, canvas.height);
+        canvas.width = img.width * 2;
+        canvas.height = img.height * 2;
+        ctx.fillStyle = 'white';
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
         ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-        const a = document.createElement('a'); a.download = 'workflow.png';
-        a.href = canvas.toDataURL('image/png'); a.click();
+        
+        const a = document.createElement('a');
+        a.download = `${currentWorkflow.id}-workflow.png`;
+        a.href = canvas.toDataURL('image/png');
+        a.click();
       };
+      
       img.src = 'data:image/svg+xml;base64,' + btoa(unescape(encodeURIComponent(svgData)));
     }
     
     function exportSVG() {
       const svg = document.querySelector('#mermaid-diagram svg');
+      if (!svg) return;
+      
       const svgData = new XMLSerializer().serializeToString(svg);
       const blob = new Blob([svgData], { type: 'image/svg+xml' });
-      const a = document.createElement('a'); a.download = 'workflow.svg';
-      a.href = URL.createObjectURL(blob); a.click();
+      
+      const a = document.createElement('a');
+      a.download = `${currentWorkflow.id}-workflow.svg`;
+      a.href = URL.createObjectURL(blob);
+      a.click();
     }
     
+    // Initialize
     renderDiagram();
+    renderStepList();
+    renderImpactSummary();
   </script>
 </body>
 </html>

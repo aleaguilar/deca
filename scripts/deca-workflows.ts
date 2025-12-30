@@ -64,6 +64,25 @@ interface WorkflowGraph {
   startRoute: string;
 }
 
+// ============================================================================
+// SECURITY UTILITIES
+// ============================================================================
+
+/**
+ * Escape HTML special characters to prevent XSS in generated HTML.
+ * Used for defense-in-depth when inserting dynamic content.
+ */
+function escapeHtml(str: string): string {
+  const htmlEscapes: Record<string, string> = {
+    '&': '&amp;',
+    '<': '&lt;',
+    '>': '&gt;',
+    '"': '&quot;',
+    "'": '&#39;'
+  };
+  return str.replace(/[&<>"']/g, char => htmlEscapes[char]);
+}
+
 // CODEBASE_INDEX.yaml structure
 interface CodebaseIndex {
   meta?: {
@@ -853,10 +872,18 @@ function generateHtmlExplorer(graph: WorkflowGraph, index: CodebaseIndex): strin
   <script>
     const nodeContexts = ${JSON.stringify(Object.fromEntries(graph.nodes))};
     
+    // XSS prevention: escape HTML special characters
+    function escapeHtml(str) {
+      const div = document.createElement('div');
+      div.textContent = str;
+      return div.innerHTML;
+    }
+    
     mermaid.initialize({ startOnLoad: false, theme: 'default', flowchart: { useMaxWidth: true, htmlLabels: true, curve: 'basis' } });
     
     async function renderDiagram() {
       const { svg } = await mermaid.render('diagram', \`${mermaidCode.replace(/`/g, '\\`')}\`);
+      // Note: Mermaid SVG is trusted output from the library, not user input
       document.getElementById('mermaid-diagram').innerHTML = svg;
       document.querySelectorAll('.node').forEach(node => {
         node.style.cursor = 'pointer';
@@ -870,32 +897,33 @@ function generateHtmlExplorer(graph: WorkflowGraph, index: CodebaseIndex): strin
       const ctx = nodeContexts[route];
       if (!ctx) return;
       
-      let html = \`<h2>\${route}</h2>\`;
-      if (ctx.description) html += \`<p style="opacity: 0.7; margin-bottom: 15px;">\${ctx.description}</p>\`;
+      // Use escapeHtml for all dynamic content to prevent XSS
+      let html = \`<h2>\${escapeHtml(route)}</h2>\`;
+      if (ctx.description) html += \`<p style="opacity: 0.7; margin-bottom: 15px;">\${escapeHtml(ctx.description)}</p>\`;
       
       if (ctx.type === 'page' && ctx.api_routes?.consumes?.length) {
         html += \`<div class="info-section"><h3>🔌 APIs</h3><ul>\`;
-        ctx.api_routes.consumes.forEach(api => html += \`<li><span class="badge badge-api">\${api}</span></li>\`);
+        ctx.api_routes.consumes.forEach(api => html += \`<li><span class="badge badge-api">\${escapeHtml(api)}</span></li>\`);
         html += \`</ul></div>\`;
       }
       if (ctx.stores?.uses?.length) {
         html += \`<div class="info-section"><h3>🏪 Stores</h3><ul>\`;
-        ctx.stores.uses.forEach(s => html += \`<li><span class="badge badge-store">\${s}</span></li>\`);
+        ctx.stores.uses.forEach(s => html += \`<li><span class="badge badge-store">\${escapeHtml(s)}</span></li>\`);
         html += \`</ul></div>\`;
       }
       if (ctx.tables?.reads?.length) {
         html += \`<div class="info-section"><h3>📖 Tables Read</h3><ul>\`;
-        ctx.tables.reads.forEach(t => html += \`<li><span class="badge badge-read">\${t}</span></li>\`);
+        ctx.tables.reads.forEach(t => html += \`<li><span class="badge badge-read">\${escapeHtml(t)}</span></li>\`);
         html += \`</ul></div>\`;
       }
       if (ctx.tables?.writes?.length) {
         html += \`<div class="info-section"><h3>✏️ Tables Written</h3><ul>\`;
-        ctx.tables.writes.forEach(t => html += \`<li><span class="badge badge-write">\${t}</span></li>\`);
+        ctx.tables.writes.forEach(t => html += \`<li><span class="badge badge-write">\${escapeHtml(t)}</span></li>\`);
         html += \`</ul></div>\`;
       }
       if (ctx.permissions?.requires?.length) {
         html += \`<div class="info-section"><h3>🛡️ Permissions</h3><ul>\`;
-        ctx.permissions.requires.forEach(p => html += \`<li><span class="badge badge-perm">\${p}</span></li>\`);
+        ctx.permissions.requires.forEach(p => html += \`<li><span class="badge badge-perm">\${escapeHtml(p)}</span></li>\`);
         html += \`</ul></div>\`;
       }
       
