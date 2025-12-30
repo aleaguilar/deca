@@ -45550,7 +45550,2396 @@ The user is encountering a Git lock file error. This happens when a previous Git
 
 ---
 
+## Git Lock File Error
 
+A previous Git process left behind a lock file. Easy fix:
+
+### Solution
+
+Run this command to remove the stale lock file:
+
+```bash
+rm -f "/Users/alejandroaaguilarp/Library/Mobile Documents/com~apple~CloudDocs/Projects/accounting-based-coding/.git/refs/remotes/origin/main.lock"
+```
+
+Then retry:
+
+```bash
+git pull --tags origin main
+```
+
+### Why This Happened
+
+- A previous `git` command was interrupted (crash, closed terminal, etc.)
+- Git creates `.lock` files to prevent concurrent operations
+- The lock file wasn't cleaned up properly
+
+### If It Happens Again
+
+You can also clean all stale lock files at once:
+
+```bash
+find .git -name "*.lock" -delete
+```
+
+You'll need to switch to **Agent mode** or run these commands in your terminal to fix this.
+
+---
+
+_**User (2025-12-29 20:08Z)**_
+
+You run those commadns
+
+---
+
+_**Agent (model claude-4.5-opus-high-thinking, mode Agent)**_
+
+<think><details><summary>Thought Process</summary>
+The user wants me to run the commands to fix the Git lock file issue.</details></think>
+
+---
+
+<tool-use data-tool-type="shell" data-tool-name="run_terminal_cmd">
+<details><summary>Tool use: **run_terminal_cmd** • Run command: rm -f "/Users/alejandroaaguilarp/Library/Mobile Documents/com~apple~CloudDocs/Projects/accounting-based-coding/.git/refs/remotes/origin/main.lock"</summary>
+
+```bash
+rm -f "/Users/alejandroaaguilarp/Library/Mobile Documents/com~apple~CloudDocs/Projects/accounting-based-coding/.git/refs/remotes/origin/main.lock"
+```
+</details>
+</tool-use>
+
+---
+
+<think><details><summary>Thought Process</summary>
+Lock file removed. Now let me try pulling again:</details></think>
+
+---
+
+<tool-use data-tool-type="shell" data-tool-name="run_terminal_cmd">
+<details><summary>Tool use: **run_terminal_cmd** • Run command: cd "/Users/alejandroaaguilarp/Library/Mobile Documents/com~apple~CloudDocs/Projects/accounting-based-coding" && git pull --tags origin main</summary>
+
+```bash
+cd "/Users/alejandroaaguilarp/Library/Mobile Documents/com~apple~CloudDocs/Projects/accounting-based-coding" && git pull --tags origin main
+```
+
+```
+From https://github.com/aleaguilar/accounting-based-coding
+ * branch            main       -&gt; FETCH_HEAD
+   a9b340c..996264b  main       -&gt; origin/main
+Already up to date.
+
+```
+</details>
+</tool-use>
+
+---
+
+<think><details><summary>Thought Process</summary>
+Fixed! The pull succeeded.</details></think>
+
+---
+
+Fixed! ✅
+
+The lock file was removed and `git pull` succeeded. You're now up to date with origin.
+
+You can now sync your changes (push the 5 commits) whenever you're ready.
+
+---
+
+_**User (2025-12-29 20:08Z)**_
+
+Add DECA v0.8.0 Feature Plan to task master as a new tag ID and create a marketing tag ID and add the pricing plan and a marketing release plan task
+
+---
+
+_**Agent (model claude-4.5-opus-high-thinking, mode Agent)**_
+
+<think><details><summary>Thought Process</summary>
+The user wants me to:
+1. Create a new tag "v0.8.0" in Taskmaster with the feature plan tasks
+2. Create a "marketing" tag with pricing and marketing release plan tasks
+
+Let me use Taskmaster to add these tasks.</details></think>
+
+---
+
+<tool-use data-tool-type="mcp" data-tool-name="mcp_task-master-ai_get_tasks">
+<details>
+          <summary>Tool use: **mcp_task-master-ai_get_tasks**</summary>
+      
+*Called tool*: task-master-ai - get_tasks: Get all tasks from Task Master, optionally filtering by status and including subtasks.
+
+*Parameters*:
+  * projectRoot: /Users/alejandroaaguilarp/Library/Mobile Documents/com~apple~CloudDocs/Projects/accounting-based-coding
+
+*Result*:
+{
+  "data": {
+    "tasks": [
+      {
+        "id": "1",
+        "title": "Fix Critical Command Injection Vulnerabilities",
+        "description": "Replace all execSync calls with user input using array arguments instead of shell strings to prevent command injection attacks",
+        "status": "done",
+        "priority": "high",
+        "dependencies": [],
+        "details": "Replace execSync(`git commit -m \"${message}\"`) with spawnSync('git', ['commit', '-m', message], { shell: false }). Apply this pattern to all 22 instances of command injection vulnerabilities found in test files, CLI, DecaEngine, and other modules. Use child_process.spawnSync with array arguments to safely pass user input to system commands.",
+        "testStrategy": "Create unit tests that attempt command injection with malicious input like `; rm -rf /` and verify the commands are safely escaped. Test all affected functions with edge cases including special characters, quotes, and shell metacharacters.",
+        "subtasks": [
+          {
+            "id": "1",
+            "title": "Fix command injection in installation-scenarios.test.ts",
+            "description": "Replace execSync calls with user input in installation-scenarios.test.ts at line 56",
+            "dependencies": [],
+            "details": "Replace execSync(`git commit -m \"${message}\"`) with spawnSync('git', ['commit', '-m', message], { shell: false }) in installation-scenarios.test.ts at line 56. Import child_process.spawnSync and update any related error handling to work with the new API.",
+            "status": "done",
+            "testStrategy": "Create unit tests that attempt command injection with malicious input like `; rm -rf /` and verify the commands are safely escaped. Test with special characters, quotes, and shell metacharacters.",
+            "parentId": "undefined",
+            "updatedAt": "2025-12-29T20:47:00.842Z"
+          },
+          {
+            "id": "2",
+            "title": "Fix command injection in sandbox-mode.test.ts",
+            "description": "Replace execSync calls with user input in sandbox-mode.test.ts at line 41",
+            "dependencies": [],
+            "details": "Replace execSync(`git commit -m \"${message}\"`) with spawnSync('git', ['commit', '-m', message], { shell: false }) in sandbox-mode.test.ts at line 41. Import child_process.spawnSync and update any related error handling to work with the new API.",
+            "status": "done",
+            "testStrategy": "Test the sandbox mode functionality with malicious input to ensure command injection is prevented. Verify that legitimate commands still execute correctly in sandbox mode.",
+            "parentId": "undefined",
+            "updatedAt": "2025-12-29T20:47:01.533Z"
+          },
+          {
+            "id": "3",
+            "title": "Fix command injection vulnerabilities in DecaEngine.ts",
+            "description": "Replace all execSync calls with user input in DecaEngine.ts using array arguments",
+            "dependencies": [],
+            "details": "Identify and replace all execSync calls in DecaEngine.ts that use string interpolation or concatenation with user input. Replace with spawnSync using array arguments pattern. Update imports to include child_process.spawnSync and modify error handling for the new API.",
+            "status": "done",
+            "testStrategy": "Test DecaEngine functionality with various input scenarios including edge cases with special characters. Verify that all engine operations work correctly with the new secure command execution.",
+            "parentId": "undefined",
+            "updatedAt": "2025-12-29T20:47:37.503Z"
+          },
+          {
+            "id": "4",
+            "title": "Fix command injection vulnerabilities in cli.ts",
+            "description": "Replace all execSync calls with user input in cli.ts using array arguments",
+            "dependencies": [],
+            "details": "Identify and replace all execSync calls in cli.ts that use string interpolation or concatenation with user input. Replace with spawnSync using array arguments pattern. Update CLI command handling to use the secure execution method and maintain proper exit codes.",
+            "status": "done",
+            "testStrategy": "Test CLI commands with malicious input to ensure command injection is prevented. Verify that all CLI functionality continues to work correctly and exit codes are properly handled.",
+            "parentId": "undefined",
+            "updatedAt": "2025-12-29T20:48:22.900Z"
+          },
+          {
+            "id": "5",
+            "title": "Fix command injection in deca-workflow.ts and scripts",
+            "description": "Replace execSync calls with user input in deca-workflow.ts and remaining script files",
+            "dependencies": [
+              1,
+              2,
+              3,
+              4
+            ],
+            "details": "Replace all remaining execSync calls with user input in deca-workflow.ts and any script files. Use spawnSync with array arguments pattern consistently. Ensure all 22 identified instances are addressed and create a final verification to confirm no vulnerable patterns remain.",
+            "status": "done",
+            "testStrategy": "Perform comprehensive testing across all workflow scenarios with malicious input. Run a final security audit to verify all command injection vulnerabilities have been resolved and no new ones were introduced.",
+            "parentId": "undefined",
+            "updatedAt": "2025-12-29T20:50:57.003Z"
+          }
+        ],
+        "updatedAt": "2025-12-29T20:50:57.003Z"
+      },
+      {
+        "id": "2",
+        "title": "Eliminate eval() and Function Constructor Usage",
+        "description": "Remove all instances of eval() and new Function() calls to prevent arbitrary code execution vulnerabilities",
+        "status": "done",
+        "priority": "high",
+        "dependencies": [],
+        "details": "Replace eval() usage with JSON.parse() for JSON data, use math expression parser libraries for mathematical expressions, and implement safer alternatives for dynamic code generation. Remove the 13 instances found in security tests, DecaEngine, and audit rules. For legitimate dynamic functionality, use sandboxed interpreters or predefined function mappings.",
+        "testStrategy": "Verify that all eval() calls are removed by running static analysis. Test JSON parsing with malformed input to ensure proper error handling. Create tests that verify mathematical expressions work correctly with the new parser library.",
+        "subtasks": [
+          {
+            "id": "1",
+            "title": "Fix eval() usage in security.test.ts",
+            "description": "Remove all eval() calls from security.test.ts file and replace with safer alternatives",
+            "dependencies": [],
+            "details": "Replace eval() calls on lines 175, 177, 181, 184, and 186 in security.test.ts. Use JSON.parse() for JSON data parsing and implement proper test assertions without dynamic code execution. Ensure all test cases continue to work with the safer alternatives.",
+            "status": "done",
+            "testStrategy": "Run the security test suite to verify all tests pass after removing eval() calls. Add specific tests to ensure the replaced functionality works correctly.",
+            "parentId": "undefined",
+            "updatedAt": "2025-12-29T20:54:03.119Z"
+          },
+          {
+            "id": "2",
+            "title": "Fix eval() and Function constructor usage in owasp-patterns.ts",
+            "description": "Remove eval() and new Function() calls from owasp-patterns.ts and implement secure alternatives",
+            "dependencies": [],
+            "details": "Replace eval() and Function constructor calls on lines 340, 345, and 353 in owasp-patterns.ts. Implement predefined function mappings or use a sandboxed interpreter for legitimate dynamic functionality. Ensure OWASP pattern detection continues to work without arbitrary code execution.",
+            "status": "done",
+            "testStrategy": "Test OWASP pattern detection functionality to ensure it works correctly after removing eval() calls. Verify no false positives or negatives are introduced.",
+            "parentId": "undefined",
+            "updatedAt": "2025-12-29T20:54:03.629Z"
+          },
+          {
+            "id": "3",
+            "title": "Refactor eval() usage in DecaEngine.ts",
+            "description": "Remove eval() and Function constructor calls from DecaEngine.ts and implement safer code execution methods",
+            "dependencies": [],
+            "details": "Identify and replace all eval() and new Function() calls in DecaEngine.ts. Implement a math expression parser library for mathematical expressions and use JSON.parse() for JSON data. Create a secure code execution framework using predefined function mappings or sandboxed interpreters for legitimate dynamic functionality.",
+            "status": "done",
+            "testStrategy": "Run comprehensive tests on DecaEngine functionality to ensure all features work correctly after removing eval() calls. Test mathematical expression parsing and JSON handling with various inputs.",
+            "parentId": "undefined",
+            "updatedAt": "2025-12-29T20:54:04.041Z"
+          },
+          {
+            "id": "4",
+            "title": "Implement math expression parser library integration",
+            "description": "Integrate a secure math expression parser library to replace eval() usage for mathematical expressions",
+            "dependencies": [
+              1,
+              2,
+              3
+            ],
+            "details": "Research and integrate a secure math expression parser library (such as expr-eval or mathjs) to handle mathematical expressions safely. Configure the library with appropriate security settings to prevent code injection. Update all code that previously used eval() for math expressions to use the new parser.",
+            "status": "cancelled",
+            "testStrategy": "Test the math expression parser with various mathematical expressions including edge cases and malicious inputs. Verify performance is acceptable and no security vulnerabilities are introduced.",
+            "parentId": "undefined",
+            "updatedAt": "2025-12-29T20:54:04.519Z"
+          },
+          {
+            "id": "5",
+            "title": "Validate complete removal of eval() and Function constructor usage",
+            "description": "Perform comprehensive validation to ensure all eval() and Function constructor calls have been eliminated",
+            "dependencies": [
+              1,
+              2,
+              3,
+              4
+            ],
+            "details": "Run static analysis tools to scan the entire codebase and verify no eval() or new Function() calls remain. Update security audit rules to detect any future introduction of these dangerous patterns. Create documentation explaining the safer alternatives implemented and guidelines for developers to avoid reintroducing these vulnerabilities.",
+            "status": "done",
+            "testStrategy": "Use static analysis tools like ESLint with security rules to verify no eval() or Function constructor usage remains. Run the complete test suite to ensure all functionality works correctly after the changes.",
+            "parentId": "undefined",
+            "updatedAt": "2025-12-29T20:54:04.860Z"
+          }
+        ],
+        "updatedAt": "2025-12-29T20:54:05.583Z"
+      },
+      {
+        "id": "3",
+        "title": "Replace Weak Cryptographic Hash Algorithms",
+        "description": "Update all MD5 and SHA1 hash usage to SHA-256 or stronger algorithms",
+        "status": "done",
+        "priority": "high",
+        "dependencies": [],
+        "details": "Replace crypto.createHash('md5') and crypto.createHash('sha1') with crypto.createHash('sha256') or crypto.createHash('sha512'). Update the OWASP patterns detection rules and any hash generation utilities. Ensure backward compatibility by providing migration utilities if hash values are stored.",
+        "testStrategy": "Test hash generation with known inputs and verify SHA-256/SHA-512 output. Create migration tests to ensure existing hash-dependent functionality continues to work. Verify performance impact is acceptable for the application's use case.",
+        "subtasks": [],
+        "updatedAt": "2025-12-29T20:57:55.333Z"
+      },
+      {
+        "id": "4",
+        "title": "Sanitize HTML Content and Fix XSS Vulnerabilities",
+        "description": "Implement proper HTML sanitization for all dangerouslySetInnerHTML and innerHTML usage",
+        "status": "done",
+        "priority": "high",
+        "dependencies": [],
+        "details": "Install and configure DOMPurify library. Replace direct innerHTML assignments with sanitized content: element.innerHTML = DOMPurify.sanitize(html). For the 4 instances found, ensure all user-generated content is properly sanitized before rendering. Consider using textContent for plain text where HTML is not needed.",
+        "testStrategy": "Test with malicious XSS payloads like <script>alert('xss')</script> and verify they are properly sanitized. Create automated tests that validate all HTML content is sanitized before rendering. Test edge cases with complex HTML structures and nested scripts.",
+        "subtasks": [
+          {
+            "id": "1",
+            "title": "Install and configure DOMPurify library",
+            "description": "Set up DOMPurify as a dependency and configure it for HTML sanitization across the project",
+            "dependencies": [],
+            "details": "Install DOMPurify via npm/yarn and create a centralized sanitization utility module. Configure DOMPurify with appropriate settings for the project's HTML sanitization needs, including allowed tags and attributes.",
+            "status": "done",
+            "testStrategy": "Test DOMPurify installation and basic sanitization functionality with sample HTML content",
+            "parentId": "undefined",
+            "updatedAt": "2025-12-29T21:03:36.278Z"
+          },
+          {
+            "id": "2",
+            "title": "Sanitize HTML in owasp-patterns.ts line 292",
+            "description": "Replace direct innerHTML assignment with DOMPurify sanitization at line 292 in owasp-patterns.ts",
+            "dependencies": [
+              1
+            ],
+            "details": "Locate the innerHTML usage at line 292 in owasp-patterns.ts and replace it with DOMPurify.sanitize(). Ensure the sanitized content maintains the intended functionality while preventing XSS attacks.",
+            "status": "cancelled",
+            "testStrategy": "Test with XSS payloads like <script>alert('xss')</script> to verify proper sanitization",
+            "parentId": "undefined",
+            "updatedAt": "2025-12-29T21:03:37.169Z"
+          },
+          {
+            "id": "3",
+            "title": "Sanitize HTML in owasp-patterns.ts line 300",
+            "description": "Replace direct innerHTML assignment with DOMPurify sanitization at line 300 in owasp-patterns.ts",
+            "dependencies": [
+              1
+            ],
+            "details": "Locate the innerHTML usage at line 300 in owasp-patterns.ts and replace it with DOMPurify.sanitize(). Ensure the sanitized content maintains the intended functionality while preventing XSS attacks.",
+            "status": "cancelled",
+            "testStrategy": "Test with malicious HTML content and verify it's properly sanitized without breaking functionality",
+            "parentId": "undefined",
+            "updatedAt": "2025-12-29T21:03:37.860Z"
+          },
+          {
+            "id": "4",
+            "title": "Sanitize HTML in extension.ts webview innerHTML",
+            "description": "Replace innerHTML usage in webview components within extension.ts with proper HTML sanitization",
+            "dependencies": [
+              1
+            ],
+            "details": "Identify and replace all innerHTML assignments in webview components within extension.ts. Use DOMPurify.sanitize() for HTML content or consider textContent for plain text where HTML is not needed.",
+            "status": "done",
+            "testStrategy": "Test webview rendering with various HTML content including potential XSS vectors to ensure proper sanitization",
+            "parentId": "undefined",
+            "updatedAt": "2025-12-29T21:03:38.666Z"
+          },
+          {
+            "id": "5",
+            "title": "Create comprehensive XSS testing and validation",
+            "description": "Implement automated tests to validate all HTML sanitization implementations and test edge cases",
+            "dependencies": [
+              2,
+              3,
+              4
+            ],
+            "details": "Create test suites that validate all sanitized HTML content across the application. Test with complex XSS payloads, nested scripts, and edge cases with complex HTML structures. Ensure all user-generated content paths are covered.",
+            "status": "done",
+            "testStrategy": "Automated tests with comprehensive XSS payload library including script tags, event handlers, and encoded attacks",
+            "parentId": "undefined",
+            "updatedAt": "2025-12-29T21:03:39.385Z"
+          }
+        ],
+        "updatedAt": "2025-12-29T21:03:40.205Z"
+      },
+      {
+        "id": "5",
+        "title": "Fix SQL Injection Vulnerabilities",
+        "description": "Replace all string concatenation and template literal SQL queries with parameterized queries",
+        "status": "done",
+        "priority": "high",
+        "dependencies": [],
+        "details": "Replace template literal SQL queries like `SELECT * FROM users WHERE id = ${userId}` with parameterized queries using placeholders ($1, $2, ? depending on database driver). For Prisma, use Prisma.sql tagged templates. Implement table name whitelisting for dynamic table names that cannot be parameterized.",
+        "testStrategy": "Test with SQL injection payloads like '; DROP TABLE users; -- and verify they are safely parameterized. Create integration tests with actual database connections to ensure queries execute correctly. Test edge cases with special characters and Unicode in user input.",
+        "subtasks": [
+          {
+            "id": "1",
+            "title": "Fix SQL injection vulnerabilities in sql-injection.ts",
+            "description": "Replace template literal SQL queries with parameterized queries in sql-injection.ts file",
+            "dependencies": [],
+            "details": "Identify and replace all template literal SQL queries like `SELECT * FROM users WHERE id = ${userId}` with parameterized queries using placeholders ($1, $2, ? depending on database driver). Review each SQL query in the file and convert string interpolation to safe parameter binding.",
+            "status": "cancelled",
+            "testStrategy": "Test with SQL injection payloads like '; DROP TABLE users; -- and verify they are safely parameterized. Create unit tests for each converted query.",
+            "parentId": "undefined",
+            "updatedAt": "2025-12-29T21:06:49.498Z"
+          },
+          {
+            "id": "2",
+            "title": "Fix dynamic table name vulnerabilities in deca-workflow.ts",
+            "description": "Implement table name whitelisting for dynamic table names in deca-workflow.ts",
+            "dependencies": [],
+            "details": "Create a whitelist of allowed table names and validate dynamic table names against this whitelist before using them in SQL queries. Replace any dynamic table name construction with safe validation and whitelisting approach since table names cannot be parameterized.",
+            "status": "cancelled",
+            "testStrategy": "Test with malicious table names and verify they are rejected by the whitelist. Ensure legitimate table names work correctly.",
+            "parentId": "undefined",
+            "updatedAt": "2025-12-29T21:06:50.132Z"
+          },
+          {
+            "id": "3",
+            "title": "Implement Prisma.sql tagged templates for Prisma queries",
+            "description": "Convert existing Prisma raw queries to use Prisma.sql tagged templates",
+            "dependencies": [
+              1,
+              2
+            ],
+            "details": "Replace any raw SQL queries in Prisma with Prisma.sql tagged templates for safe parameterization. Update import statements to include Prisma.sql and convert existing raw query calls to use the tagged template syntax for proper SQL injection protection.",
+            "status": "cancelled",
+            "testStrategy": "Test Prisma queries with injection payloads and verify they are safely handled by tagged templates. Ensure query functionality remains intact.",
+            "parentId": "undefined",
+            "updatedAt": "2025-12-29T21:06:51.141Z"
+          },
+          {
+            "id": "4",
+            "title": "Create comprehensive SQL injection test suite",
+            "description": "Develop integration tests with actual database connections to verify SQL injection fixes",
+            "dependencies": [
+              1,
+              2,
+              3
+            ],
+            "details": "Create integration tests that connect to a test database and attempt various SQL injection attacks on all fixed queries. Include tests for special characters, Unicode input, and edge cases. Verify that legitimate queries still work correctly while malicious input is safely handled.",
+            "status": "cancelled",
+            "testStrategy": "Run tests with actual database connections using various SQL injection payloads including union attacks, blind injection, and time-based attacks.",
+            "parentId": "undefined",
+            "updatedAt": "2025-12-29T21:06:51.792Z"
+          },
+          {
+            "id": "5",
+            "title": "Validate and document SQL injection fixes",
+            "description": "Perform final validation of all SQL injection fixes and update documentation",
+            "dependencies": [
+              1,
+              2,
+              3,
+              4
+            ],
+            "details": "Review all modified files to ensure no SQL injection vulnerabilities remain. Run static analysis tools to detect any missed vulnerabilities. Update code documentation to reflect the new parameterized query patterns and create developer guidelines for writing secure SQL queries.",
+            "status": "cancelled",
+            "testStrategy": "Use automated security scanning tools to verify no SQL injection vulnerabilities remain. Perform manual code review of all changes.",
+            "parentId": "undefined",
+            "updatedAt": "2025-12-29T21:06:52.409Z"
+          }
+        ],
+        "updatedAt": "2025-12-29T21:06:53.245Z"
+      },
+      {
+        "id": "6",
+        "title": "Implement Comprehensive Security Audit Framework",
+        "description": "Enhance the existing DECA audit system to automatically detect and prevent the identified security vulnerabilities",
+        "status": "done",
+        "priority": "high",
+        "dependencies": [
+          "1",
+          "2",
+          "3",
+          "4",
+          "5"
+        ],
+        "details": "Extend the audit rules in deca-extension/src/audit/rules/ to include more comprehensive security checks. Add automated detection for the fixed vulnerabilities to prevent regression. Implement severity scoring and integrate with CI/CD pipelines. Add custom rules for project-specific security requirements.",
+        "testStrategy": "Test the audit framework against known vulnerable code samples and verify all issues are detected. Create false positive tests to ensure legitimate code patterns are not flagged. Benchmark performance impact on large codebases.",
+        "subtasks": [],
+        "updatedAt": "2025-12-29T21:10:32.254Z"
+      },
+      {
+        "id": "7",
+        "title": "Refactor Large Files and Functions",
+        "description": "Break down oversized files and functions to improve maintainability and reduce complexity",
+        "status": "done",
+        "priority": "medium",
+        "dependencies": [],
+        "details": "Split large files like DecaEngine.ts (4494 lines) and cli.ts (1390 lines) into focused modules. Extract large functions like main() (181 lines) and activate() (305 lines) into smaller, single-responsibility functions. Create utility modules for shared functionality and establish clear module boundaries.",
+        "testStrategy": "Ensure all functionality remains intact after refactoring through comprehensive integration tests. Verify module dependencies are properly managed and circular dependencies are avoided. Test that the refactored code maintains the same API surface.",
+        "subtasks": [
+          {
+            "id": "1",
+            "title": "Refactor DecaEngine.ts into focused modules",
+            "description": "Split the massive DecaEngine.ts file (4494 lines) into smaller, focused modules based on functionality",
+            "dependencies": [],
+            "details": "Break down DecaEngine.ts into separate modules: core engine logic, configuration management, workflow processing, error handling, and utility functions. Create clear interfaces between modules and establish proper dependency injection patterns. Each module should have a single responsibility and be under 500 lines.",
+            "status": "done",
+            "testStrategy": "Create comprehensive integration tests to verify all DecaEngine functionality remains intact. Test module boundaries and ensure proper dependency injection. Verify API compatibility is maintained.",
+            "parentId": "undefined",
+            "updatedAt": "2025-12-29T23:16:40.354Z"
+          },
+          {
+            "id": "2",
+            "title": "Refactor cli.ts into command-specific modules",
+            "description": "Split the large cli.ts file (1390 lines) into separate command modules and shared utilities",
+            "dependencies": [],
+            "details": "Extract each CLI command into its own module (init, scan, analyze, report, etc.). Create a shared utilities module for common CLI functions. Implement a command registry pattern to manage command loading. Split argument parsing and validation into separate modules.",
+            "status": "done",
+            "testStrategy": "Test each CLI command independently to ensure functionality is preserved. Verify command registration and argument parsing works correctly. Test CLI help system and error handling.",
+            "parentId": "undefined",
+            "updatedAt": "2025-12-29T23:16:40.901Z"
+          },
+          {
+            "id": "3",
+            "title": "Refactor deca-workflow.ts into workflow components",
+            "description": "Break down deca-workflow.ts (1487 lines) into smaller workflow-specific modules",
+            "dependencies": [],
+            "details": "Split workflow file into separate modules: workflow definition, execution engine, step processors, state management, and workflow utilities. Create interfaces for workflow steps and implement a plugin architecture for extensibility. Each workflow component should be independently testable.",
+            "status": "cancelled",
+            "testStrategy": "Test workflow execution with various configurations to ensure all steps work correctly. Verify state management and step transitions. Test workflow error handling and recovery mechanisms.",
+            "parentId": "undefined",
+            "updatedAt": "2025-12-29T23:16:41.672Z"
+          },
+          {
+            "id": "4",
+            "title": "Refactor extension.ts into VS Code extension modules",
+            "description": "Split extension.ts (589 lines) into focused VS Code extension modules",
+            "dependencies": [],
+            "details": "Extract VS Code extension functionality into separate modules: command handlers, status bar management, configuration handling, and extension lifecycle. Create a main extension controller that coordinates between modules. Implement proper event handling and cleanup.",
+            "status": "cancelled",
+            "testStrategy": "Test VS Code extension activation and deactivation. Verify all commands work correctly and status bar updates properly. Test configuration changes and extension lifecycle events.",
+            "parentId": "undefined",
+            "updatedAt": "2025-12-29T23:16:42.475Z"
+          },
+          {
+            "id": "5",
+            "title": "Extract large functions into smaller single-responsibility functions",
+            "description": "Break down oversized functions like main() (181 lines) and activate() (305 lines) into smaller, focused functions",
+            "dependencies": [
+              1,
+              2,
+              3,
+              4
+            ],
+            "details": "Extract large functions into smaller functions with single responsibilities. Apply the single responsibility principle and ensure each function is under 50 lines. Create utility functions for common operations and implement proper error handling in each function. Use descriptive function names that clearly indicate their purpose.",
+            "status": "done",
+            "testStrategy": "Create unit tests for each extracted function to verify correct behavior. Test error handling and edge cases for each function. Ensure the refactored functions maintain the same overall behavior as the original large functions.",
+            "parentId": "undefined",
+            "updatedAt": "2025-12-29T23:16:43.258Z"
+          }
+        ],
+        "updatedAt": "2025-12-29T23:16:43.909Z"
+      },
+      {
+        "id": "8",
+        "title": "Reduce Deep Nesting and Improve Code Readability",
+        "description": "Refactor deeply nested code blocks to use early returns and extracted functions",
+        "status": "done",
+        "priority": "medium",
+        "dependencies": [
+          "7"
+        ],
+        "details": "Apply early return patterns to reduce nesting levels from 5+ to maximum 4. Extract nested logic into separate functions with descriptive names. Use guard clauses and fail-fast patterns to improve code readability. Focus on the 260+ instances of deep nesting identified in the audit.",
+        "testStrategy": "Verify that refactored code produces identical results through unit tests. Test edge cases and error conditions to ensure early returns don't break error handling. Use code coverage tools to ensure all branches are tested.",
+        "subtasks": [
+          {
+            "id": "1",
+            "title": "Refactor DecaEngine.ts Deep Nesting Issues",
+            "description": "Address the 52 instances of deep nesting in DecaEngine.ts by applying early return patterns and extracting nested logic into separate functions",
+            "dependencies": [],
+            "details": "Focus on the main engine file with the highest number of nesting violations. Apply guard clauses, early returns, and extract complex nested logic into well-named helper functions. Reduce nesting levels from 5+ to maximum 4 levels throughout the file.",
+            "status": "done",
+            "testStrategy": "Run existing DecaEngine unit tests to ensure functionality remains intact. Add specific tests for edge cases in refactored functions to verify early returns work correctly.",
+            "parentId": "undefined",
+            "updatedAt": "2025-12-29T23:20:45.696Z"
+          },
+          {
+            "id": "2",
+            "title": "Refactor cli.ts Deep Nesting Issues",
+            "description": "Reduce deep nesting in cli.ts by implementing early returns and extracting command handling logic into separate functions",
+            "dependencies": [
+              1
+            ],
+            "details": "Apply fail-fast patterns to command validation and argument parsing. Extract nested command handling logic into dedicated functions. Use guard clauses to validate inputs early and return/exit when conditions are not met.",
+            "status": "done",
+            "testStrategy": "Test all CLI commands with various input combinations to ensure refactored code handles all scenarios correctly. Verify error handling and help text display work as expected.",
+            "parentId": "undefined",
+            "updatedAt": "2025-12-29T23:20:46.589Z"
+          },
+          {
+            "id": "3",
+            "title": "Refactor deca-workflow.ts Deep Nesting Issues",
+            "description": "Improve readability in deca-workflow.ts by reducing nested conditional blocks and extracting workflow step logic",
+            "dependencies": [
+              2
+            ],
+            "details": "Break down complex workflow processing logic into smaller functions. Use early returns for workflow validation and error conditions. Extract step execution logic into separate functions with descriptive names that clearly indicate their purpose.",
+            "status": "done",
+            "testStrategy": "Run workflow integration tests to ensure all workflow steps execute correctly. Test error scenarios to verify early returns don't break workflow error handling and recovery mechanisms.",
+            "parentId": "undefined",
+            "updatedAt": "2025-12-29T23:20:47.178Z"
+          },
+          {
+            "id": "4",
+            "title": "Refactor AuditReport.ts and owasp-patterns.ts Deep Nesting",
+            "description": "Address deep nesting issues in audit reporting and OWASP pattern matching files by extracting validation and processing logic",
+            "dependencies": [
+              3
+            ],
+            "details": "Simplify audit report generation by extracting nested validation logic into separate functions. For OWASP patterns, break down complex pattern matching into smaller, focused functions. Apply early returns for invalid inputs and failed validations.",
+            "status": "done",
+            "testStrategy": "Verify audit reports generate correctly with the same content and format. Test OWASP pattern matching against known vulnerable code samples to ensure detection accuracy is maintained.",
+            "parentId": "undefined",
+            "updatedAt": "2025-12-29T23:20:47.963Z"
+          },
+          {
+            "id": "5",
+            "title": "Refactor Test Files Deep Nesting Issues",
+            "description": "Clean up deep nesting in test files by extracting setup logic and complex test scenarios into helper functions",
+            "dependencies": [
+              4
+            ],
+            "details": "Extract complex test setup and teardown logic into reusable helper functions. Simplify nested test scenarios by breaking them into smaller, focused test cases. Use early returns in test validation to improve readability and maintainability.",
+            "status": "cancelled",
+            "testStrategy": "Run the full test suite to ensure all tests pass after refactoring. Verify that test coverage remains the same and that extracted helper functions are properly tested themselves.",
+            "parentId": "undefined",
+            "updatedAt": "2025-12-29T23:20:48.686Z"
+          }
+        ],
+        "updatedAt": "2025-12-29T23:20:49.361Z"
+      },
+      {
+        "id": "9",
+        "title": "Implement Proper Error Handling and Logging",
+        "description": "Replace empty catch blocks and add comprehensive error handling throughout the application",
+        "status": "done",
+        "priority": "medium",
+        "dependencies": [],
+        "details": "Replace empty catch blocks like } catch (e) {} with proper error handling. Implement structured logging with appropriate log levels. Remove sensitive data from logs and add error context for debugging. Create error handling utilities for consistent error management across the application.",
+        "testStrategy": "Test error scenarios to ensure they are properly logged and handled. Verify sensitive data is not exposed in logs. Create tests for error recovery mechanisms and ensure the application fails gracefully.",
+        "subtasks": [],
+        "updatedAt": "2025-12-29T23:26:46.301Z"
+      },
+      {
+        "id": "10",
+        "title": "Extract Magic Numbers to Named Constants",
+        "description": "Replace hardcoded numeric values with named constants to improve code maintainability",
+        "status": "done",
+        "priority": "low",
+        "dependencies": [],
+        "details": "Create a constants file for commonly used values like buffer sizes (50 * 1024 * 1024), timeouts (30 days), and UI dimensions. Replace the 73 magic numbers identified with descriptive constant names. Group related constants and provide documentation for their purpose.",
+        "testStrategy": "Verify that replacing magic numbers doesn't change application behavior. Test that constants are properly imported and used consistently across modules. Create tests to ensure constant values are appropriate for their use cases.",
+        "subtasks": [
+          {
+            "id": "1",
+            "title": "Create Constants File Structure and Documentation",
+            "description": "Set up the constants file structure with proper organization and documentation for magic number constants",
+            "dependencies": [],
+            "details": "Create a new constants.ts file with organized sections for different types of constants (buffer sizes, timeouts, UI dimensions, etc.). Add JSDoc comments explaining the purpose of each constant group and establish naming conventions for consistency.",
+            "status": "done",
+            "testStrategy": "Verify the constants file is properly structured and all constants are documented with clear descriptions",
+            "parentId": "undefined",
+            "updatedAt": "2025-12-29T23:55:27.073Z"
+          },
+          {
+            "id": "2",
+            "title": "Extract Magic Numbers from DecaEngine.ts",
+            "description": "Replace hardcoded numeric values in DecaEngine.ts with named constants for buffer sizes and timeouts",
+            "dependencies": [
+              1
+            ],
+            "details": "Identify and extract magic numbers like buffer sizes (50 * 1024 * 1024) and timeout values from DecaEngine.ts. Replace them with descriptive constant names imported from the constants file. Update all references to use the new constants.",
+            "status": "done",
+            "testStrategy": "Run existing DecaEngine tests to ensure functionality remains unchanged after constant extraction",
+            "parentId": "undefined",
+            "updatedAt": "2025-12-29T23:55:27.978Z"
+          },
+          {
+            "id": "3",
+            "title": "Extract Magic Numbers from cli.ts",
+            "description": "Replace hardcoded exit codes and limits in cli.ts with named constants",
+            "dependencies": [
+              1
+            ],
+            "details": "Extract magic numbers related to exit codes, command limits, and other CLI-specific values from cli.ts. Create meaningful constant names that clearly indicate their purpose and replace all hardcoded values with imports from the constants file.",
+            "status": "cancelled",
+            "testStrategy": "Test CLI commands to verify exit codes and limits work correctly with the new constants",
+            "parentId": "undefined",
+            "updatedAt": "2025-12-29T23:55:28.722Z"
+          },
+          {
+            "id": "4",
+            "title": "Extract Magic Numbers from deca-workflow.ts",
+            "description": "Replace hardcoded threshold values and workflow-related magic numbers in deca-workflow.ts",
+            "dependencies": [
+              1
+            ],
+            "details": "Identify and extract threshold values, workflow limits, and other numeric constants from deca-workflow.ts. Replace with descriptive constant names that clearly indicate their role in workflow processing and import from the constants file.",
+            "status": "cancelled",
+            "testStrategy": "Execute workflow tests to ensure threshold values and workflow logic continue to function properly",
+            "parentId": "undefined",
+            "updatedAt": "2025-12-29T23:55:29.524Z"
+          },
+          {
+            "id": "5",
+            "title": "Extract Remaining Magic Numbers and Validate Implementation",
+            "description": "Complete extraction of remaining magic numbers from other files and validate the entire implementation",
+            "dependencies": [
+              2,
+              3,
+              4
+            ],
+            "details": "Extract magic numbers from any remaining files not covered in previous subtasks. Perform a comprehensive review to ensure all 73 identified magic numbers have been replaced. Validate that all constants are properly imported and used consistently across the codebase.",
+            "status": "cancelled",
+            "testStrategy": "Run full test suite to verify no functionality is broken and perform code review to confirm all magic numbers are properly extracted and documented",
+            "parentId": "undefined",
+            "updatedAt": "2025-12-29T23:55:30.294Z"
+          }
+        ],
+        "updatedAt": "2025-12-29T23:55:31.068Z"
+      },
+      {
+        "id": "11",
+        "title": "Optimize Import Management",
+        "description": "Reduce excessive imports and implement barrel exports for better module organization",
+        "status": "done",
+        "priority": "low",
+        "dependencies": [
+          "7"
+        ],
+        "details": "Create barrel exports (index.ts files) to group related exports and reduce import statements. Analyze the 18+ imports in SystemMatrix/index.tsx and similar files to identify opportunities for consolidation. Remove unused imports and organize imports by type (external, internal, relative).",
+        "testStrategy": "Verify that barrel exports don't create circular dependencies. Test that all imports resolve correctly after reorganization. Use bundler analysis to ensure tree-shaking still works effectively.",
+        "subtasks": [],
+        "updatedAt": "2025-12-30T00:01:19.034Z"
+      },
+      {
+        "id": "12",
+        "title": "Implement Security Headers and CORS Configuration",
+        "description": "Add proper security headers and configure CORS policies to prevent common web vulnerabilities",
+        "status": "done",
+        "priority": "medium",
+        "dependencies": [
+          "6"
+        ],
+        "details": "Implement security headers like Content-Security-Policy, X-Frame-Options, and X-Content-Type-Options. Configure CORS policies to avoid wildcard origins in production. Add helmet.js or equivalent security middleware for Express applications. Document security configuration requirements.",
+        "testStrategy": "Test security headers are properly set using browser developer tools and security scanners. Verify CORS policies work correctly for legitimate cross-origin requests while blocking unauthorized origins. Test CSP policies don't break legitimate functionality.",
+        "subtasks": [],
+        "updatedAt": "2025-12-30T00:04:51.069Z"
+      },
+      {
+        "id": "13",
+        "title": "Enhance Database Security and Access Control",
+        "description": "Implement proper database access controls and connection security",
+        "status": "done",
+        "priority": "medium",
+        "dependencies": [
+          "5"
+        ],
+        "details": "Implement database connection pooling with proper timeout and retry configurations. Add database access logging and monitoring. Implement row-level security where appropriate. Ensure database credentials are properly managed through environment variables or secret management systems.",
+        "testStrategy": "Test database connections under load and verify proper connection cleanup. Test access controls with different user roles and permissions. Verify database credentials are not exposed in logs or error messages.",
+        "subtasks": [],
+        "updatedAt": "2025-12-30T00:08:25.175Z"
+      },
+      {
+        "id": "14",
+        "title": "Create Comprehensive Security Testing Suite",
+        "description": "Develop automated security tests to prevent regression of fixed vulnerabilities",
+        "status": "done",
+        "priority": "medium",
+        "dependencies": [
+          "1",
+          "2",
+          "3",
+          "4",
+          "5",
+          "6"
+        ],
+        "details": "Create security-focused unit and integration tests that verify all fixed vulnerabilities remain resolved. Implement automated penetration testing tools in the CI/CD pipeline. Add security regression tests that run on every commit. Create security test documentation and guidelines for developers.",
+        "testStrategy": "Run security tests against known vulnerable code to ensure they detect issues. Test the security test suite's performance impact on CI/CD pipelines. Verify security tests provide clear, actionable feedback to developers.",
+        "subtasks": [],
+        "updatedAt": "2025-12-30T00:18:27.102Z"
+      },
+      {
+        "id": "15",
+        "title": "Document Security Best Practices and Guidelines",
+        "description": "Create comprehensive security documentation and developer guidelines",
+        "status": "done",
+        "priority": "low",
+        "dependencies": [
+          "6",
+          "14"
+        ],
+        "details": "Create security coding guidelines that cover all identified vulnerability types. Document the security audit process and how to interpret results. Create onboarding materials for new developers covering security best practices. Establish security review processes for code changes.",
+        "testStrategy": "Review documentation with security experts and developers for completeness and clarity. Test that following the guidelines prevents the introduction of common vulnerabilities. Gather feedback from development team on guideline usability.",
+        "subtasks": [],
+        "updatedAt": "2025-12-30T00:22:29.519Z"
+      },
+      {
+        "id": "16",
+        "title": "Create centralized security configuration module for Express (helmet, CORS, cookies, x-powered-by)",
+        "description": "Introduce a reusable module that applies recommended Express security middleware and settings found in the audit (helmet, restricted CORS, secure cookie defaults, disable X-Powered-By).",
+        "status": "done",
+        "priority": "high",
+        "dependencies": [],
+        "details": "- Create `deca-extension/src/server/security.ts` exporting `applySecurity(app, opts)`.\n- Implement:\n  - `app.disable('x-powered-by')`\n  - `app.use(helmet())` with sane defaults; allow overrides.\n  - CORS: replace wildcard with allowlist.\n    ```ts\n    type SecurityOpts = { allowedOrigins: string[]; credentials?: boolean };\n    export function applySecurity(app: Express, opts: SecurityOpts) {\n      app.disable('x-powered-by');\n      app.use(helmet());\n      app.use(cors({\n        origin: (origin, cb) => {\n          if (!origin) return cb(null, true); // CLI/local\n          return opts.allowedOrigins.includes(origin)\n            ? cb(null, true)\n            : cb(new Error('Not allowed by CORS'));\n        },\n        credentials: opts.credentials ?? true\n      }));\n    }\n    ```\n  - Provide cookie helper defaults (used wherever cookies are set): `httpOnly: true`, `secure: NODE_ENV==='production'`, `sameSite: 'lax'` unless explicitly required.\n- Wire this module into any Express app creation points referenced by audit (`deca-extension/src/cli.ts` and any other server instantiations).",
+        "testStrategy": "- Unit test `applySecurity` with a minimal Express app and supertest:\n  - Ensure response headers include common helmet headers.\n  - Ensure `X-Powered-By` is absent.\n  - Ensure CORS rejects non-allowlisted Origin and allows allowlisted Origin.\n- Regression test to ensure `cors({ origin: '*' })` no longer exists via code search in tests.",
+        "subtasks": [],
+        "updatedAt": "2025-12-30T02:42:00.204Z"
+      },
+      {
+        "id": "17",
+        "title": "Fix CORS wildcard usage in security regression test and any app setup",
+        "description": "Replace any `cors({ origin: '*' })` usage with explicit allowlist per audit finding OWASP-A05-001.",
+        "status": "done",
+        "priority": "high",
+        "dependencies": [
+          "16"
+        ],
+        "details": "- Update `deca-extension/src/__tests__/security-regression.test.ts` around the flagged line to use an allowlist, e.g. `['https://yourdomain.com','https://app.yourdomain.com']` or a test-local domain list.\n- Ensure CORS setup uses the new `applySecurity` helper from task 16 where feasible.\n- Pseudocode for test update:\n  ```ts\n  const allowedOrigins = ['https://example.test'];\n  applySecurity(app, { allowedOrigins });\n  ```",
+        "testStrategy": "- Run the existing security regression test suite.\n- Add assertion that requests with `Origin: https://evil.test` do not get `access-control-allow-origin` header or are rejected, while `https://example.test` is accepted.",
+        "subtasks": [],
+        "updatedAt": "2025-12-30T02:42:01.984Z"
+      },
+      {
+        "id": "18",
+        "title": "Add helmet middleware wherever Express apps are created (CLI server, rules examples)",
+        "description": "Ensure any Express app instantiation in the codebase configures helmet (SEC-HDR-001).",
+        "status": "done",
+        "priority": "high",
+        "dependencies": [
+          "16"
+        ],
+        "details": "- Locate `const app = express();` occurrences called out by audit (`deca-extension/src/cli.ts:815` and `deca-extension/src/audit/rules/security-headers.ts:36` references are rule definitions; actual runtime app is in CLI).\n- In runtime server(s), call `applySecurity(app, { allowedOrigins: [...] })` or at minimum `app.use(helmet())`.\n- Confirm `app.disable('x-powered-by')` is applied (helmet also sets this, but keep explicit per audit suggestion).\n- Keep behavior parity: do not break local usage; allow `origin` undefined to pass for CLI/non-browser calls (handled in task 16).",
+        "testStrategy": "- Integration test with supertest to verify `X-Powered-By` header is not present.\n- Smoke test: start CLI server flow (if any) and ensure no runtime errors due to missing imports.",
+        "subtasks": [],
+        "updatedAt": "2025-12-30T02:42:03.122Z"
+      },
+      {
+        "id": "19",
+        "title": "Harden cookie settings in any cookie-setting logic",
+        "description": "Ensure cookies are not set with `httpOnly:false` or `secure:false` (SEC-HDR-004).",
+        "status": "done",
+        "priority": "high",
+        "dependencies": [
+          "16"
+        ],
+        "details": "- Search for cookie setting usage (e.g., `res.cookie(...)`) in `deca-extension` and scripts.\n- Introduce helper `secureCookieOptions()` in `server/security.ts` (from task 16) and use it:\n  ```ts\n  export function secureCookieOptions(overrides: CookieOptions = {}): CookieOptions {\n    return {\n      httpOnly: true,\n      secure: process.env.NODE_ENV === 'production',\n      sameSite: 'lax',\n      ...overrides,\n    };\n  }\n  ```\n- Replace any explicit insecure options.\n- If any cookies must be readable by JS, document exception inline and set compensating controls (not specified in PRD, so prefer no exceptions).",
+        "testStrategy": "- Unit tests (if cookie code exists) asserting `httpOnly` defaults to true and `secure` toggles by NODE_ENV.\n- Static grep test to fail CI if `httpOnly: false` appears in code.",
+        "subtasks": [],
+        "updatedAt": "2025-12-30T02:42:04.860Z"
+      },
+      {
+        "id": "20",
+        "title": "Introduce safe JSON parsing utility and replace unsafe JSON.parse usages (SEC-050)",
+        "description": "Prevent crashes from malformed JSON by replacing direct JSON.parse calls without try/catch across flagged files (CLI, DecaEngine, ToolIntegration, scripts).",
+        "status": "done",
+        "priority": "high",
+        "dependencies": [],
+        "details": "- Create `src/utils/json.ts` (and/or `deca-extension/src/utils/json.ts` depending on package boundaries) with:\n  ```ts\n  export function safeJsonParse<T>(input: string, context: string): { ok: true; value: T } | { ok: false; error: Error } {\n    try {\n      return { ok: true, value: JSON.parse(input) as T };\n    } catch (e) {\n      const err = e instanceof Error ? e : new Error(String(e));\n      err.message = `[safeJsonParse:${context}] ${err.message}`;\n      return { ok: false, error: err };\n    }\n  }\n  ```\n- Replace occurrences cited:\n  - `deca-extension/src/cli.ts` reading config\n  - `deca-extension/src/DecaEngine.ts` baseline/session parsing and dep-cruiser output parsing\n  - `deca-extension/src/ToolIntegration.ts` parsing tool outputs\n  - scripts: `scripts/analyze-codebase.ts`, `scripts/deca-bootstrap.ts`, `scripts/deca-reconcile-full.ts`, `scripts/deca-reconcile.ts`, `scripts/deca-workflow.ts`, `scripts/verify-deca-compliance.ts`\n- Decide behavior on parse failure per context:\n  - Config file: show user-friendly error and exit non-zero.\n  - Cached session/baseline: treat as missing/invalid and regenerate, but log warning.\n  - Tool stdout: surface tool stderr/stdout snippet and fail command.\n- Pseudocode replacement:\n  ```ts\n  const parsed = safeJsonParse<MyType>(fs.readFileSync(p,'utf8'), `read:${p}`);\n  if (!parsed.ok) throw parsed.error;\n  const data = parsed.value;\n  ```",
+        "testStrategy": "- Unit tests for `safeJsonParse` with valid/invalid JSON.\n- Add regression tests for CLI/config parsing: provide malformed JSON file and assert command exits gracefully with clear error.\n- Run existing test suite to ensure no behavior regressions.",
+        "subtasks": [],
+        "updatedAt": "2025-12-30T02:38:38.604Z"
+      },
+      {
+        "id": "21",
+        "title": "Remove or redact sensitive data in logs across rules/examples (OWASP-A09-001 / SEC-031)",
+        "description": "Ensure console logs do not include secrets, passwords, tokens, or overly sensitive operational details as flagged in rules files and scripts.",
+        "status": "done",
+        "priority": "high",
+        "dependencies": [],
+        "details": "- Implement `redactSensitive(obj)` helper (e.g., in `deca-extension/src/utils/logging.ts`):\n  ```ts\n  const SENSITIVE_KEYS = ['password','token','secret','apiKey','authorization'];\n  export function redactSensitive(value: unknown): unknown {\n    if (!value || typeof value !== 'object') return value;\n    if (Array.isArray(value)) return value.map(redactSensitive);\n    const out: any = {};\n    for (const [k,v] of Object.entries(value as any)) {\n      out[k] = SENSITIVE_KEYS.includes(k.toLowerCase()) ? '[REDACTED]' : redactSensitive(v);\n    }\n    return out;\n  }\n  ```\n- Update flagged locations:\n  - `deca-extension/src/audit/rules/owasp-patterns.ts` and `security-enhanced.ts` example logs: remove password fields entirely or redact.\n  - `scripts/deca-workflow.ts` and `scripts/deca-workflows.ts` logs that print lists of detected tables/routes: reduce verbosity or gate behind debug flag/env var (audit also mentions debug env var pattern).\n- Prefer structured logging functions:\n  ```ts\n  logDebug('User login', redactSensitive({ email, password }));\n  ```\n- Do not introduce new telemetry; keep local console behavior.",
+        "testStrategy": "- Unit tests for `redactSensitive` covering nested objects/arrays and mixed types.\n- Snapshot tests for console output generation where feasible to ensure sensitive keys are redacted.\n- Grep-based test ensuring strings like `password:` are not logged in non-test code.",
+        "subtasks": [],
+        "updatedAt": "2025-12-30T02:40:02.938Z"
+      },
+      {
+        "id": "22",
+        "title": "Refactor AuditReport.generateMarkdownReport into smaller helpers (MOD-002)",
+        "description": "Reduce function length by extracting single-responsibility helpers for markdown report generation.",
+        "status": "pending",
+        "priority": "medium",
+        "dependencies": [],
+        "details": "- In `deca-extension/src/audit/AuditReport.ts`, split `generateMarkdownReport` (~110 lines) into helpers such as:\n  - `renderSummaryTable(summary)`\n  - `renderRiskAssessment(metrics)`\n  - `renderFindingsSection(findingsBySeverity)`\n  - `renderRulesApplied(rules)`\n- Keep output identical.\n- Pseudocode:\n  ```ts\n  export function generateMarkdownReport(data: AuditData): string {\n    return [\n      renderHeader(data),\n      renderSummaryTable(data.summary),\n      renderRiskAssessment(data.risk),\n      renderFindings(data.findings),\n      renderRulesApplied(data.rules),\n    ].filter(Boolean).join('\\n\\n');\n  }\n  ```",
+        "testStrategy": "- Snapshot test: generate markdown before/after refactor with same fixture data and assert exact equality.\n- Ensure line endings stable (normalize `\\n`).",
+        "subtasks": []
+      },
+      {
+        "id": "23",
+        "title": "Refactor AuditReport.generateConsoleOutput into smaller helpers (MOD-002)",
+        "description": "Reduce function length by extracting formatting and printing helpers for console output.",
+        "status": "pending",
+        "priority": "medium",
+        "dependencies": [
+          "22"
+        ],
+        "details": "- In `deca-extension/src/audit/AuditReport.ts`, split `generateConsoleOutput` (~56 lines) into:\n  - `formatSeverityCounts(counts)`\n  - `formatTopFindings(findings, limit)`\n  - `formatFooter(duration, filesScanned, rulesApplied)`\n- Extract magic number `.slice(0, 15)` into named constant, e.g. `TOP_FINDINGS_LIMIT = 15`.\n- Keep ANSI coloring behavior unchanged.",
+        "testStrategy": "- Snapshot test for console string output using a fixed data fixture.\n- Ensure top findings limit remains 15 and is configurable only via constant.",
+        "subtasks": []
+      },
+      {
+        "id": "24",
+        "title": "Refactor DecaAudit scanning loop to reduce nesting and improve readability (MOD-002/MOD-004)",
+        "description": "Break down the long `for` block in `deca-extension/src/audit/DecaAudit.ts` and reduce nesting level from 5 to <=4 using early returns/extracted functions.",
+        "status": "pending",
+        "priority": "medium",
+        "dependencies": [],
+        "details": "- Identify the long `for` function around lines ~86+ and nested `for (const patternDef of rule.patterns)`.\n- Extract helpers:\n  - `scanFileAgainstRule(fileContent, rule)`\n  - `matchPattern(patternDef, content, filePath)`\n  - `buildFinding(...)`\n- Use guard clauses:\n  ```ts\n  if (!rule.patterns?.length) return [];\n  if (!fileContent) return [];\n  ```\n- Ensure try/catch blocks are localized; do not wrap large sections in try/catch.\n- Keep finding IDs, timestamps, and rule metadata stable.",
+        "testStrategy": "- Unit tests with sample content ensuring same number of findings and same fields as before.\n- Add regression test for a file that triggers multiple patterns across a rule to ensure aggregation unchanged.",
+        "subtasks": []
+      },
+      {
+        "id": "25",
+        "title": "Refactor database-security rules file sections with deep nesting (MOD-004)",
+        "description": "Reduce nesting in `deca-extension/src/audit/rules/database-security.ts` where flagged, improving maintainability without changing rule semantics.",
+        "status": "pending",
+        "priority": "low",
+        "dependencies": [],
+        "details": "- Target areas around flagged lines ~292 and ~309 (rule definitions likely built via nested objects/conditions).\n- If nesting is in rule-building code, extract helper builders:\n  - `makePrismaSqlRule()`\n  - `makePrismaSafeQueryRule()`\n- If nesting is in evaluation logic, apply early returns.\n- Keep exported rule array shape identical: `id`, `message`, `description`, `suggestion`, `pattern(s)` etc.",
+        "testStrategy": "- Unit test loading rule set and asserting rule IDs/messages unchanged.\n- Run audit engine test suite to ensure findings from database-security rules remain identical.",
+        "subtasks": []
+      },
+      {
+        "id": "26",
+        "title": "Refactor owasp-patterns rules file to reduce nesting and centralize constants (MOD-004/MOD-006)",
+        "description": "Reduce deep nesting and replace magic numbers in `deca-extension/src/audit/rules/owasp-patterns.ts` while preserving rule behavior.",
+        "status": "pending",
+        "priority": "low",
+        "dependencies": [],
+        "details": "- Introduce constants:\n  - `HASH_MIN_BITS = 256` and `HASH_RECOMMENDED_BITS = 512` (used in messages/descriptions).\n- Extract nested rule creation blocks into functions like `makeWeakHashRule()`, `makeDebugEnabledRule()`, etc.\n- Where nesting comes from conditional assembly, use early returns and small helper predicates.\n- Ensure sensitive logging examples are updated to redact (coordinate with task 21 if overlapping).",
+        "testStrategy": "- Snapshot test of the exported rule list (IDs/messages/descriptions).\n- Ensure lint/static checks no longer flag deep nesting at the cited locations.",
+        "subtasks": []
+      },
+      {
+        "id": "27",
+        "title": "Refactor security-enhanced rules file to reduce nesting and align sensitive logging guidance (MOD-004/MOD-006)",
+        "description": "Reduce deep nesting in `deca-extension/src/audit/rules/security-enhanced.ts` and standardize security suggestions (env vars for secrets, timingSafeEqual, crypto.randomBytes).",
+        "status": "pending",
+        "priority": "low",
+        "dependencies": [
+          "21"
+        ],
+        "details": "- Extract repeated rule-building patterns into `createRule({id,pattern,message,description,suggestion})` helper.\n- For nested logic (e.g., look-back scanning for try blocks), extract a pure function:\n  ```ts\n  function hasTryBlockNearby(lines: string[], idx: number, lookback = 5): boolean { ... }\n  ```\n- Replace magic-number-like string IDs (e.g., 'SEC-011') with named constants if they are computed/used repeatedly; otherwise keep as-is but avoid numeric magic in logic.\n- Ensure any sample logs shown in suggestions avoid sensitive data (task 21).",
+        "testStrategy": "- Unit tests for helper functions (e.g., lookback detection) with small line arrays.\n- Snapshot/export test: rule IDs count and specific IDs remain present.",
+        "subtasks": []
+      },
+      {
+        "id": "28",
+        "title": "Split deca-extension/src/cli.ts into focused modules (MOD-001/MOD-002/MOD-004)",
+        "description": "Reduce the 2109-line CLI file by extracting commands, helpers, and formatting into separate modules while preserving CLI behavior.",
+        "status": "pending",
+        "priority": "high",
+        "dependencies": [
+          "20",
+          "16"
+        ],
+        "details": "- Create folder `deca-extension/src/cli/` with:\n  - `index.ts` (entrypoint `main`)\n  - `commands/init.ts` (from `runInit`)\n  - `commands/update.ts` (`runUpdate`)\n  - `commands/uninstall.ts` (`runUninstall`)\n  - `commands/new.ts` (`runNew`)\n  - `commands/toolsCheck.ts` (`runToolsCheck`)\n  - `commands/fullAnalysis.ts` (`runFullAnalysis`)\n  - `commands/logShow.ts` (`runLogShow`)\n  - `commands/impact.ts` (`runImpact`)\n  - `help.ts` (`printHelp` and helpers)\n  - `workflow.ts` (subcommand switch blocks)\n  - `sandbox.ts` (sandbox subcommands)\n  - `io/config.ts` (config read/write using `safeJsonParse`)\n  - `server.ts` (Express server creation uses `applySecurity`)\n- Replace large `switch` statements with command registry:\n  ```ts\n  const commands: Record<string,(args)=>Promise<void>> = { init: runInit, update: runUpdate, ... };\n  const cmd = argv[0];\n  const handler = commands[cmd];\n  if (!handler) return printHelp();\n  await handler(parsedArgs);\n  ```\n- Reduce nesting by validating args early and returning.\n- Keep exports and bin wiring stable (whatever currently calls `main`).",
+        "testStrategy": "- CLI integration tests (existing if present) must pass.\n- Add smoke tests that run `node dist/cli ... --help` and key commands with fixtures.\n- Ensure code coverage doesn’t regress significantly; update jest paths if necessary.",
+        "subtasks": []
+      },
+      {
+        "id": "29",
+        "title": "Split deca-extension/src/DecaEngine.ts into domain modules and reduce long loops (MOD-001/MOD-002/MOD-004)",
+        "description": "Decompose the 4509-line DecaEngine into smaller files and extract large loops into helpers without changing engine outputs.",
+        "status": "pending",
+        "priority": "high",
+        "dependencies": [
+          "20"
+        ],
+        "details": "- Create `deca-extension/src/engine/` with modules such as:\n  - `index.ts` exporting `DecaEngine` facade\n  - `dependency-resolution.ts` (import resolution, attempted resolutions list)\n  - `manifest.ts` (manifest read/validate)\n  - `ownership.ts` (ownership patterns, constants like MAX_OWNERSHIP_PATTERN_LENGTH)\n  - `baseline.ts` (baseline read/write using `safeJsonParse`)\n  - `sandbox-session.ts` (session read/write using `safeJsonParse`)\n  - `analysis.ts` (core analysis loops)\n  - `formatting.ts` (any output formatting)\n- Extract large `for` blocks flagged (~617, ~1601, ~2252, ~2741, ~3760) into named functions.\n- Reduce nesting with early returns:\n  ```ts\n  if (!manifest?.modules?.length) return emptyResult;\n  for (const mod of manifest.modules) analyzeModule(mod);\n  ```\n- Ensure any JSON.parse in this file is replaced via task 20.\n- Preserve public API signatures (constructor options, method names) to avoid breaking extension/CLI.",
+        "testStrategy": "- Run existing `DecaEngine` unit tests; add snapshot tests for engine output given a fixed fixture project.\n- Regression test for baseline/session corruption: ensure engine handles malformed JSON gracefully.\n- Ensure TypeScript build passes with no circular imports.",
+        "subtasks": []
+      },
+      {
+        "id": "30",
+        "title": "Refactor deca-extension/src/extension.ts activation logic into smaller services (MOD-001/MOD-002)",
+        "description": "Reduce the 416-line `activate` function and overall 822-line file by extracting VS Code command registration, UI panels, and output handling into dedicated modules.",
+        "status": "pending",
+        "priority": "medium",
+        "dependencies": [
+          "29"
+        ],
+        "details": "- Create `deca-extension/src/extension/`:\n  - `activate.ts` (thin orchestrator)\n  - `commands.ts` (register commands)\n  - `panels.ts` (webview panels / HTML templates)\n  - `output.ts` (OutputChannel logging)\n  - `state.ts` (memento/workspace state)\n- Refactor:\n  ```ts\n  export async function activate(ctx: vscode.ExtensionContext) {\n    const services = createServices(ctx);\n    registerCommands(ctx, services);\n    registerStatusBar(ctx, services);\n  }\n  ```\n- Keep command IDs unchanged.\n- Extract any magic numbers used for UI styling or log truncation into constants near usage (e.g., MAX_LOGS=50).",
+        "testStrategy": "- VS Code extension activation test (if present) or mocked unit tests:\n  - Assert commands are registered.\n  - Assert activate doesn’t throw with minimal context.\n- Manual smoke: package extension and ensure it activates and runs core commands.",
+        "subtasks": []
+      },
+      {
+        "id": "31",
+        "title": "Refactor ToolIntegration.ts by extracting AST visitors and safe JSON parsing (MOD-001/MOD-002/SEC-050)",
+        "description": "Split the 578-line ToolIntegration and address unsafe JSON.parse occurrences while reducing nesting in the visitor logic.",
+        "status": "pending",
+        "priority": "medium",
+        "dependencies": [
+          "20"
+        ],
+        "details": "- Create `deca-extension/src/tools/`:\n  - `tool-integration.ts` orchestrator\n  - `depcruiser.ts` (exec + parse output via safeJsonParse)\n  - `knip.ts` (exec + parse)\n  - `ts-visitor.ts` (AST visiting logic; split `visit` into smaller functions)\n- Replace JSON.parse at flagged lines (148, 193, 214, 235, 263) using `safeJsonParse`.\n- Reduce nesting in AST traversal:\n  - Extract `handleVariableDeclaration(decl)`\n  - Extract `handleCallExpression(node)`\n- Keep returned types unchanged (`DepCruiserOutput`, etc.).",
+        "testStrategy": "- Unit tests with mocked tool outputs:\n  - Valid JSON returns ok.\n  - Invalid JSON yields controlled error with context.\n- AST visitor tests using small TS snippets to ensure same findings as before.",
+        "subtasks": []
+      },
+      {
+        "id": "32",
+        "title": "Reduce size of deca-extension/src/types.ts by splitting into domain type modules (MOD-001)",
+        "description": "Split the 1340-line types file into multiple focused type definition files while keeping imports stable.",
+        "status": "pending",
+        "priority": "low",
+        "dependencies": [],
+        "details": "- Create `deca-extension/src/types/`:\n  - `audit.ts`, `engine.ts`, `cli.ts`, `extension.ts`, `tools.ts`, etc.\n- Re-export from `deca-extension/src/types.ts` as a barrel to avoid widespread import changes:\n  ```ts\n  export * from './types/audit';\n  export * from './types/engine';\n  ```\n- Move any TODO/FIXME flagged comment into a tracked issue reference or remove if obsolete (audit: TODO in union `'debug' // Bug fixes`).",
+        "testStrategy": "- TypeScript compile must succeed.\n- Run unit tests to ensure no runtime import path issues.\n- Verify public type exports remain available from previous import locations.",
+        "subtasks": []
+      },
+      {
+        "id": "33",
+        "title": "Modularize mcp-servers/deca-watcher/src/index.ts (MOD-001/MOD-002)",
+        "description": "Split the 840-line watcher entrypoint into modules and reduce large functions (detectTableQueries, analyzeFieldImpact, main).",
+        "status": "pending",
+        "priority": "medium",
+        "dependencies": [],
+        "details": "- Create `mcp-servers/deca-watcher/src/` modules:\n  - `main.ts` (CLI/server bootstrap)\n  - `table-detection.ts` (from `detectTableQueries`)\n  - `impact-analysis.ts` (from `analyzeFieldImpact`)\n  - `io.ts` (file walking, filtering)\n- Keep the external interface/CLI behavior of the watcher unchanged.\n- Extract helpers to keep each function < 50 lines where practical.\n- Apply early returns to reduce nesting in query detection.",
+        "testStrategy": "- Unit tests for `detectTableQueries` and `analyzeFieldImpact` using representative code snippets.\n- Integration smoke: run watcher main against a small fixture repo and ensure it completes and outputs expected summary.",
+        "subtasks": []
+      },
+      {
+        "id": "34",
+        "title": "Refactor scripts/analyze-codebase.ts and scripts/analyze-routes.ts to reduce large functions (MOD-002/MOD-004/SEC-050)",
+        "description": "Break down analysis scripts into smaller helpers and replace unsafe JSON.parse in analyze-codebase.",
+        "status": "pending",
+        "priority": "low",
+        "dependencies": [
+          "20"
+        ],
+        "details": "- `scripts/analyze-codebase.ts`:\n  - Extract `runDepCruiser()`, `parseDepCruiserJson()` (using `safeJsonParse`), `summarizeDeps()`.\n- `scripts/analyze-routes.ts`:\n  - Split `analyzeFileForConsumedRoutes`, `analyzeFileForProvidedRoutes`, `aggregateRoutes`, `main`.\n  - Reduce nesting in `walkDir` by filtering early:\n    ```ts\n    if (shouldIgnore(fullPath)) return;\n    if (stat.isDirectory()) return walkDir(fullPath);\n    ```\n- Keep script output format stable (since other tooling may parse it).",
+        "testStrategy": "- Run scripts on a known fixture and compare output snapshots.\n- Provide malformed dep-cruiser JSON and assert script fails gracefully with contextual error.",
+        "subtasks": []
+      },
+      {
+        "id": "35",
+        "title": "Refactor scripts/deca-bootstrap.ts and scripts/deca-reconcile*.ts (MOD-001/MOD-002/SEC-050)",
+        "description": "Split large functions in bootstrap/reconcile scripts and harden JSON parsing of tool outputs.",
+        "status": "pending",
+        "priority": "low",
+        "dependencies": [
+          "20"
+        ],
+        "details": "- `scripts/deca-bootstrap.ts`:\n  - Split `generateFindingsReport` into `collectFindings`, `formatFindingsMarkdown`, `writeOutputs`.\n  - Replace JSON.parse at lines cited (181, 222) via `safeJsonParse`.\n- `scripts/deca-reconcile-full.ts` and `scripts/deca-reconcile.ts`:\n  - Split `main` into `scanRepo`, `computeCycles` (parse JSON safely), `printReport`.\n  - Reduce nesting in directory scan using early returns.\n- Preserve console formatting (box drawing lines) to avoid breaking expectations.",
+        "testStrategy": "- Snapshot test for the generated findings report with a fixture.\n- Negative test: invalid tool JSON triggers a clear error message and non-zero exit.\n- Ensure scripts still run within expected time for small fixture.",
+        "subtasks": []
+      }
+    ],
+    "filter": "all",
+    "stats": {
+      "total": 35,
+      "completed": 21,
+      "inProgress": 0,
+      "pending": 14,
+      "blocked": 0,
+      "deferred": 0,
+      "cancelled": 0,
+      "review": 0,
+      "completionPercentage": 60,
+      "subtasks": {
+        "total": 35,
+        "completed": 21,
+        "inProgress": 0,
+        "pending": 0,
+        "blocked": 0,
+        "deferred": 0,
+        "cancelled": 14,
+        "completionPercentage": 60
+      }
+    }
+  },
+  "version": {
+    "version": "0.40.1",
+    "name": "task-master-ai"
+  },
+  "tag": "master"
+}
+</details>
+</tool-use>
+
+---
+
+
+
+---
+
+<think><details><summary>Thought Process</summary>
+Now I understand the current state. Let me add the v0.8.0 feature plan tasks with a new tag, and also create marketing tasks. I'll use the parse_prd tool to create tasks from the v0.8.0 feature ideas mentioned by the user in a previous message:
+
+Features for v0.8.0:
+1. Session-tagged tasks - whenever we start a new session and use taskmaster, identify those new tasks with the session ID as the taskmaster tag
+2. A command that fills the dev_log
+3. Combine commands into compounded executions, like recipes (without eliminating the individual instances) init/start/reconcile/log/audit...
+4. Add taskmaster to the tools installations. Files like the config.json and mcp.json may be created by taskmaster itself. Check for that.
+5. DECA will update gradually, there should be an update check
+6. Plan for npm licensed release, not free/ plan commercial approach including a beta-testing group
+
+And for marketing:
+1. Pricing plan
+2. Marketing release plan
+
+Let me create a PRD-style input and use it to generate tasks with proper tags.</details></think>
+
+---
+
+Let me create the v0.8.0 feature tasks and marketing tasks with their respective tags.
+
+---
+
+<tool-use data-tool-type="mcp" data-tool-name="mcp_task-master-ai_parse_prd">
+<details>
+          <summary>Tool use: **mcp_task-master-ai_parse_prd**</summary>
+      
+*Called tool*: task-master-ai - parse_prd: Parse a Product Requirements Document (PRD) text file to automatically generate initial tasks. Reinitializing the project is not necessary to run this tool. It is recommended to run parse-prd after initializing the project and creating/importing a prd.txt file in the project root's .taskmaster/docs directory.
+
+*Parameters*:
+  * input: /Users/alejandroaaguilarp/Library/Mobile Documents/com~apple~CloudDocs/Projects/accounting-based-coding/.taskmaster/docs/prd-v080.txt
+  * projectRoot: /Users/alejandroaaguilarp/Library/Mobile Documents/com~apple~CloudDocs/Projects/accounting-based-coding
+  * force: false
+  * append: true
+  * tag: v0.8.0
+
+*Result*:
+Error: Input PRD file not found at resolved path: /Users/alejandroaaguilarp/Library/Mobile Documents/com~apple~CloudDocs/Projects/accounting-based-coding/.taskmaster/docs/prd-v080.txt
+Version: 0.40.1
+Name: task-master-ai
+Current Tag: master
+</details>
+</tool-use>
+
+---
+
+<think><details><summary>Thought Process</summary>
+The PRD file doesn't exist. Let me create it first with the v0.8.0 features, then parse it. I'll also create a marketing PRD.</details></think>
+
+---
+
+I need to create the PRD files first. Let me create both the v0.8.0 feature PRD and the marketing PRD.
+
+---
+
+<tool-use data-tool-type="shell" data-tool-name="run_terminal_cmd">
+<details><summary>Tool use: **run_terminal_cmd** • Run command: mkdir -p "/Users/alejandroaaguilarp/Library/Mobile Documents/com~apple~CloudDocs/Projects/accounting-based-coding/.taskmaster/docs"</summary>
+
+```bash
+mkdir -p "/Users/alejandroaaguilarp/Library/Mobile Documents/com~apple~CloudDocs/Projects/accounting-based-coding/.taskmaster/docs"
+```
+</details>
+</tool-use>
+
+---
+
+<think><details><summary>Thought Process</summary>
+Good, directory created. Now let me create both PRD files in parallel.</details></think>
+
+---
+
+<tool-use data-tool-type="write" data-tool-name="write">
+
+<details><summary>Tool use: **write** • Edit file: /Users/alejandroaaguilarp/Library/Mobile Documents/com~apple~CloudDocs/Projects/accounting-based-coding/.taskmaster/docs/prd-v080.txt</summary>
+
+**Chunk 1**
+Lines added: 158, lines removed: 1
+
+```diff
+@@ -1,1 +1,158 @@
+- 
++ # DECA v0.8.0 Feature Plan PRD
++ 
++ ## Overview
++ DECA v0.8.0 focuses on developer experience improvements, workflow automation, and preparation for commercial release.
++ 
++ ---
++ 
++ ## Feature 1: Session-Tagged Tasks
++ **Priority: High**
++ 
++ Whenever a new DECA session starts and uses Taskmaster, automatically tag all new tasks created during that session with the session ID.
++ 
++ ### Requirements:
++ - On &#96;deca start&#96;, capture the session ID (e.g., &#96;20241229_143052_A7B2&#96;)
++ - When creating tasks via Taskmaster during the session, automatically set &#96;tag: &lt;session_id&gt;&#96;
++ - Add CLI option &#96;--session-tag&#96; to &#96;deca start&#96; to enable/disable this behavior
++ - Store session-tag preference in &#96;deca.config.json&#96;
++ - Display session ID in task list output when filtering by session
++ 
++ ### Acceptance Criteria:
++ - Tasks created after &#96;deca start&#96; have session ID as tag
++ - &#96;deca task list --session&#96; shows only current session tasks
++ - Session tagging can be toggled via config
++ 
++ ---
++ 
++ ## Feature 2: DEV_LOG Auto-Fill Command
++ **Priority: High**
++ 
++ Add a command to automatically populate DEV_LOG.yaml files based on git history, file changes, and session activity.
++ 
++ ### Requirements:
++ - New command: &#96;deca log fill [--since DATE] [--auto]&#96;
++ - Analyze git commits since last session or specified date
++ - Extract: changed files, commit messages, authors
++ - Auto-generate decision records from significant changes
++ - Auto-generate tech debt entries from TODO/FIXME comments
++ - Support interactive mode for confirmation
++ - Support &#96;--auto&#96; flag for CI/CD pipelines
++ 
++ ### Acceptance Criteria:
++ - &#96;deca log fill&#96; generates meaningful DEV_LOG entries
++ - Existing entries are preserved (append-only)
++ - &#96;--auto&#96; mode works without prompts
++ - Generated entries include timestamps and source references
++ 
++ ---
++ 
++ ## Feature 3: Command Recipes (Compound Commands)
++ **Priority: Medium**
++ 
++ Allow users to define and execute compound command sequences ("recipes") without eliminating individual command access.
++ 
++ ### Requirements:
++ - New config section: &#96;deca.config.json &gt; recipes&#96;
++ - Built-in recipes: &#96;morning&#96; (start + reconcile + audit), &#96;evening&#96; (reconcile --strict + end), &#96;full&#96; (reconcile + audit --detailed + workflow)
++ - Custom recipe definition: &#96;{ "name": "deploy", "commands": ["reconcile --strict", "audit", "end"] }&#96;
++ - New command: &#96;deca recipe &lt;name&gt;&#96; or &#96;deca run &lt;recipe&gt;&#96;
++ - Show recipe progress with step indicators
++ - Allow recipe abort on first failure or continue mode
++ 
++ ### Acceptance Criteria:
++ - &#96;deca recipe morning&#96; executes: start, reconcile, audit
++ - Custom recipes can be defined in config
++ - Recipe execution shows progress for each step
++ - &#96;--continue-on-error&#96; flag available
++ 
++ ---
++ 
++ ## Feature 4: Taskmaster Tools Integration
++ **Priority: Medium**
++ 
++ Ensure DECA properly integrates with Taskmaster's self-installation capabilities and avoid duplicate configs.
++ 
++ ### Requirements:
++ - Check if Taskmaster has already created &#96;.mcp.json&#96; and &#96;.taskmaster/config.json&#96;
++ - If Taskmaster configs exist, DECA should merge settings rather than overwrite
++ - Add &#96;deca tools check taskmaster&#96; to verify Taskmaster setup
++ - Detect Taskmaster version and warn if outdated
++ - Option to let Taskmaster handle its own config: &#96;deca init --taskmaster-self-config&#96;
++ 
++ ### Acceptance Criteria:
++ - &#96;deca init&#96; doesn't overwrite existing Taskmaster configs
++ - Config merge preserves both DECA and Taskmaster settings
++ - Warning displayed if Taskmaster is outdated
++ - &#96;deca tools check&#96; includes Taskmaster status
++ 
++ ---
++ 
++ ## Feature 5: Update Check System
++ **Priority: High**
++ 
++ Implement version checking to notify users of available DECA updates.
++ 
++ ### Requirements:
++ - Check npm registry for latest DECA version on &#96;deca start&#96;
++ - Cache version check result (max 1 check per 24 hours)
++ - Display non-intrusive notification if update available
++ - New command: &#96;deca update check&#96; for manual check
++ - New command: &#96;deca update&#96; to perform update (runs npm/pnpm update)
++ - Store last check timestamp in &#96;.deca/cache/version-check.json&#96;
++ - Configurable: &#96;deca.config.json &gt; checkUpdates: boolean&#96;
++ 
++ ### Acceptance Criteria:
++ - Update notification shown only when new version exists
++ - &#96;deca update check&#96; displays current vs available version
++ - &#96;deca update&#96; performs the actual update
++ - Rate-limited to avoid excessive network calls
++ 
++ ---
++ 
++ ## Feature 6: NPM Package Preparation
++ **Priority: High**
++ 
++ Prepare DECA for npm package publication with proper licensing, versioning, and distribution.
++ 
++ ### Requirements:
++ - Choose license: Dual license (MIT for open source / Commercial for enterprise)
++ - Update package.json with proper metadata: description, keywords, repository, author, license
++ - Create proper bin entry point for CLI
++ - Ensure all dependencies are production-ready
++ - Add postinstall script for first-time setup hints
++ - Create .npmignore to exclude dev files
++ - Test package locally with &#96;npm pack&#96; and &#96;npm link&#96;
++ - Set up npm organization: &#96;@deca-dev/deca&#96; or &#96;deca-cli&#96;
++ 
++ ### Acceptance Criteria:
++ - Package can be installed globally: &#96;npm install -g @deca-dev/cli&#96;
++ - CLI works after global install
++ - License file present and referenced
++ - Package size is reasonable (&lt;5MB)
++ 
++ ---
++ 
++ ## Technical Notes
++ 
++ ### Files to Modify:
++ - &#96;deca-extension/src/cli.ts&#96; - New commands
++ - &#96;deca-extension/src/types.ts&#96; - New config types
++ - &#96;deca-extension/src/DevLog.ts&#96; - Auto-fill logic
++ - &#96;deca-extension/src/DecaEngine.ts&#96; - Recipe execution
++ - &#96;package.json&#96; - NPM metadata
++ 
++ ### New Files:
++ - &#96;deca-extension/src/recipes.ts&#96; - Recipe system
++ - &#96;deca-extension/src/update-checker.ts&#96; - Version checking
++ - &#96;scripts/postinstall.ts&#96; - Post-install hints
++ - &#96;.npmignore&#96; - NPM exclusions
++ - &#96;LICENSE&#96; - Dual license file
++ 
++ ---
++ 
++ ## Success Metrics
++ - All 6 features implemented and tested
++ - Zero breaking changes to existing CLI
++ - Documentation updated
++ - Ready for npm beta publish
++ 
+```
+
+</details>
+
+</tool-use>
+
+---
+
+<tool-use data-tool-type="write" data-tool-name="write">
+
+<details><summary>Tool use: **write** • Edit file: /Users/alejandroaaguilarp/Library/Mobile Documents/com~apple~CloudDocs/Projects/accounting-based-coding/.taskmaster/docs/prd-marketing.txt</summary>
+
+**Chunk 1**
+Lines added: 209, lines removed: 1
+
+```diff
+@@ -1,1 +1,209 @@
+- 
++ # DECA Marketing &amp; Commercial Launch PRD
++ 
++ ## Overview
++ Plan for DECA's commercial launch including pricing strategy, beta testing program, and marketing activities.
++ 
++ ---
++ 
++ ## Task 1: Pricing Strategy Development
++ **Priority: High**
++ 
++ Define pricing tiers based on market research and competitive analysis.
++ 
++ ### Requirements:
++ - Research competitor pricing: Snyk, SonarQube, CodeClimate, Semgrep
++ - Define target market segments: Solo developers, Small teams, Enterprise
++ - Create pricing tiers:
++   - **Free/Open Source Tier**: Core DECA features, single user, community support
++   - **Pro Tier ($19-29/month)**: Full features, 5 users, priority support, audit history
++   - **Team Tier ($49-99/month)**: Unlimited users, team dashboard, CI/CD integration, SLA
++   - **Enterprise Tier (Custom)**: On-premise, custom integrations, dedicated support
++ - Consider annual discount (2 months free)
++ - Define feature matrix per tier
++ - Create revenue projections (conservative, moderate, optimistic)
++ 
++ ### Deliverables:
++ - Pricing page copy
++ - Feature comparison matrix
++ - Revenue projection spreadsheet
++ - Competitive analysis document
++ 
++ ---
++ 
++ ## Task 2: Beta Testing Program
++ **Priority: High**
++ 
++ Establish a beta testing program to gather feedback before public launch.
++ 
++ ### Requirements:
++ - Define beta program goals: bug finding, feature validation, UX feedback
++ - Target 50-100 beta testers from different segments:
++   - 30% solo developers
++   - 40% small teams (2-10 people)
++   - 30% larger organizations
++ - Create beta application form (Typeform/Google Forms)
++ - Set up beta feedback channels: Discord server, GitHub Discussions
++ - Create beta-specific documentation and onboarding
++ - Define beta timeline: 4-6 weeks
++ - Offer beta perks: lifetime discount, founding member badge, priority feature requests
++ - Create feedback survey template (weekly check-ins)
++ - Plan beta graduation criteria
++ 
++ ### Deliverables:
++ - Beta application form
++ - Beta onboarding guide
++ - Discord server setup
++ - Weekly feedback survey
++ - Beta graduation report template
++ 
++ ---
++ 
++ ## Task 3: Marketing Website &amp; Landing Page
++ **Priority: High**
++ 
++ Create compelling marketing presence for DECA launch.
++ 
++ ### Requirements:
++ - Design landing page with sections:
++   - Hero: Value proposition + demo video
++   - Problem: AI code quality concerns
++   - Solution: How DECA works
++   - Features: Key capabilities with visuals
++   - Social proof: Testimonials, case studies (from beta)
++   - Pricing: Clear tier comparison
++   - FAQ: Common questions
++   - CTA: Try free / Join waitlist
++ - SEO optimization for target keywords: "AI code verification", "coding context management", "AI coding assistant audit"
++ - Create product demo video (2-3 minutes)
++ - Set up analytics: Google Analytics, Mixpanel
++ - Implement waitlist/early access signup
++ - Create comparison pages: DECA vs manual code review, DECA vs other tools
++ 
++ ### Deliverables:
++ - Landing page design (Figma)
++ - Landing page implementation
++ - Demo video script and production
++ - SEO keyword research document
++ - Analytics setup
++ 
++ ---
++ 
++ ## Task 4: Content Marketing Plan
++ **Priority: Medium**
++ 
++ Develop content strategy to establish thought leadership and drive organic traffic.
++ 
++ ### Requirements:
++ - Blog post calendar (12 posts for first quarter):
++   - "Why AI-Generated Code Needs Verification"
++   - "Introduction to Double-Entry Coding Architecture"
++   - "How DECA Prevents AI Code Quality Drift"
++   - "Setting Up DECA in 5 Minutes"
++   - "DECA vs Manual Code Review: A Comparison"
++   - "Security Auditing with DECA"
++   - "Managing Technical Debt with DEV_LOG"
++   - "DECA Best Practices for Teams"
++   - Case study posts from beta users
++ - Create social media presence: Twitter/X, LinkedIn, Dev.to
++ - Develop email nurture sequence (7 emails for waitlist)
++ - Create documentation site (separate from marketing)
++ - Plan launch announcement: Product Hunt, Hacker News, Reddit
++ 
++ ### Deliverables:
++ - Content calendar spreadsheet
++ - 3 launch blog posts drafted
++ - Social media accounts created
++ - Email sequence written
++ - Product Hunt preparation checklist
++ 
++ ---
++ 
++ ## Task 5: Launch Execution Plan
++ **Priority: Medium**
++ 
++ Coordinate all launch activities for maximum impact.
++ 
++ ### Requirements:
++ - Define launch date (target: Q1 2025)
++ - Create launch checklist with owners and deadlines
++ - Prepare press kit: logo assets, screenshots, boilerplate
++ - Draft press release
++ - Identify and reach out to relevant tech journalists/bloggers
++ - Plan launch day activities:
++   - Product Hunt launch (midnight Pacific)
++   - Hacker News post
++   - Twitter/X announcement thread
++   - LinkedIn post
++   - Email to waitlist
++   - Discord announcement
++ - Post-launch monitoring: respond to comments, fix urgent bugs
++ - Plan week 1 follow-up content
++ 
++ ### Deliverables:
++ - Launch day timeline
++ - Press kit (zip file)
++ - Press release draft
++ - Media outreach list
++ - Social media post drafts
++ 
++ ---
++ 
++ ## Task 6: Metrics &amp; Success Criteria
++ **Priority: Medium**
++ 
++ Define how we measure launch success.
++ 
++ ### Requirements:
++ - Define KPIs:
++   - Signups: 500 in first week, 2000 in first month
++   - Conversion to paid: 5% target
++   - Monthly Recurring Revenue (MRR): $5k in month 3
++   - Product Hunt ranking: Top 5 daily
++   - GitHub stars: 500 in first month
++   - Documentation visits: 10k in first month
++   - Support tickets: &lt;50/week
++ - Set up tracking dashboards
++ - Define reporting cadence (weekly during launch, monthly after)
++ - Create alerts for key metrics thresholds
++ 
++ ### Deliverables:
++ - Metrics dashboard (Notion/Spreadsheet)
++ - Tracking implementation guide
++ - Weekly report template
++ 
++ ---
++ 
++ ## Budget Estimates
++ 
++ | Item | Estimated Cost |
++ |------|----------------|
++ | Landing page design | $500-1000 |
++ | Demo video production | $500-2000 |
++ | Discord Nitro (server boosts) | $100/month |
++ | Product Hunt launch fee | $0 (free) |
++ | Email service (ConvertKit) | $29/month |
++ | Analytics tools | $0-50/month |
++ | Domain &amp; hosting | $50/year |
++ | **Total Year 1** | **$2000-5000** |
++ 
++ ---
++ 
++ ## Timeline
++ 
++ | Phase | Duration | Key Activities |
++ |-------|----------|----------------|
++ | Preparation | 2 weeks | Pricing, landing page, beta form |
++ | Beta Program | 4-6 weeks | Testing, feedback, iteration |
++ | Pre-launch | 2 weeks | Content prep, press outreach |
++ | Launch Week | 1 week | Full marketing push |
++ | Post-launch | Ongoing | Content marketing, sales |
++ 
++ ---
++ 
++ ## Success Criteria for Launch
++ - [ ] 500+ signups in first week
++ - [ ] Product Hunt Top 10 daily
++ - [ ] At least 5 beta user testimonials
++ - [ ] Zero critical bugs reported
++ - [ ] MRR trajectory toward $5k by month 3
++ 
+```
+
+</details>
+
+</tool-use>
+
+---
+
+<think><details><summary>Thought Process</summary>
+PRD files created. Now let me parse both PRDs with their respective tags.</details></think>
+
+---
+
+Now let me parse both PRDs with their respective tags:
+
+---
+
+<tool-use data-tool-type="mcp" data-tool-name="mcp_task-master-ai_parse_prd">
+<details>
+          <summary>Tool use: **mcp_task-master-ai_parse_prd**</summary>
+      
+*Called tool*: task-master-ai - parse_prd: Parse a Product Requirements Document (PRD) text file to automatically generate initial tasks. Reinitializing the project is not necessary to run this tool. It is recommended to run parse-prd after initializing the project and creating/importing a prd.txt file in the project root's .taskmaster/docs directory.
+
+*Parameters*:
+  * input: /Users/alejandroaaguilarp/Library/Mobile Documents/com~apple~CloudDocs/Projects/accounting-based-coding/.taskmaster/docs/prd-v080.txt
+  * projectRoot: /Users/alejandroaaguilarp/Library/Mobile Documents/com~apple~CloudDocs/Projects/accounting-based-coding
+  * force: false
+  * append: true
+  * tag: v0.8.0
+
+*Result*:
+{
+  "data": {
+    "message": "Successfully parsed PRD and generated tasks in /Users/alejandroaaguilarp/Library/Mobile Documents/com~apple~CloudDocs/Projects/accounting-based-coding/.taskmaster/tasks/tasks.json",
+    "outputPath": "/Users/alejandroaaguilarp/Library/Mobile Documents/com~apple~CloudDocs/Projects/accounting-based-coding/.taskmaster/tasks/tasks.json",
+    "telemetryData": {
+      "timestamp": "2025-12-30T04:28:14.633Z",
+      "userId": "1234567890",
+      "commandName": "parse-prd",
+      "modelUsed": "gpt-5.2-2025-12-11",
+      "providerName": "openai",
+      "inputTokens": 2101,
+      "outputTokens": 6236,
+      "totalTokens": 8337,
+      "totalCost": 0,
+      "currency": "USD",
+      "isUnknownCost": true
+    },
+    "tagInfo": {
+      "currentTag": "master",
+      "availableTags": [
+        "master"
+      ]
+    }
+  },
+  "version": {
+    "version": "0.40.1",
+    "name": "task-master-ai"
+  },
+  "tag": "master"
+}
+</details>
+</tool-use>
+
+---
+
+<tool-use data-tool-type="mcp" data-tool-name="mcp_task-master-ai_parse_prd">
+<details>
+          <summary>Tool use: **mcp_task-master-ai_parse_prd**</summary>
+      
+*Called tool*: task-master-ai - parse_prd: Parse a Product Requirements Document (PRD) text file to automatically generate initial tasks. Reinitializing the project is not necessary to run this tool. It is recommended to run parse-prd after initializing the project and creating/importing a prd.txt file in the project root's .taskmaster/docs directory.
+
+*Parameters*:
+  * input: /Users/alejandroaaguilarp/Library/Mobile Documents/com~apple~CloudDocs/Projects/accounting-based-coding/.taskmaster/docs/prd-marketing.txt
+  * projectRoot: /Users/alejandroaaguilarp/Library/Mobile Documents/com~apple~CloudDocs/Projects/accounting-based-coding
+  * force: false
+  * append: true
+  * tag: marketing
+
+*Result*:
+{
+  "data": {
+    "message": "Successfully parsed PRD and generated tasks in /Users/alejandroaaguilarp/Library/Mobile Documents/com~apple~CloudDocs/Projects/accounting-based-coding/.taskmaster/tasks/tasks.json",
+    "outputPath": "/Users/alejandroaaguilarp/Library/Mobile Documents/com~apple~CloudDocs/Projects/accounting-based-coding/.taskmaster/tasks/tasks.json",
+    "telemetryData": {
+      "timestamp": "2025-12-30T04:32:37.003Z",
+      "userId": "1234567890",
+      "commandName": "parse-prd",
+      "modelUsed": "gpt-5.2-2025-12-11",
+      "providerName": "openai",
+      "inputTokens": 2270,
+      "outputTokens": 3800,
+      "totalTokens": 6070,
+      "totalCost": 0,
+      "currency": "USD",
+      "isUnknownCost": true
+    },
+    "tagInfo": {
+      "currentTag": "master",
+      "availableTags": [
+        "master",
+        "v0.8.0"
+      ]
+    }
+  },
+  "version": {
+    "version": "0.40.1",
+    "name": "task-master-ai"
+  },
+  "tag": "master"
+}
+</details>
+</tool-use>
+
+---
+
+<think><details><summary>Thought Process</summary>
+Both PRDs were successfully parsed. Now let me get all the tasks to show the user what was created.</details></think>
+
+---
+
+Both PRDs parsed successfully. Let me fetch the tasks to show you what was created:
+
+---
+
+<tool-use data-tool-type="mcp" data-tool-name="mcp_task-master-ai_get_tasks">
+<details>
+          <summary>Tool use: **mcp_task-master-ai_get_tasks**</summary>
+      
+*Called tool*: task-master-ai - get_tasks: Get all tasks from Task Master, optionally filtering by status and including subtasks.
+
+*Parameters*:
+  * projectRoot: /Users/alejandroaaguilarp/Library/Mobile Documents/com~apple~CloudDocs/Projects/accounting-based-coding
+  * tag: v0.8.0
+
+*Result*:
+{
+  "data": {
+    "tasks": [
+      {
+        "id": "1",
+        "title": "Extend config + types for session tagging, recipes, and update checks",
+        "description": "Add new configuration fields and TypeScript types required by v0.8.0 features, including session-tag preference, recipes, and update check toggle.",
+        "status": "pending",
+        "priority": "high",
+        "dependencies": [],
+        "details": "Files: `deca-extension/src/types.ts` and config load/save utilities (where `deca.config.json` is read/written).\n\nImplement/extend config schema (backwards compatible, defaults applied when missing):\n- `sessionTagTasks?: boolean` (default: true if `--session-tag` not specified? PRD implies toggle; choose default `true` for best DX, but ensure no breaking changes by preserving previous behavior if existed.)\n- `checkUpdates?: boolean` (default: true)\n- `recipes?: Array<{ name: string; commands: string[]; continueOnErrorDefault?: boolean }>` or a map `{ [name: string]: { commands: string[] } }` (PRD shows both built-in and custom; easiest: map for custom + built-ins in code).\n\nPseudo-code:\n```ts\n// types.ts\nexport interface DecaConfig {\n  sessionTagTasks?: boolean;\n  checkUpdates?: boolean;\n  recipes?: Record<string, { commands: string[] }>;\n}\n\nexport function withDefaults(cfg: Partial<DecaConfig>): DecaConfig {\n  return {\n    sessionTagTasks: cfg.sessionTagTasks ?? true,\n    checkUpdates: cfg.checkUpdates ?? true,\n    recipes: cfg.recipes ?? {},\n  };\n}\n```\n\nEnsure config writer preserves unknown keys (merge) and only updates known fields when toggles are changed.\n\nAcceptance linkage:\n- Needed for Feature 1 toggle, Feature 3 recipes storage, Feature 5 toggle.",
+        "testStrategy": "- Unit: config defaulting when fields absent.\n- Unit: config merge preserves unknown keys.\n- Unit: reading/writing `sessionTagTasks` and `checkUpdates` round-trips.\n- Regression: existing config without new fields still loads and CLI works.",
+        "subtasks": []
+      },
+      {
+        "id": "2",
+        "title": "Implement session lifecycle: capture session ID on `deca start` and persist current session context",
+        "description": "On `deca start`, capture session ID and persist it so other commands (Task creation/tagging and task list filtering) can reference the current session.",
+        "status": "pending",
+        "priority": "high",
+        "dependencies": [
+          "1"
+        ],
+        "details": "Files: `deca-extension/src/cli.ts` (command), potentially `DecaEngine` or session store module.\n\nRequirements:\n- Capture session ID on `deca start` (format example `YYYYMMDD_HHMMSS_XXXX`).\n- Add CLI option `--session-tag` to enable/disable session tagging behavior; store preference in `deca.config.json`.\n\nImplementation approach:\n- When `deca start` runs:\n  1) generate sessionId: timestamp + random suffix.\n  2) persist to `.deca/session/current.json` (or existing DECA session file if already used), e.g.:\n     `{ \"sessionId\": \"...\", \"startedAt\": \"ISO\", \"sessionTagTasks\": boolean }`\n  3) if `--session-tag` passed explicitly, update `deca.config.json.sessionTagTasks` accordingly.\n\nPseudo-code:\n```ts\nfunction newSessionId(now = new Date()): string {\n  const stamp = format(now, 'yyyyMMdd_HHmmss');\n  const rand = crypto.randomBytes(2).toString('hex').toUpperCase();\n  return `${stamp}_${rand}`;\n}\n\nasync function decaStart(opts) {\n  const cfg = loadConfigWithDefaults();\n  const sessionTag = opts.sessionTag ?? cfg.sessionTagTasks;\n  const sessionId = newSessionId();\n  writeJson('.deca/session/current.json', { sessionId, startedAt: new Date().toISOString(), sessionTag });\n  if (opts.sessionTag !== undefined) {\n    saveConfig({ ...cfg, sessionTagTasks: opts.sessionTag });\n  }\n}\n```\n\nAlso expose helper `getCurrentSession()` used by other features.\n\nAcceptance linkage:\n- Enables Feature 1 tagging + Feature 2 log fill (since last session) and Feature 5 update check on start.",
+        "testStrategy": "- Unit: sessionId format and uniqueness (basic probabilistic check).\n- Unit: `deca start --session-tag=false` persists session context and updates config.\n- Integration: run `deca start`, then read `.deca/session/current.json` to confirm sessionId exists.\n- Regression: `deca start` without flag respects config default.",
+        "subtasks": []
+      },
+      {
+        "id": "3",
+        "title": "Session-tagged Taskmaster task creation (auto tag with current session ID)",
+        "description": "When creating tasks via Taskmaster during a DECA session, automatically set `tag: <session_id>` on new tasks when enabled.",
+        "status": "pending",
+        "priority": "high",
+        "dependencies": [
+          "2"
+        ],
+        "details": "Files: likely `deca-extension/src/cli.ts` (task create wrapper) and/or Taskmaster integration layer.\n\nRequirement interpretation: DECA must ensure tasks created “via Taskmaster during the session” get tagged. Most direct path:\n- If DECA exposes task creation commands that call Taskmaster, inject `tag` field/flag.\n- If DECA triggers Taskmaster programmatically, wrap the call and pass tag.\n\nImplementation steps:\n1) Identify the code path that creates tasks (e.g., `deca task add/create` mapping to Taskmaster). Add hook:\n   - load current session (`getCurrentSession()`), check session.sessionTag === true.\n   - set task payload `tag = sessionId` (or append to tags if Taskmaster supports array).\n2) Ensure it only applies to tasks created after `deca start` and while session file exists.\n\nPseudo-code (conceptual):\n```ts\nasync function createTaskViaTaskmaster(input) {\n  const session = getCurrentSession();\n  const cfg = loadConfigWithDefaults();\n  const enabled = session?.sessionTag ?? cfg.sessionTagTasks;\n  const tag = enabled && session?.sessionId ? session.sessionId : undefined;\n\n  const payload = {\n    ...input,\n    ...(tag ? { tag } : {}),\n  };\n  return taskmaster.createTask(payload);\n}\n```\n\nEdge cases:\n- If Taskmaster uses `tags: string[]`, then:\n  `tags: [...existing, sessionId]`.\n- If user manually supplies a tag, decide merge strategy: include both (do not override user-provided tag).\n\nAcceptance linkage:\n- “Tasks created after `deca start` have session ID as tag.”",
+        "testStrategy": "- Unit: when sessionTag enabled, payload includes sessionId tag.\n- Unit: when disabled (flag or config), payload does not include sessionId tag.\n- Integration: simulate task creation in a started session and verify stored task has tag/sessionId.\n- Regression: existing task creation behavior unchanged when no session active.",
+        "subtasks": []
+      },
+      {
+        "id": "4",
+        "title": "Task list filtering by current session and display session ID in output",
+        "description": "Add `deca task list --session` to show only tasks tagged with current session ID, and display session ID in list output when filtering by session.",
+        "status": "pending",
+        "priority": "high",
+        "dependencies": [
+          "2",
+          "3"
+        ],
+        "details": "Files: `deca-extension/src/cli.ts` (task list command).\n\nRequirements:\n- `deca task list --session` shows only current session tasks.\n- Display session ID in task list output when filtering by session.\n\nImplementation:\n1) Add option `--session` to task list command.\n2) If `--session` is set:\n   - read current sessionId from `.deca/session/current.json`.\n   - query Taskmaster tasks and filter where tag(s) contains sessionId.\n3) Output format: when session filter active, include header line like:\n   `Session: <sessionId>` and/or add a column `sessionTag` for each task.\n\nPseudo-code:\n```ts\nasync function listTasks(opts) {\n  const tasks = await taskmaster.listTasks();\n  if (opts.session) {\n    const { sessionId } = getCurrentSessionOrThrow();\n    const filtered = tasks.filter(t => t.tag === sessionId || (t.tags?.includes(sessionId)));\n    print(`Session: ${sessionId}`);\n    renderTaskTable(filtered, { showSession: true });\n  } else {\n    renderTaskTable(tasks);\n  }\n}\n```\n\nAcceptance linkage:\n- Satisfies `deca task list --session` behavior.",
+        "testStrategy": "- Unit: filtering logic works for `tag` string and `tags[]` variants.\n- Integration: create two tasks in different sessions; verify `--session` returns only current.\n- Snapshot/CLI output test: ensure sessionId is printed when `--session` used.\n- Negative: `--session` with no active session should return a clear error message.",
+        "subtasks": []
+      },
+      {
+        "id": "5",
+        "title": "DEV_LOG auto-fill: git history + file change extraction and append-only writer",
+        "description": "Implement `deca log fill [--since DATE] [--auto]` to analyze git commits, changed files, commit messages, and authors since last session or specified date, then append generated entries to DEV_LOG.yaml preserving existing content.",
+        "status": "pending",
+        "priority": "high",
+        "dependencies": [
+          "2"
+        ],
+        "details": "Files: `deca-extension/src/cli.ts` (command), `deca-extension/src/DevLog.ts` (core logic).\n\nCore requirements:\n- New command `deca log fill [--since DATE] [--auto]`.\n- Analyze git commits since last session or specified date.\n- Extract changed files, commit messages, authors.\n- Append-only: preserve existing entries.\n- Generated entries include timestamps and source references.\n\nImplementation outline:\n1) Determine since timestamp:\n   - If `--since` provided: parse date (ISO or common formats) to git `--since`.\n   - Else: use last session start time from session history (if only current session exists, store previous session end/start; minimally: use `.deca/session/current.json.startedAt` as “since last session start” for v0.8.0).\n2) Run git commands:\n   - `git log --since=<since> --pretty=format:%H%x1f%an%x1f%ad%x1f%s --date=iso`\n   - For each commit hash: `git show --name-only --pretty=format: <hash>` to extract file list (or `git diff-tree --no-commit-id --name-only -r <hash>`).\n3) Construct DEV_LOG entries (YAML objects) with:\n   - timestamp (ISO)\n   - source reference: commit hash, author, commit date\n   - summary derived from commit message\n   - changed files list\n4) Append to `DEV_LOG.yaml`:\n   - Read existing file if exists.\n   - Parse YAML safely (keep minimal formatting guarantees). If parsing fails, fall back to append a YAML document section with a clear marker.\n   - Append new entries at end.\n\nPseudo-code:\n```ts\nconst commits = parseGitLog(exec('git log ...'));\nconst entries = commits.map(c => ({\n  type: 'change',\n  at: new Date().toISOString(),\n  source: { commit: c.hash, author: c.author, committedAt: c.date },\n  summary: c.subject,\n  files: c.files,\n}));\nappendDevLogYaml('DEV_LOG.yaml', entries);\n```\n\nNote: Decision records and tech debt entries handled in next task (interactive classification + TODO/FIXME scan).",
+        "testStrategy": "- Unit: date parsing for `--since` and fallback to session time.\n- Unit: git log parsing (field separator-based parsing).\n- Integration (repo fixture): create commits, run `deca log fill`, verify DEV_LOG.yaml appended with expected commit refs.\n- Regression: running twice should append new entries only if commit window changes; ensure no file truncation (append-only).\n- Error handling: non-git directory yields helpful message and non-zero exit.",
+        "subtasks": []
+      },
+      {
+        "id": "6",
+        "title": "DEV_LOG enrichment: decisions + tech debt generation, interactive confirmation, and `--auto` mode",
+        "description": "Enhance `deca log fill` to generate decision records from significant changes, tech debt from TODO/FIXME comments, and support interactive confirmations unless `--auto` is set.",
+        "status": "pending",
+        "priority": "high",
+        "dependencies": [
+          "5"
+        ],
+        "details": "Files: `deca-extension/src/DevLog.ts` (analysis + prompts), `deca-extension/src/cli.ts`.\n\nRequirements:\n- Auto-generate decision records from significant changes.\n- Auto-generate tech debt entries from TODO/FIXME comments.\n- Support interactive mode for confirmation.\n- Support `--auto` flag for CI/CD pipelines (no prompts).\n\nImplementation approach (heuristic, minimal but “meaningful”):\n1) Significant change detection for decisions:\n   - Treat commits touching config/build/deps as significant:\n     - `package.json`, lockfiles, `.github/`, `Dockerfile`, tooling configs, `deca.config.json`, `*.yml` pipeline files.\n   - Or commit message contains keywords: `refactor`, `breaking`, `migrate`, `architecture`, `decision`.\n   - Generate a decision record entry:\n     `{ type: 'decision', summary, rationale: derived from commit subject, source: commit }`\n2) Tech debt from TODO/FIXME:\n   - For changed files since window, scan current working tree content for `TODO`/`FIXME` lines (or restrict to files changed in commits to reduce scope).\n   - Capture file path + line snippet.\n   - De-duplicate by `(file, snippet)`.\n3) Interactive confirmation:\n   - If `--auto` false: show proposed entries grouped by type and prompt yes/no per group or per entry.\n   - If `--auto` true: write without prompts.\n\nPseudo-code:\n```ts\nconst significantCommits = commits.filter(isSignificant);\nconst decisionEntries = significantCommits.map(toDecisionEntry);\n\nconst filesToScan = unique(commits.flatMap(c => c.files));\nconst debtItems = scanTodos(filesToScan);\nconst debtEntries = debtItems.map(i => ({ type:'tech_debt', at: now(), item: i }));\n\nconst proposed = [...changeEntries, ...decisionEntries, ...debtEntries];\nconst final = opts.auto ? proposed : await confirmInteractively(proposed);\nappendDevLogYaml(path, final);\n```\n\nEnsure all generated entries include timestamps and source references (commit hash or file+line for TODOs).\n\nAcceptance linkage:\n- `--auto` works without prompts.\n- Entries are meaningful, timestamped, and referenced.",
+        "testStrategy": "- Unit: `isSignificant()` classification on file patterns and message keywords.\n- Unit: TODO/FIXME scanner extracts file/snippet and de-duplicates.\n- CLI test: in interactive mode, simulate prompt answers (mock prompt module) to accept/reject entries.\n- CI mode test: `--auto` never calls prompt and exits 0.\n- Output validation: appended YAML contains decision + tech debt entries with required fields.",
+        "subtasks": []
+      },
+      {
+        "id": "7",
+        "title": "Command recipes system: config-driven + built-in recipes with progress and error modes",
+        "description": "Implement compound command execution via `deca recipe <name>` / `deca run <recipe>` with built-in recipes, custom recipes in config, progress indicators, and `--continue-on-error`.",
+        "status": "pending",
+        "priority": "medium",
+        "dependencies": [
+          "1"
+        ],
+        "details": "Files: `deca-extension/src/recipes.ts` (new), `deca-extension/src/DecaEngine.ts` (execution), `deca-extension/src/cli.ts` (commands).\n\nRequirements:\n- Config section: `deca.config.json > recipes`.\n- Built-in recipes:\n  - `morning`: `start`, `reconcile`, `audit`\n  - `evening`: `reconcile --strict`, `end`\n  - `full`: `reconcile`, `audit --detailed`, `workflow`\n- Execute via `deca recipe <name>` or alias `deca run <recipe>`.\n- Show progress with step indicators.\n- Abort on first failure or continue mode via `--continue-on-error`.\n\nImplementation:\n1) `recipes.ts` exports:\n   - `getBuiltInRecipes(): Record<string,string[]>`\n   - `resolveRecipe(name, cfg): string[]` merges built-in + cfg.recipes override/extension.\n2) Command parser:\n   - Parse each step string into argv tokens (basic shell-like split; simplest: split on spaces while honoring quoted strings if current CLI supports it).\n3) Execution:\n   - For each step i:\n     - Print: `[i/n] deca <cmd>`\n     - Invoke internal command handler (preferred) rather than spawning a new process, to keep state (session, config) consistent.\n     - Capture exit code/errors.\n     - If failure and not continueOnError: stop and return non-zero.\n\nPseudo-code:\n```ts\nfor (let i=0; i<steps.length; i++) {\n  console.log(`[${i+1}/${steps.length}] ${steps[i]}`);\n  try {\n    await engine.runCommandString(steps[i]);\n  } catch (e) {\n    if (!opts.continueOnError) throw e;\n    failures.push({ step: steps[i], error: e });\n  }\n}\nif (failures.length) process.exitCode = 1;\n```\n\nAcceptance linkage:\n- `deca recipe morning` executes start->reconcile->audit with progress.\n- Custom recipes read from config.\n- `--continue-on-error` available.",
+        "testStrategy": "- Unit: recipe resolution precedence (custom overrides or extends expected behavior as implemented).\n- Unit: step parsing into argv tokens.\n- Integration: mock internal command runner to verify ordered invocation and progress output.\n- Failure mode tests: abort-on-error default; continue-on-error runs remaining steps and exits non-zero.\n- Regression: individual commands still callable directly.",
+        "subtasks": []
+      },
+      {
+        "id": "8",
+        "title": "Taskmaster tools integration: config existence detection, merge behavior, version check, and `deca tools check taskmaster`",
+        "description": "Prevent DECA from overwriting Taskmaster configs, merge when they exist, add Taskmaster setup verification command, warn on outdated versions, and support `deca init --taskmaster-self-config`.",
+        "status": "pending",
+        "priority": "medium",
+        "dependencies": [],
+        "details": "Files: `deca-extension/src/cli.ts` (init + tools check), Taskmaster integration module(s).\n\nRequirements:\n- Detect existing `.mcp.json` and `.taskmaster/config.json`.\n- If exists, merge settings rather than overwrite.\n- Add `deca tools check taskmaster`.\n- Detect Taskmaster version and warn if outdated.\n- Option: `deca init --taskmaster-self-config` to let Taskmaster handle its own config.\n\nImplementation outline:\n1) Config detection:\n```ts\nconst mcpExists = fs.existsSync('.mcp.json');\nconst tmCfgExists = fs.existsSync('.taskmaster/config.json');\n```\n2) Merge strategy (JSON):\n- Read existing JSON.\n- Create desired DECA additions.\n- Deep-merge objects; for arrays, prefer concatenation with de-dupe (or preserve existing if conflict).\n- Write back only if changes needed.\n\nPseudo-code:\n```ts\nfunction deepMerge(a,b){ /* object merge, b wins on scalars */ }\nconst merged = deepMerge(existing, desired);\nwriteJson(path, merged);\n```\n3) `deca init --taskmaster-self-config`:\n- Skip writing/merging Taskmaster config files entirely; instead print guidance and rely on Taskmaster.\n\n4) Version detection:\n- Attempt `npx taskmaster --version` or read installed package version (if Taskmaster is a dependency) via `require('taskmaster/package.json').version`.\n- Compare against a minimum recommended version encoded in DECA (or simply warn if version cannot be determined/outdated per PRD; PRD doesn’t specify min version—implement as: warn if major version is behind current known compatible major if DECA already expects one; otherwise warn only when detection fails).\n\n5) `deca tools check taskmaster`:\n- Output:\n  - config files present?\n  - version detected?\n  - merge/self-config mode info\n  - actionable warnings\n\nAcceptance linkage:\n- `deca init` doesn’t overwrite; merges.\n- `deca tools check` includes Taskmaster status and outdated warning.",
+        "testStrategy": "- Unit: deep merge logic (nested objects, arrays) and idempotence.\n- Integration: with pre-existing `.mcp.json` and `.taskmaster/config.json`, run `deca init` and verify fields preserved + added.\n- CLI: `deca init --taskmaster-self-config` does not modify files.\n- CLI: `deca tools check taskmaster` outputs expected status codes/messages.\n- Version detection test: mock version source to trigger outdated warning path.",
+        "subtasks": []
+      },
+      {
+        "id": "9",
+        "title": "Update check system: npm registry lookup, caching, `deca update check`, `deca update`, and `deca start` notification",
+        "description": "Implement version checking against npm registry with 24h cache, configurable toggle, non-intrusive notification on `deca start`, and update commands.",
+        "status": "pending",
+        "priority": "high",
+        "dependencies": [
+          "1",
+          "2"
+        ],
+        "details": "Files: `deca-extension/src/update-checker.ts` (new), `deca-extension/src/cli.ts` (commands + start hook).\n\nRequirements:\n- On `deca start`, check npm registry for latest DECA version (rate-limited: max 1 per 24h).\n- Cache in `.deca/cache/version-check.json` with last check timestamp + latest version.\n- Non-intrusive notification if update available.\n- Commands:\n  - `deca update check`\n  - `deca update` runs npm/pnpm update\n- Config: `deca.config.json > checkUpdates: boolean`\n\nImplementation:\n1) Determine package name from PRD (org undecided). Implement lookup using current `package.json` `name` at runtime to avoid hardcoding:\n```ts\nconst pkg = readJson('package.json');\nconst name = pkg.name;\n```\n2) Registry query (no auth):\n- GET `https://registry.npmjs.org/<name>` and read `dist-tags.latest`.\n- Use Node 18+ global `fetch` if available; otherwise lightweight HTTPS.\n3) Cache logic:\n- Cache file structure:\n```json\n{ \"lastCheckedAt\": \"ISO\", \"latest\": \"x.y.z\" }\n```\n- If now - lastCheckedAt < 24h: reuse cached.\n4) Compare versions using semver.\n5) Notification:\n- On `deca start`, if `checkUpdates` true and update available: print single-line message (no prompts).\n6) `deca update check`:\n- Always performs check (or respect cache but show both current and cached/remote; simplest: allow `--no-cache` optional, not required—so keep to PRD and still rate-limit by default).\n7) `deca update`:\n- Detect package manager by lockfile presence:\n  - `pnpm-lock.yaml` => `pnpm update -g <name>` (or `pnpm add -g <name>@latest`)\n  - `package-lock.json` or default => `npm update -g <name>`\n- Spawn with stdio inherit.\n\nPseudo-code:\n```ts\nexport async function checkForUpdates({force=false}): Promise<{current, latest, hasUpdate}> {\n  const current = pkg.version;\n  const cache = readCache();\n  if (!force && cacheFresh(cache)) return compare(current, cache.latest);\n  const latest = await fetchLatestFromRegistry(name);\n  writeCache({ lastCheckedAt: nowIso, latest });\n  return compare(current, latest);\n}\n```\n\nAcceptance linkage:\n- Notification only when new version exists.\n- Manual check displays versions.\n- Update performs actual update.\n- Rate-limited to 24h.",
+        "testStrategy": "- Unit: cache freshness logic (24h boundary).\n- Unit: semver comparison for update availability.\n- Integration: mock registry HTTP response to return higher version and verify notification on `deca start`.\n- Integration: verify cache file written to `.deca/cache/version-check.json`.\n- CLI: `deca update check` prints current vs latest.\n- CLI: `deca update` spawns correct package manager command based on lockfiles (mock spawn).",
+        "subtasks": []
+      },
+      {
+        "id": "10",
+        "title": "NPM package preparation: licensing, CLI bin entry, postinstall hints, .npmignore, and local pack/link validation",
+        "description": "Prepare DECA for npm publication with dual license, proper package metadata, working global CLI bin, postinstall setup hints, and distribution hygiene.",
+        "status": "pending",
+        "priority": "high",
+        "dependencies": [],
+        "details": "Files: `package.json`, `scripts/postinstall.ts` (new), `.npmignore` (new), `LICENSE` (new).\n\nRequirements:\n- Dual license file (MIT for OSS / Commercial for enterprise) and reference from package.json.\n- Update `package.json` metadata: description, keywords, repository, author, license.\n- Proper `bin` entry point for CLI.\n- Ensure dependencies are production-ready.\n- Add postinstall script for first-time setup hints.\n- Add `.npmignore` to exclude dev files.\n- Validate with `npm pack` and `npm link`.\n- Decide npm organization/name: `@deca-dev/deca` or `deca-cli` (PRD also mentions `@deca-dev/cli` in acceptance; implement as whatever is already in repo, but ensure `bin` works regardless; if name change is required, apply consistently).\n\nImplementation steps:\n1) `package.json`:\n- Ensure:\n  - `name`, `version`, `description`, `keywords`, `repository`, `author`, `license`\n  - `bin`: e.g. `{ \"deca\": \"dist/cli.js\" }` (or correct built path)\n  - `files`: whitelist dist + needed assets OR use `.npmignore` (PRD asks `.npmignore`; can also add `files` for safety).\n  - `scripts.postinstall`: `node dist/scripts/postinstall.js` (or `node scripts/postinstall.js` if shipped).\n2) Build pipeline alignment:\n- Ensure `deca-extension/src/cli.ts` builds to the bin target.\n- Ensure shebang in built CLI (`#!/usr/bin/env node`) at top of compiled output; if using TS build, inject via source or build config.\n3) `scripts/postinstall.ts`:\n- Print first-time setup hints (no prompts), e.g. where config lives, suggest running `deca init`.\n4) `.npmignore`:\n- Exclude tests, fixtures, local caches, TS sources if not needed, `.deca/`, docs build artifacts, etc.\n5) `LICENSE`:\n- Include MIT text + additional commercial terms section per PRD.\n\nValidation commands (documented in task):\n- `npm pack` and check tarball size < 5MB.\n- `npm install -g <tarball>` or `npm link` and run `deca --help`.\n\nAcceptance linkage:\n- Global install works and CLI runs.\n- License present and referenced.\n- Package size reasonable.",
+        "testStrategy": "- Manual/release test: `npm pack` then inspect tarball contents; verify size < 5MB.\n- Manual: `npm install -g ./deca-*.tgz` then run `deca --help` and key commands.\n- Automated (CI) smoke: install from packed tarball in a clean temp dir and run `deca --version`.\n- Verify postinstall script runs without error in a clean environment (no git repo required).\n- Lint check: package.json fields present; bin target exists after build.",
+        "subtasks": []
+      }
+    ],
+    "filter": "all",
+    "stats": {
+      "total": 10,
+      "completed": 0,
+      "inProgress": 0,
+      "pending": 10,
+      "blocked": 0,
+      "deferred": 0,
+      "cancelled": 0,
+      "review": 0,
+      "completionPercentage": 0,
+      "subtasks": {
+        "total": 0,
+        "completed": 0,
+        "inProgress": 0,
+        "pending": 0,
+        "blocked": 0,
+        "deferred": 0,
+        "cancelled": 0,
+        "completionPercentage": 0
+      }
+    }
+  },
+  "version": {
+    "version": "0.40.1",
+    "name": "task-master-ai"
+  },
+  "tag": "v0.8.0"
+}
+</details>
+</tool-use>
+
+---
+
+<tool-use data-tool-type="mcp" data-tool-name="mcp_task-master-ai_get_tasks">
+<details>
+          <summary>Tool use: **mcp_task-master-ai_get_tasks**</summary>
+      
+*Called tool*: task-master-ai - get_tasks: Get all tasks from Task Master, optionally filtering by status and including subtasks.
+
+*Parameters*:
+  * projectRoot: /Users/alejandroaaguilarp/Library/Mobile Documents/com~apple~CloudDocs/Projects/accounting-based-coding
+  * tag: marketing
+
+*Result*:
+{
+  "data": {
+    "tasks": [
+      {
+        "id": "1",
+        "title": "Competitive pricing & market segmentation research",
+        "description": "Collect and synthesize competitor pricing and packaging data and define DECA target segments to ground pricing tiers and positioning.",
+        "status": "pending",
+        "priority": "high",
+        "dependencies": [],
+        "details": "Implementation steps:\n- Create a research template (spreadsheet) with columns: vendor, tier name, monthly price, annual price, included seats, key features, limits (repos/LOC/scans), support/SLA, integrations, deployment options, add-ons, notes.\n- Research competitors explicitly listed: Snyk, SonarQube, CodeClimate, Semgrep.\n  - Capture public pricing pages and (where relevant) OSS/self-hosted vs cloud differences.\n  - Normalize prices to $/month and $/year; note per-seat vs per-project models.\n- Define DECA segments per PRD:\n  - Solo developers\n  - Small teams (2–10)\n  - Enterprise\n- Output artifacts (stored in shared drive/repo):\n  - Competitive analysis document summarizing: common tier patterns, typical price bands, value props, and gaps/opportunities for DECA.\n  - Segment definitions with assumed willingness-to-pay ranges.\nPseudo-structure for spreadsheet rows:\n- competitor_rows = [{vendor, tier, price_monthly, price_annual, seats, features[], limits, support_level, integrations[], notes}]\n- segment_rows = [{segment, pains[], desired_outcomes[], assumed_budget_range}]\n",
+        "testStrategy": "Validation checklist:\n- Verify each competitor has complete rows for all publicly listed tiers and that sources (URLs/screenshots) are captured.\n- Cross-check pricing values for arithmetic correctness (annual↔monthly equivalence).\n- Confirm segment definitions match PRD (solo/small team/enterprise) and include at least 3 pains + 3 desired outcomes per segment.",
+        "subtasks": []
+      },
+      {
+        "id": "2",
+        "title": "Define DECA pricing tiers, feature matrix, and annual discount policy",
+        "description": "Translate research into DECA tier definitions (Free/OSS, Pro, Team, Enterprise), including seat counts, included features, and annual discount policy.",
+        "status": "pending",
+        "priority": "high",
+        "dependencies": [
+          "1"
+        ],
+        "details": "Implementation steps:\n- Define tier guardrails per PRD:\n  - Free/Open Source: core DECA features, single user, community support.\n  - Pro: $19–29/month, full features, 5 users, priority support, audit history.\n  - Team: $49–99/month, unlimited users, team dashboard, CI/CD integration, SLA.\n  - Enterprise: custom, on-premise, custom integrations, dedicated support.\n- Decide final price points within ranges (Pro and Team) using competitor bands and segment WTP assumptions.\n- Specify annual discount: “2 months free” => annual_price = monthly_price * 10.\n- Build feature comparison matrix table:\n  - Rows: features (core DECA features, audit history, team dashboard, CI/CD integration, SLA, on-premise, custom integrations, support level).\n  - Columns: tiers.\n- Draft pricing page copy blocks:\n  - Tier descriptions, intended audience, CTA labels.\nPseudo-table representation:\n- tiers = {\n  free: {price_monthly: 0, seats: 1, support: 'community', features:[...]},\n  pro: {price_monthly: X, seats: 5, support: 'priority', features:[..., 'audit_history']},\n  team:{price_monthly: Y, seats: 'unlimited', support:'SLA', features:[..., 'team_dashboard','cicd_integration']},\n  ent:{price:'custom', deployment:'on-prem', support:'dedicated', features:[..., 'custom_integrations']}\n}\n- annual_price(tier) = tier.price_monthly * 10 (where numeric)\n",
+        "testStrategy": "Review-based validation:\n- Confirm tier definitions exactly satisfy PRD constraints (seat counts, required features per tier, Enterprise attributes).\n- Check annual discount math and consistency across copy and matrix.\n- Run an internal “scenario check” for each segment to ensure there is a clear tier fit and CTA.",
+        "subtasks": []
+      },
+      {
+        "id": "3",
+        "title": "Revenue projection model (conservative/moderate/optimistic)",
+        "description": "Create a revenue projection spreadsheet modeling signups, conversion-to-paid, and MRR trajectories for three scenarios.",
+        "status": "pending",
+        "priority": "high",
+        "dependencies": [
+          "2"
+        ],
+        "details": "Implementation steps:\n- Create spreadsheet tabs: Inputs, Scenario_Conservative, Scenario_Moderate, Scenario_Optimistic, Summary.\n- Inputs include:\n  - Monthly site traffic/signups assumptions (guided by PRD success criteria: 500 signups week 1; 2000 month 1).\n  - Conversion to paid target baseline: 5% (PRD) with scenario adjustments.\n  - Mix assumptions across Pro vs Team vs Enterprise.\n  - Churn assumption (if unspecified, include as adjustable input cell; keep model simple).\n  - Annual plan uptake (optional input) using 2-month-free pricing.\n- Output metrics:\n  - New paid customers/month by tier\n  - MRR by month, cumulative revenue\n  - Month-3 MRR check vs PRD target ($5k)\n- Keep formulas transparent; use named ranges.\nPseudo-formulas:\n- paid_signups_m = total_signups_m * conversion_rate\n- tier_customers_m = paid_signups_m * tier_mix_pct\n- mrr_m = SUM_over_tiers(tier_customers_active_m * tier_price_monthly)\n- customers_active_m = customers_active_(m-1) + new_customers_m - churned_customers_m\n",
+        "testStrategy": "Spreadsheet QA:\n- Sanity-check outputs: month 1 signups align with PRD targets under moderate scenario.\n- Ensure MRR responds correctly to input changes (conversion rate, tier mix, prices).\n- Validate that moderate scenario can plausibly reach $5k MRR by month 3 (or document gap explicitly).",
+        "subtasks": []
+      },
+      {
+        "id": "4",
+        "title": "Beta program design: goals, timeline, criteria, and artifacts",
+        "description": "Define the beta program structure (goals, 4–6 week timeline, graduation criteria, perks) and create reusable templates for onboarding and reporting.",
+        "status": "pending",
+        "priority": "high",
+        "dependencies": [],
+        "details": "Implementation steps:\n- Define beta program goals per PRD: bug finding, feature validation, UX feedback.\n- Set beta timeline: 4–6 weeks with weekly check-ins.\n  - Week 0: onboarding\n  - Weeks 1–4/6: usage + weekly survey\n  - Final week: graduation assessment + testimonial requests\n- Define participant targets and quota tracking:\n  - Total 50–100 testers\n  - 30% solo, 40% small teams (2–10), 30% larger orgs\n- Define perks per PRD: lifetime discount, founding member badge, priority feature requests.\n- Create beta graduation criteria (explicit checklist):\n  - Minimum engagement (e.g., completed onboarding, responded to X surveys)\n  - Critical bug count threshold (tie to PRD “zero critical bugs reported” goal at launch)\n  - Testimonial availability request process\n- Create templates:\n  - Beta onboarding guide (doc outline: prerequisites, how to access, how to give feedback, support channels)\n  - Beta graduation report template (summary metrics, key learnings, top issues, recommended fixes)\n  - Weekly survey template (questions for bug/UX/feature validation)\n",
+        "testStrategy": "Program readiness review:\n- Confirm all PRD-required elements exist: goals, 4–6 week timeline, perks, graduation criteria, weekly survey template, onboarding guide, graduation report template.\n- Run a dry-run with 1–2 internal users filling onboarding and weekly survey to ensure clarity and completeness.",
+        "subtasks": []
+      },
+      {
+        "id": "5",
+        "title": "Build beta application form and intake workflow",
+        "description": "Create the beta application form (Typeform or Google Forms) and a workflow to select, segment, and onboard 50–100 testers across required proportions.",
+        "status": "pending",
+        "priority": "high",
+        "dependencies": [
+          "4"
+        ],
+        "details": "Implementation steps:\n- Choose tool (Typeform or Google Forms) per PRD.\n- Form fields:\n  - Contact: name, email\n  - Segment classification: solo vs small team vs larger org; team size\n  - Role (dev/lead/security/etc.)\n  - Tech stack and CI/CD usage (to support CI/CD integration feedback)\n  - Primary goals and pain points\n  - Consent to be contacted; consent for testimonial (optional)\n- Create an intake tracker spreadsheet/Notion table:\n  - applicant_id, segment, team_size, status (applied/accepted/waitlisted/onboarded), date, notes.\n- Selection workflow to hit quotas:\n  - target_counts = {solo: 0.30*N, small_team:0.40*N, large_org:0.30*N}\n  - each week select applicants to rebalance toward targets.\n- Create acceptance and onboarding emails (links to Discord/GitHub Discussions and onboarding guide).\n",
+        "testStrategy": "Functional test:\n- Submit test entries representing each segment; verify entries land in tracker and segment classification works.\n- Verify quota view correctly computes current percentages and highlights gaps.\n- Confirm acceptance email links work and point to correct onboarding/feedback channels.",
+        "subtasks": []
+      },
+      {
+        "id": "6",
+        "title": "Set up beta feedback channels (Discord + GitHub Discussions) and moderation norms",
+        "description": "Create and configure the Discord server and GitHub Discussions for structured beta feedback collection and support.",
+        "status": "pending",
+        "priority": "high",
+        "dependencies": [
+          "4"
+        ],
+        "details": "Implementation steps:\n- Discord setup (per PRD):\n  - Create server; enable verification level; create channels:\n    - #announcements, #getting-started, #bug-reports, #feature-requests, #ux-feedback, #ci-cd, #general\n  - Roles: admin/moderator/beta-tester; optional segment roles.\n  - Pinned message templates for reporting (include reproduction steps, expected vs actual).\n  - Optional: Nitro/server boosts budgeting reference: $100/month (PRD budget item).\n- GitHub Discussions:\n  - Enable Discussions in DECA repo/org.\n  - Categories: Announcements, Q&A, Ideas, Bug reports, Show and tell.\n  - Create a “How to give feedback” post linking to weekly survey.\n- Define lightweight moderation and response SLA for beta (e.g., respond within 1 business day for priority support cohorts).\n",
+        "testStrategy": "Channel verification:\n- Create a test Discord account invite flow; verify role assignment and channel permissions.\n- Post a sample bug report and ensure templates/guidance are visible.\n- Create sample GitHub Discussion in each category; verify discoverability and links to surveys/onboarding.",
+        "subtasks": []
+      },
+      {
+        "id": "7",
+        "title": "Marketing landing page UX design in Figma (with required sections)",
+        "description": "Design the DECA marketing landing page in Figma including all required sections and conversion paths (try free/join waitlist).",
+        "status": "pending",
+        "priority": "high",
+        "dependencies": [
+          "2"
+        ],
+        "details": "Implementation steps:\n- Create Figma file with desktop + mobile frames.\n- Required sections per PRD:\n  - Hero: value proposition + demo video placeholder\n  - Problem: AI code quality concerns\n  - Solution: how DECA works\n  - Features: key capabilities with visuals\n  - Social proof: testimonials/case studies (initial placeholders; real quotes after beta)\n  - Pricing: clear tier comparison (use tier copy/matrix from Task 2)\n  - FAQ\n  - CTA: Try free / Join waitlist\n- Include layout for comparison pages entry points:\n  - DECA vs manual code review\n  - DECA vs other tools\n- Define component styles: typography, buttons, pricing cards, testimonial blocks.\n- Ensure content slots for SEO headings (H1/H2) aligned with target keywords.\n",
+        "testStrategy": "Design QA:\n- Verify all PRD-required sections are present on both desktop and mobile.\n- Check that pricing section matches the finalized tier names/prices/annual discount.\n- Conduct an internal review using a landing-page checklist (clarity of value prop, CTA visibility above the fold, mobile readability).",
+        "subtasks": []
+      },
+      {
+        "id": "8",
+        "title": "Implement marketing website: landing page, waitlist signup, comparison pages, and SEO basics",
+        "description": "Build and deploy the marketing site pages with waitlist/early access capture, on-page SEO, and required comparison pages.",
+        "status": "pending",
+        "priority": "high",
+        "dependencies": [
+          "7"
+        ],
+        "details": "Implementation steps (stack not specified in PRD—choose a simple, modern default):\n- Use a static site framework suitable for SEO (e.g., Next.js with static generation) and deploy to a common host.\n- Implement pages:\n  - / (landing page per Figma)\n  - /pricing (optional separate route; or section anchor)\n  - /compare/manual-code-review\n  - /compare/alternatives (and/or competitor-specific pages if desired, but at minimum the PRD-required comparisons)\n  - /faq (optional; can be section)\n- Waitlist/early access signup:\n  - Form fields: email + optional role/company/segment.\n  - Store leads in email tool or database; since PRD specifies ConvertKit budget line, integrate with ConvertKit form/API if available; otherwise exportable CSV.\n  - Basic spam protection (honeypot field).\n- SEO optimization per PRD keywords:\n  - Keyword targets: “AI code verification”, “coding context management”, “AI coding assistant audit”.\n  - Implement title/meta descriptions, canonical URLs, OpenGraph/Twitter cards.\n  - Generate sitemap.xml and robots.txt.\n  - Ensure performant media loading for visuals.\nPseudo-code (waitlist submit handler):\n- POST /api/waitlist\n  - validate email\n  - if honeypot filled => 200 OK (drop)\n  - upsert lead in ConvertKit (or store in CSV/db)\n  - return success\n",
+        "testStrategy": "Web QA:\n- Verify all sections render correctly on mobile/desktop and match Figma.\n- Submit waitlist form; confirm lead appears in destination (ConvertKit/list or stored data).\n- SEO checks: lighthouse/basic audit, presence of meta tags, sitemap accessible, pages include keyword-relevant headings.\n- Validate comparison pages content is present and accessible from landing page.",
+        "subtasks": []
+      },
+      {
+        "id": "9",
+        "title": "Produce 2–3 minute product demo video (script + production)",
+        "description": "Create a short demo video for the landing page hero section, including script, recording, and final embed-ready asset.",
+        "status": "pending",
+        "priority": "high",
+        "dependencies": [
+          "7"
+        ],
+        "details": "Implementation steps:\n- Write script and storyboard aligned to landing page narrative:\n  - Problem statement (AI code quality concerns)\n  - How DECA works (solution)\n  - Key features highlight\n  - CTA (try free/join waitlist)\n- Produce video (2–3 minutes):\n  - Screen capture + voiceover\n  - Add captions for accessibility\n  - Export web-optimized formats (e.g., MP4 + poster image)\n- Host video (platform not specified—choose a reliable embed method) and embed in hero section.\n- Ensure the landing page loads quickly (lazy-load video, use click-to-play).\n",
+        "testStrategy": "Acceptance checks:\n- Duration within 2–3 minutes.\n- Audio intelligibility and readable captions.\n- Verify embed works across major browsers and does not block page render (lazy-load confirmed).",
+        "subtasks": []
+      },
+      {
+        "id": "10",
+        "title": "Analytics, KPI dashboard, launch metrics tracking, and alerting setup",
+        "description": "Set up Google Analytics and Mixpanel on the marketing site, define KPI tracking per PRD, and create dashboards, reporting cadence, and threshold alerts.",
+        "status": "pending",
+        "priority": "medium",
+        "dependencies": [
+          "8"
+        ],
+        "details": "Implementation steps:\n- Analytics installation (per PRD):\n  - Google Analytics (GA4) pageview + key events.\n  - Mixpanel for funnel events.\n- Define and implement event taxonomy:\n  - waitlist_signup_submitted\n  - pricing_viewed (if separate)\n  - comparison_page_viewed\n  - video_played\n  - outbound_cta_clicked (try free)\n- KPIs per PRD:\n  - Signups: 500 first week, 2000 first month\n  - Conversion to paid: 5%\n  - MRR: $5k month 3\n  - Product Hunt ranking: Top 5 daily\n  - GitHub stars: 500 first month\n  - Documentation visits: 10k first month\n  - Support tickets: <50/week\n- Dashboard creation (Notion/Spreadsheet per PRD):\n  - Create a KPI dashboard with manual inputs for Product Hunt rank, GitHub stars, support tickets if not automatically tracked.\n  - Document tracking implementation guide (where each metric comes from, event names, owners).\n- Alerts:\n  - Configure Mixpanel/GA alerts where possible (e.g., sharp drop in signups; spike in errors).\n  - For manual metrics, add weekly reminder workflow and threshold highlight rules in spreadsheet.\n- Reporting cadence:\n  - Weekly during launch, monthly after (PRD).\n  - Create weekly report template pulling dashboard numbers and key learnings.\n",
+        "testStrategy": "Instrumentation verification:\n- Use browser debugging tools to confirm GA4 and Mixpanel receive events with correct names/properties.\n- Perform end-to-end test: load landing page → play video → submit waitlist; verify funnel shows these steps.\n- Validate dashboard calculations against raw counts (e.g., signups/week) and ensure threshold highlighting triggers correctly.",
+        "subtasks": []
+      }
+    ],
+    "filter": "all",
+    "stats": {
+      "total": 10,
+      "completed": 0,
+      "inProgress": 0,
+      "pending": 10,
+      "blocked": 0,
+      "deferred": 0,
+      "cancelled": 0,
+      "review": 0,
+      "completionPercentage": 0,
+      "subtasks": {
+        "total": 0,
+        "completed": 0,
+        "inProgress": 0,
+        "pending": 0,
+        "blocked": 0,
+        "deferred": 0,
+        "cancelled": 0,
+        "completionPercentage": 0
+      }
+    }
+  },
+  "version": {
+    "version": "0.40.1",
+    "name": "task-master-ai"
+  },
+  "tag": "marketing"
+}
+</details>
+</tool-use>
+
+---
+
+<think><details><summary>Thought Process</summary>
+Both tags have been successfully created with their respective tasks. Let me summarize what was created for the user.</details></think>
+
+---
+
+Done! Here's a summary of what was created:
+
+## ✅ DECA v0.8.0 Feature Plan (tag: `v0.8.0`)
+
+| ID | Task | Priority | Status |
+|----|------|----------|--------|
+| 1 | Extend config + types for session tagging, recipes, and update checks | High | Pending |
+| 2 | Implement session lifecycle: capture session ID on `deca start` | High | Pending |
+| 3 | Session-tagged Taskmaster task creation (auto tag with session ID) | High | Pending |
+| 4 | Task list filtering by current session and display session ID | High | Pending |
+| 5 | DEV_LOG auto-fill: git history + file change extraction | High | Pending |
+| 6 | DEV_LOG enrichment: decisions + tech debt + interactive/auto modes | High | Pending |
+| 7 | Command recipes system (morning/evening/full + custom) | Medium | Pending |
+| 8 | Taskmaster tools integration: merge configs, version check | Medium | Pending |
+| 9 | Update check system: npm registry lookup, cache, notifications | High | Pending |
+| 10 | NPM package preparation: licensing, bin entry, postinstall | High | Pending |
+
+---
+
+## ✅ Marketing & Commercial Launch (tag: `marketing`)
+
+| ID | Task | Priority | Status |
+|----|------|----------|--------|
+| 1 | Competitive pricing & market segmentation research | High | Pending |
+| 2 | Define DECA pricing tiers, feature matrix, annual discount | High | Pending |
+| 3 | Revenue projection model (conservative/moderate/optimistic) | High | Pending |
+| 4 | Beta program design: goals, timeline, criteria | High | Pending |
+| 5 | Build beta application form and intake workflow | High | Pending |
+| 6 | Set up beta feedback channels (Discord + GitHub Discussions) | High | Pending |
+| 7 | Marketing landing page UX design in Figma | High | Pending |
+| 8 | Implement marketing website: landing page, waitlist, SEO | High | Pending |
+| 9 | Produce 2–3 minute product demo video | High | Pending |
+| 10 | Analytics, KPI dashboard, launch metrics tracking | Medium | Pending |
+
+---
+
+### Quick Commands
+
+```bash
+# View v0.8.0 feature tasks
+npx task-master-ai get-tasks --tag v0.8.0
+
+# View marketing tasks  
+npx task-master-ai get-tasks --tag marketing
+
+# View all tags
+npx task-master-ai get-tasks  # shows master + all tags
+```
+
+PRD files saved to:
+- `.taskmaster/docs/prd-v080.txt`
+- `.taskmaster/docs/prd-marketing.txt`
+
+---
+
+_**User (2025-12-29 20:08Z)**_
+
+Ok. Our next session will focus on refactoring tasks. All tasks pending from the first tag
+
+---
+
+_**Agent (model claude-4.5-opus-high-thinking, mode Agent)**_
+
+<think><details><summary>Thought Process</summary>
+The user is saying that in their next session, they want to focus on the refactoring tasks - the pending tasks from the "master" tag (the first/original tag that has all the code quality and refactoring tasks from the audit).
+
+Let me get the pending tasks from the master tag to show them what's on deck for the next session.</details></think>
+
+---
+
+<tool-use data-tool-type="mcp" data-tool-name="mcp_task-master-ai_get_tasks">
+<details>
+          <summary>Tool use: **mcp_task-master-ai_get_tasks**</summary>
+      
+*Called tool*: task-master-ai - get_tasks: Get all tasks from Task Master, optionally filtering by status and including subtasks.
+
+*Parameters*:
+  * projectRoot: /Users/alejandroaaguilarp/Library/Mobile Documents/com~apple~CloudDocs/Projects/accounting-based-coding
+  * tag: master
+  * status: pending
+
+*Result*:
+{
+  "data": {
+    "tasks": [
+      {
+        "id": "22",
+        "title": "Refactor AuditReport.generateMarkdownReport into smaller helpers (MOD-002)",
+        "description": "Reduce function length by extracting single-responsibility helpers for markdown report generation.",
+        "status": "pending",
+        "priority": "medium",
+        "dependencies": [],
+        "details": "- In `deca-extension/src/audit/AuditReport.ts`, split `generateMarkdownReport` (~110 lines) into helpers such as:\n  - `renderSummaryTable(summary)`\n  - `renderRiskAssessment(metrics)`\n  - `renderFindingsSection(findingsBySeverity)`\n  - `renderRulesApplied(rules)`\n- Keep output identical.\n- Pseudocode:\n  ```ts\n  export function generateMarkdownReport(data: AuditData): string {\n    return [\n      renderHeader(data),\n      renderSummaryTable(data.summary),\n      renderRiskAssessment(data.risk),\n      renderFindings(data.findings),\n      renderRulesApplied(data.rules),\n    ].filter(Boolean).join('\\n\\n');\n  }\n  ```",
+        "testStrategy": "- Snapshot test: generate markdown before/after refactor with same fixture data and assert exact equality.\n- Ensure line endings stable (normalize `\\n`).",
+        "subtasks": []
+      },
+      {
+        "id": "23",
+        "title": "Refactor AuditReport.generateConsoleOutput into smaller helpers (MOD-002)",
+        "description": "Reduce function length by extracting formatting and printing helpers for console output.",
+        "status": "pending",
+        "priority": "medium",
+        "dependencies": [
+          "22"
+        ],
+        "details": "- In `deca-extension/src/audit/AuditReport.ts`, split `generateConsoleOutput` (~56 lines) into:\n  - `formatSeverityCounts(counts)`\n  - `formatTopFindings(findings, limit)`\n  - `formatFooter(duration, filesScanned, rulesApplied)`\n- Extract magic number `.slice(0, 15)` into named constant, e.g. `TOP_FINDINGS_LIMIT = 15`.\n- Keep ANSI coloring behavior unchanged.",
+        "testStrategy": "- Snapshot test for console string output using a fixed data fixture.\n- Ensure top findings limit remains 15 and is configurable only via constant.",
+        "subtasks": []
+      },
+      {
+        "id": "24",
+        "title": "Refactor DecaAudit scanning loop to reduce nesting and improve readability (MOD-002/MOD-004)",
+        "description": "Break down the long `for` block in `deca-extension/src/audit/DecaAudit.ts` and reduce nesting level from 5 to <=4 using early returns/extracted functions.",
+        "status": "pending",
+        "priority": "medium",
+        "dependencies": [],
+        "details": "- Identify the long `for` function around lines ~86+ and nested `for (const patternDef of rule.patterns)`.\n- Extract helpers:\n  - `scanFileAgainstRule(fileContent, rule)`\n  - `matchPattern(patternDef, content, filePath)`\n  - `buildFinding(...)`\n- Use guard clauses:\n  ```ts\n  if (!rule.patterns?.length) return [];\n  if (!fileContent) return [];\n  ```\n- Ensure try/catch blocks are localized; do not wrap large sections in try/catch.\n- Keep finding IDs, timestamps, and rule metadata stable.",
+        "testStrategy": "- Unit tests with sample content ensuring same number of findings and same fields as before.\n- Add regression test for a file that triggers multiple patterns across a rule to ensure aggregation unchanged.",
+        "subtasks": []
+      },
+      {
+        "id": "25",
+        "title": "Refactor database-security rules file sections with deep nesting (MOD-004)",
+        "description": "Reduce nesting in `deca-extension/src/audit/rules/database-security.ts` where flagged, improving maintainability without changing rule semantics.",
+        "status": "pending",
+        "priority": "low",
+        "dependencies": [],
+        "details": "- Target areas around flagged lines ~292 and ~309 (rule definitions likely built via nested objects/conditions).\n- If nesting is in rule-building code, extract helper builders:\n  - `makePrismaSqlRule()`\n  - `makePrismaSafeQueryRule()`\n- If nesting is in evaluation logic, apply early returns.\n- Keep exported rule array shape identical: `id`, `message`, `description`, `suggestion`, `pattern(s)` etc.",
+        "testStrategy": "- Unit test loading rule set and asserting rule IDs/messages unchanged.\n- Run audit engine test suite to ensure findings from database-security rules remain identical.",
+        "subtasks": []
+      },
+      {
+        "id": "26",
+        "title": "Refactor owasp-patterns rules file to reduce nesting and centralize constants (MOD-004/MOD-006)",
+        "description": "Reduce deep nesting and replace magic numbers in `deca-extension/src/audit/rules/owasp-patterns.ts` while preserving rule behavior.",
+        "status": "pending",
+        "priority": "low",
+        "dependencies": [],
+        "details": "- Introduce constants:\n  - `HASH_MIN_BITS = 256` and `HASH_RECOMMENDED_BITS = 512` (used in messages/descriptions).\n- Extract nested rule creation blocks into functions like `makeWeakHashRule()`, `makeDebugEnabledRule()`, etc.\n- Where nesting comes from conditional assembly, use early returns and small helper predicates.\n- Ensure sensitive logging examples are updated to redact (coordinate with task 21 if overlapping).",
+        "testStrategy": "- Snapshot test of the exported rule list (IDs/messages/descriptions).\n- Ensure lint/static checks no longer flag deep nesting at the cited locations.",
+        "subtasks": []
+      },
+      {
+        "id": "27",
+        "title": "Refactor security-enhanced rules file to reduce nesting and align sensitive logging guidance (MOD-004/MOD-006)",
+        "description": "Reduce deep nesting in `deca-extension/src/audit/rules/security-enhanced.ts` and standardize security suggestions (env vars for secrets, timingSafeEqual, crypto.randomBytes).",
+        "status": "pending",
+        "priority": "low",
+        "dependencies": [
+          "21"
+        ],
+        "details": "- Extract repeated rule-building patterns into `createRule({id,pattern,message,description,suggestion})` helper.\n- For nested logic (e.g., look-back scanning for try blocks), extract a pure function:\n  ```ts\n  function hasTryBlockNearby(lines: string[], idx: number, lookback = 5): boolean { ... }\n  ```\n- Replace magic-number-like string IDs (e.g., 'SEC-011') with named constants if they are computed/used repeatedly; otherwise keep as-is but avoid numeric magic in logic.\n- Ensure any sample logs shown in suggestions avoid sensitive data (task 21).",
+        "testStrategy": "- Unit tests for helper functions (e.g., lookback detection) with small line arrays.\n- Snapshot/export test: rule IDs count and specific IDs remain present.",
+        "subtasks": []
+      },
+      {
+        "id": "28",
+        "title": "Split deca-extension/src/cli.ts into focused modules (MOD-001/MOD-002/MOD-004)",
+        "description": "Reduce the 2109-line CLI file by extracting commands, helpers, and formatting into separate modules while preserving CLI behavior.",
+        "status": "pending",
+        "priority": "high",
+        "dependencies": [
+          "20",
+          "16"
+        ],
+        "details": "- Create folder `deca-extension/src/cli/` with:\n  - `index.ts` (entrypoint `main`)\n  - `commands/init.ts` (from `runInit`)\n  - `commands/update.ts` (`runUpdate`)\n  - `commands/uninstall.ts` (`runUninstall`)\n  - `commands/new.ts` (`runNew`)\n  - `commands/toolsCheck.ts` (`runToolsCheck`)\n  - `commands/fullAnalysis.ts` (`runFullAnalysis`)\n  - `commands/logShow.ts` (`runLogShow`)\n  - `commands/impact.ts` (`runImpact`)\n  - `help.ts` (`printHelp` and helpers)\n  - `workflow.ts` (subcommand switch blocks)\n  - `sandbox.ts` (sandbox subcommands)\n  - `io/config.ts` (config read/write using `safeJsonParse`)\n  - `server.ts` (Express server creation uses `applySecurity`)\n- Replace large `switch` statements with command registry:\n  ```ts\n  const commands: Record<string,(args)=>Promise<void>> = { init: runInit, update: runUpdate, ... };\n  const cmd = argv[0];\n  const handler = commands[cmd];\n  if (!handler) return printHelp();\n  await handler(parsedArgs);\n  ```\n- Reduce nesting by validating args early and returning.\n- Keep exports and bin wiring stable (whatever currently calls `main`).",
+        "testStrategy": "- CLI integration tests (existing if present) must pass.\n- Add smoke tests that run `node dist/cli ... --help` and key commands with fixtures.\n- Ensure code coverage doesn’t regress significantly; update jest paths if necessary.",
+        "subtasks": []
+      },
+      {
+        "id": "29",
+        "title": "Split deca-extension/src/DecaEngine.ts into domain modules and reduce long loops (MOD-001/MOD-002/MOD-004)",
+        "description": "Decompose the 4509-line DecaEngine into smaller files and extract large loops into helpers without changing engine outputs.",
+        "status": "pending",
+        "priority": "high",
+        "dependencies": [
+          "20"
+        ],
+        "details": "- Create `deca-extension/src/engine/` with modules such as:\n  - `index.ts` exporting `DecaEngine` facade\n  - `dependency-resolution.ts` (import resolution, attempted resolutions list)\n  - `manifest.ts` (manifest read/validate)\n  - `ownership.ts` (ownership patterns, constants like MAX_OWNERSHIP_PATTERN_LENGTH)\n  - `baseline.ts` (baseline read/write using `safeJsonParse`)\n  - `sandbox-session.ts` (session read/write using `safeJsonParse`)\n  - `analysis.ts` (core analysis loops)\n  - `formatting.ts` (any output formatting)\n- Extract large `for` blocks flagged (~617, ~1601, ~2252, ~2741, ~3760) into named functions.\n- Reduce nesting with early returns:\n  ```ts\n  if (!manifest?.modules?.length) return emptyResult;\n  for (const mod of manifest.modules) analyzeModule(mod);\n  ```\n- Ensure any JSON.parse in this file is replaced via task 20.\n- Preserve public API signatures (constructor options, method names) to avoid breaking extension/CLI.",
+        "testStrategy": "- Run existing `DecaEngine` unit tests; add snapshot tests for engine output given a fixed fixture project.\n- Regression test for baseline/session corruption: ensure engine handles malformed JSON gracefully.\n- Ensure TypeScript build passes with no circular imports.",
+        "subtasks": []
+      },
+      {
+        "id": "30",
+        "title": "Refactor deca-extension/src/extension.ts activation logic into smaller services (MOD-001/MOD-002)",
+        "description": "Reduce the 416-line `activate` function and overall 822-line file by extracting VS Code command registration, UI panels, and output handling into dedicated modules.",
+        "status": "pending",
+        "priority": "medium",
+        "dependencies": [
+          "29"
+        ],
+        "details": "- Create `deca-extension/src/extension/`:\n  - `activate.ts` (thin orchestrator)\n  - `commands.ts` (register commands)\n  - `panels.ts` (webview panels / HTML templates)\n  - `output.ts` (OutputChannel logging)\n  - `state.ts` (memento/workspace state)\n- Refactor:\n  ```ts\n  export async function activate(ctx: vscode.ExtensionContext) {\n    const services = createServices(ctx);\n    registerCommands(ctx, services);\n    registerStatusBar(ctx, services);\n  }\n  ```\n- Keep command IDs unchanged.\n- Extract any magic numbers used for UI styling or log truncation into constants near usage (e.g., MAX_LOGS=50).",
+        "testStrategy": "- VS Code extension activation test (if present) or mocked unit tests:\n  - Assert commands are registered.\n  - Assert activate doesn’t throw with minimal context.\n- Manual smoke: package extension and ensure it activates and runs core commands.",
+        "subtasks": []
+      },
+      {
+        "id": "31",
+        "title": "Refactor ToolIntegration.ts by extracting AST visitors and safe JSON parsing (MOD-001/MOD-002/SEC-050)",
+        "description": "Split the 578-line ToolIntegration and address unsafe JSON.parse occurrences while reducing nesting in the visitor logic.",
+        "status": "pending",
+        "priority": "medium",
+        "dependencies": [
+          "20"
+        ],
+        "details": "- Create `deca-extension/src/tools/`:\n  - `tool-integration.ts` orchestrator\n  - `depcruiser.ts` (exec + parse output via safeJsonParse)\n  - `knip.ts` (exec + parse)\n  - `ts-visitor.ts` (AST visiting logic; split `visit` into smaller functions)\n- Replace JSON.parse at flagged lines (148, 193, 214, 235, 263) using `safeJsonParse`.\n- Reduce nesting in AST traversal:\n  - Extract `handleVariableDeclaration(decl)`\n  - Extract `handleCallExpression(node)`\n- Keep returned types unchanged (`DepCruiserOutput`, etc.).",
+        "testStrategy": "- Unit tests with mocked tool outputs:\n  - Valid JSON returns ok.\n  - Invalid JSON yields controlled error with context.\n- AST visitor tests using small TS snippets to ensure same findings as before.",
+        "subtasks": []
+      },
+      {
+        "id": "32",
+        "title": "Reduce size of deca-extension/src/types.ts by splitting into domain type modules (MOD-001)",
+        "description": "Split the 1340-line types file into multiple focused type definition files while keeping imports stable.",
+        "status": "pending",
+        "priority": "low",
+        "dependencies": [],
+        "details": "- Create `deca-extension/src/types/`:\n  - `audit.ts`, `engine.ts`, `cli.ts`, `extension.ts`, `tools.ts`, etc.\n- Re-export from `deca-extension/src/types.ts` as a barrel to avoid widespread import changes:\n  ```ts\n  export * from './types/audit';\n  export * from './types/engine';\n  ```\n- Move any TODO/FIXME flagged comment into a tracked issue reference or remove if obsolete (audit: TODO in union `'debug' // Bug fixes`).",
+        "testStrategy": "- TypeScript compile must succeed.\n- Run unit tests to ensure no runtime import path issues.\n- Verify public type exports remain available from previous import locations.",
+        "subtasks": []
+      },
+      {
+        "id": "33",
+        "title": "Modularize mcp-servers/deca-watcher/src/index.ts (MOD-001/MOD-002)",
+        "description": "Split the 840-line watcher entrypoint into modules and reduce large functions (detectTableQueries, analyzeFieldImpact, main).",
+        "status": "pending",
+        "priority": "medium",
+        "dependencies": [],
+        "details": "- Create `mcp-servers/deca-watcher/src/` modules:\n  - `main.ts` (CLI/server bootstrap)\n  - `table-detection.ts` (from `detectTableQueries`)\n  - `impact-analysis.ts` (from `analyzeFieldImpact`)\n  - `io.ts` (file walking, filtering)\n- Keep the external interface/CLI behavior of the watcher unchanged.\n- Extract helpers to keep each function < 50 lines where practical.\n- Apply early returns to reduce nesting in query detection.",
+        "testStrategy": "- Unit tests for `detectTableQueries` and `analyzeFieldImpact` using representative code snippets.\n- Integration smoke: run watcher main against a small fixture repo and ensure it completes and outputs expected summary.",
+        "subtasks": []
+      },
+      {
+        "id": "34",
+        "title": "Refactor scripts/analyze-codebase.ts and scripts/analyze-routes.ts to reduce large functions (MOD-002/MOD-004/SEC-050)",
+        "description": "Break down analysis scripts into smaller helpers and replace unsafe JSON.parse in analyze-codebase.",
+        "status": "pending",
+        "priority": "low",
+        "dependencies": [
+          "20"
+        ],
+        "details": "- `scripts/analyze-codebase.ts`:\n  - Extract `runDepCruiser()`, `parseDepCruiserJson()` (using `safeJsonParse`), `summarizeDeps()`.\n- `scripts/analyze-routes.ts`:\n  - Split `analyzeFileForConsumedRoutes`, `analyzeFileForProvidedRoutes`, `aggregateRoutes`, `main`.\n  - Reduce nesting in `walkDir` by filtering early:\n    ```ts\n    if (shouldIgnore(fullPath)) return;\n    if (stat.isDirectory()) return walkDir(fullPath);\n    ```\n- Keep script output format stable (since other tooling may parse it).",
+        "testStrategy": "- Run scripts on a known fixture and compare output snapshots.\n- Provide malformed dep-cruiser JSON and assert script fails gracefully with contextual error.",
+        "subtasks": []
+      },
+      {
+        "id": "35",
+        "title": "Refactor scripts/deca-bootstrap.ts and scripts/deca-reconcile*.ts (MOD-001/MOD-002/SEC-050)",
+        "description": "Split large functions in bootstrap/reconcile scripts and harden JSON parsing of tool outputs.",
+        "status": "pending",
+        "priority": "low",
+        "dependencies": [
+          "20"
+        ],
+        "details": "- `scripts/deca-bootstrap.ts`:\n  - Split `generateFindingsReport` into `collectFindings`, `formatFindingsMarkdown`, `writeOutputs`.\n  - Replace JSON.parse at lines cited (181, 222) via `safeJsonParse`.\n- `scripts/deca-reconcile-full.ts` and `scripts/deca-reconcile.ts`:\n  - Split `main` into `scanRepo`, `computeCycles` (parse JSON safely), `printReport`.\n  - Reduce nesting in directory scan using early returns.\n- Preserve console formatting (box drawing lines) to avoid breaking expectations.",
+        "testStrategy": "- Snapshot test for the generated findings report with a fixture.\n- Negative test: invalid tool JSON triggers a clear error message and non-zero exit.\n- Ensure scripts still run within expected time for small fixture.",
+        "subtasks": []
+      }
+    ],
+    "filter": "pending",
+    "stats": {
+      "total": 35,
+      "completed": 0,
+      "inProgress": 0,
+      "pending": 14,
+      "blocked": 0,
+      "deferred": 0,
+      "cancelled": 0,
+      "review": 0,
+      "completionPercentage": 0,
+      "subtasks": {
+        "total": 0,
+        "completed": 0,
+        "inProgress": 0,
+        "pending": 0,
+        "blocked": 0,
+        "deferred": 0,
+        "cancelled": 0,
+        "completionPercentage": 0
+      }
+    }
+  },
+  "version": {
+    "version": "0.40.1",
+    "name": "task-master-ai"
+  },
+  "tag": "master"
+}
+</details>
+</tool-use>
+
+---
+
+<think><details><summary>Thought Process</summary>
+Good, I have the pending tasks from the master tag. Let me present them in a clear format for the user, organized by priority and with a suggested order of attack.</details></think>
+
+---
+
+Got it! Here's the **refactoring backlog** for your next session (14 pending tasks from `master` tag):
+
+---
+
+## 🔴 HIGH Priority (Start Here)
+
+| ID | Task | Lines | Focus |
+|----|------|-------|-------|
+| **28** | Split `cli.ts` into focused modules | 2109 → ~15 files | CLI commands |
+| **29** | Split `DecaEngine.ts` into domain modules | 4509 → ~8 files | Core engine |
+
+---
+
+## 🟡 MEDIUM Priority
+
+| ID | Task | Lines | Focus |
+|----|------|-------|-------|
+| **22** | Refactor `AuditReport.generateMarkdownReport` | ~110 | Report helpers |
+| **23** | Refactor `AuditReport.generateConsoleOutput` | ~56 | Console helpers |
+| **24** | Refactor `DecaAudit` scanning loop | Deep nesting | Audit engine |
+| **30** | Refactor `extension.ts` activation | 822 → services | VS Code extension |
+| **31** | Refactor `ToolIntegration.ts` | 578 → tools/ | AST visitors |
+| **33** | Modularize `deca-watcher` MCP server | 840 | Impact analysis |
+
+---
+
+## 🟢 LOW Priority
+
+| ID | Task | Lines | Focus |
+|----|------|-------|-------|
+| **25** | Refactor `database-security.ts` nesting | ~309 | Audit rules |
+| **26** | Refactor `owasp-patterns.ts` nesting | ~300 | Audit rules |
+| **27** | Refactor `security-enhanced.ts` nesting | ~350 | Audit rules |
+| **32** | Split `types.ts` into domain modules | 1340 | Type definitions |
+| **34** | Refactor `analyze-codebase.ts` & `analyze-routes.ts` | Scripts | Analysis scripts |
+| **35** | Refactor `deca-bootstrap.ts` & `deca-reconcile*.ts` | Scripts | Bootstrap scripts |
+
+---
+
+## 📋 Suggested Attack Order
+
+```
+Session 1: Big Files
+├── Task 28: Split cli.ts (HIGH) ⬅️ Start here
+└── Task 29: Split DecaEngine.ts (HIGH)
+
+Session 2: Audit System
+├── Task 22: AuditReport markdown
+├── Task 23: AuditReport console  
+└── Task 24: DecaAudit scanning loop
+
+Session 3: Extension & Tools
+├── Task 30: extension.ts
+├── Task 31: ToolIntegration.ts
+└── Task 33: deca-watcher
+
+Session 4: Cleanup (Optional)
+├── Tasks 25-27: Audit rules nesting
+├── Task 32: types.ts
+└── Tasks 34-35: Scripts
+```
+
+---
+
+### Quick Start for Next Session
+
+```bash
+# Start DECA session
+deca start
+
+# Get next task
+npx task-master-ai next-task --tag master
+
+# Or jump straight to Task 28
+npx task-master-ai get-task --id 28 --tag master
+```
+
+See you next session! 🚀
 
 ---
 

@@ -1,0 +1,158 @@
+# DECA v0.8.0 Feature Plan PRD
+
+## Overview
+DECA v0.8.0 focuses on developer experience improvements, workflow automation, and preparation for commercial release.
+
+---
+
+## Feature 1: Session-Tagged Tasks
+**Priority: High**
+
+Whenever a new DECA session starts and uses Taskmaster, automatically tag all new tasks created during that session with the session ID.
+
+### Requirements:
+- On `deca start`, capture the session ID (e.g., `20241229_143052_A7B2`)
+- When creating tasks via Taskmaster during the session, automatically set `tag: <session_id>`
+- Add CLI option `--session-tag` to `deca start` to enable/disable this behavior
+- Store session-tag preference in `deca.config.json`
+- Display session ID in task list output when filtering by session
+
+### Acceptance Criteria:
+- Tasks created after `deca start` have session ID as tag
+- `deca task list --session` shows only current session tasks
+- Session tagging can be toggled via config
+
+---
+
+## Feature 2: DEV_LOG Auto-Fill Command
+**Priority: High**
+
+Add a command to automatically populate DEV_LOG.yaml files based on git history, file changes, and session activity.
+
+### Requirements:
+- New command: `deca log fill [--since DATE] [--auto]`
+- Analyze git commits since last session or specified date
+- Extract: changed files, commit messages, authors
+- Auto-generate decision records from significant changes
+- Auto-generate tech debt entries from TODO/FIXME comments
+- Support interactive mode for confirmation
+- Support `--auto` flag for CI/CD pipelines
+
+### Acceptance Criteria:
+- `deca log fill` generates meaningful DEV_LOG entries
+- Existing entries are preserved (append-only)
+- `--auto` mode works without prompts
+- Generated entries include timestamps and source references
+
+---
+
+## Feature 3: Command Recipes (Compound Commands)
+**Priority: Medium**
+
+Allow users to define and execute compound command sequences ("recipes") without eliminating individual command access.
+
+### Requirements:
+- New config section: `deca.config.json > recipes`
+- Built-in recipes: `morning` (start + reconcile + audit), `evening` (reconcile --strict + end), `full` (reconcile + audit --detailed + workflow)
+- Custom recipe definition: `{ "name": "deploy", "commands": ["reconcile --strict", "audit", "end"] }`
+- New command: `deca recipe <name>` or `deca run <recipe>`
+- Show recipe progress with step indicators
+- Allow recipe abort on first failure or continue mode
+
+### Acceptance Criteria:
+- `deca recipe morning` executes: start, reconcile, audit
+- Custom recipes can be defined in config
+- Recipe execution shows progress for each step
+- `--continue-on-error` flag available
+
+---
+
+## Feature 4: Taskmaster Tools Integration
+**Priority: Medium**
+
+Ensure DECA properly integrates with Taskmaster's self-installation capabilities and avoid duplicate configs.
+
+### Requirements:
+- Check if Taskmaster has already created `.mcp.json` and `.taskmaster/config.json`
+- If Taskmaster configs exist, DECA should merge settings rather than overwrite
+- Add `deca tools check taskmaster` to verify Taskmaster setup
+- Detect Taskmaster version and warn if outdated
+- Option to let Taskmaster handle its own config: `deca init --taskmaster-self-config`
+
+### Acceptance Criteria:
+- `deca init` doesn't overwrite existing Taskmaster configs
+- Config merge preserves both DECA and Taskmaster settings
+- Warning displayed if Taskmaster is outdated
+- `deca tools check` includes Taskmaster status
+
+---
+
+## Feature 5: Update Check System
+**Priority: High**
+
+Implement version checking to notify users of available DECA updates.
+
+### Requirements:
+- Check npm registry for latest DECA version on `deca start`
+- Cache version check result (max 1 check per 24 hours)
+- Display non-intrusive notification if update available
+- New command: `deca update check` for manual check
+- New command: `deca update` to perform update (runs npm/pnpm update)
+- Store last check timestamp in `.deca/cache/version-check.json`
+- Configurable: `deca.config.json > checkUpdates: boolean`
+
+### Acceptance Criteria:
+- Update notification shown only when new version exists
+- `deca update check` displays current vs available version
+- `deca update` performs the actual update
+- Rate-limited to avoid excessive network calls
+
+---
+
+## Feature 6: NPM Package Preparation
+**Priority: High**
+
+Prepare DECA for npm package publication with proper licensing, versioning, and distribution.
+
+### Requirements:
+- Choose license: Dual license (MIT for open source / Commercial for enterprise)
+- Update package.json with proper metadata: description, keywords, repository, author, license
+- Create proper bin entry point for CLI
+- Ensure all dependencies are production-ready
+- Add postinstall script for first-time setup hints
+- Create .npmignore to exclude dev files
+- Test package locally with `npm pack` and `npm link`
+- Set up npm organization: `@deca-dev/deca` or `deca-cli`
+
+### Acceptance Criteria:
+- Package can be installed globally: `npm install -g @deca-dev/cli`
+- CLI works after global install
+- License file present and referenced
+- Package size is reasonable (<5MB)
+
+---
+
+## Technical Notes
+
+### Files to Modify:
+- `deca-extension/src/cli.ts` - New commands
+- `deca-extension/src/types.ts` - New config types
+- `deca-extension/src/DevLog.ts` - Auto-fill logic
+- `deca-extension/src/DecaEngine.ts` - Recipe execution
+- `package.json` - NPM metadata
+
+### New Files:
+- `deca-extension/src/recipes.ts` - Recipe system
+- `deca-extension/src/update-checker.ts` - Version checking
+- `scripts/postinstall.ts` - Post-install hints
+- `.npmignore` - NPM exclusions
+- `LICENSE` - Dual license file
+
+---
+
+## Success Metrics
+- All 6 features implemented and tested
+- Zero breaking changes to existing CLI
+- Documentation updated
+- Ready for npm beta publish
+

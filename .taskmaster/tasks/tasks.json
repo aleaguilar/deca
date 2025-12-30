@@ -915,5 +915,275 @@
         "master"
       ]
     }
+  },
+  "v0.8.0": {
+    "tasks": [
+      {
+        "id": 1,
+        "title": "Extend config + types for session tagging, recipes, and update checks",
+        "description": "Add new configuration fields and TypeScript types required by v0.8.0 features, including session-tag preference, recipes, and update check toggle.",
+        "details": "Files: `deca-extension/src/types.ts` and config load/save utilities (where `deca.config.json` is read/written).\n\nImplement/extend config schema (backwards compatible, defaults applied when missing):\n- `sessionTagTasks?: boolean` (default: true if `--session-tag` not specified? PRD implies toggle; choose default `true` for best DX, but ensure no breaking changes by preserving previous behavior if existed.)\n- `checkUpdates?: boolean` (default: true)\n- `recipes?: Array<{ name: string; commands: string[]; continueOnErrorDefault?: boolean }>` or a map `{ [name: string]: { commands: string[] } }` (PRD shows both built-in and custom; easiest: map for custom + built-ins in code).\n\nPseudo-code:\n```ts\n// types.ts\nexport interface DecaConfig {\n  sessionTagTasks?: boolean;\n  checkUpdates?: boolean;\n  recipes?: Record<string, { commands: string[] }>;\n}\n\nexport function withDefaults(cfg: Partial<DecaConfig>): DecaConfig {\n  return {\n    sessionTagTasks: cfg.sessionTagTasks ?? true,\n    checkUpdates: cfg.checkUpdates ?? true,\n    recipes: cfg.recipes ?? {},\n  };\n}\n```\n\nEnsure config writer preserves unknown keys (merge) and only updates known fields when toggles are changed.\n\nAcceptance linkage:\n- Needed for Feature 1 toggle, Feature 3 recipes storage, Feature 5 toggle.",
+        "testStrategy": "- Unit: config defaulting when fields absent.\n- Unit: config merge preserves unknown keys.\n- Unit: reading/writing `sessionTagTasks` and `checkUpdates` round-trips.\n- Regression: existing config without new fields still loads and CLI works.",
+        "priority": "high",
+        "dependencies": [],
+        "status": "pending",
+        "subtasks": []
+      },
+      {
+        "id": 2,
+        "title": "Implement session lifecycle: capture session ID on `deca start` and persist current session context",
+        "description": "On `deca start`, capture session ID and persist it so other commands (Task creation/tagging and task list filtering) can reference the current session.",
+        "details": "Files: `deca-extension/src/cli.ts` (command), potentially `DecaEngine` or session store module.\n\nRequirements:\n- Capture session ID on `deca start` (format example `YYYYMMDD_HHMMSS_XXXX`).\n- Add CLI option `--session-tag` to enable/disable session tagging behavior; store preference in `deca.config.json`.\n\nImplementation approach:\n- When `deca start` runs:\n  1) generate sessionId: timestamp + random suffix.\n  2) persist to `.deca/session/current.json` (or existing DECA session file if already used), e.g.:\n     `{ \"sessionId\": \"...\", \"startedAt\": \"ISO\", \"sessionTagTasks\": boolean }`\n  3) if `--session-tag` passed explicitly, update `deca.config.json.sessionTagTasks` accordingly.\n\nPseudo-code:\n```ts\nfunction newSessionId(now = new Date()): string {\n  const stamp = format(now, 'yyyyMMdd_HHmmss');\n  const rand = crypto.randomBytes(2).toString('hex').toUpperCase();\n  return `${stamp}_${rand}`;\n}\n\nasync function decaStart(opts) {\n  const cfg = loadConfigWithDefaults();\n  const sessionTag = opts.sessionTag ?? cfg.sessionTagTasks;\n  const sessionId = newSessionId();\n  writeJson('.deca/session/current.json', { sessionId, startedAt: new Date().toISOString(), sessionTag });\n  if (opts.sessionTag !== undefined) {\n    saveConfig({ ...cfg, sessionTagTasks: opts.sessionTag });\n  }\n}\n```\n\nAlso expose helper `getCurrentSession()` used by other features.\n\nAcceptance linkage:\n- Enables Feature 1 tagging + Feature 2 log fill (since last session) and Feature 5 update check on start.",
+        "testStrategy": "- Unit: sessionId format and uniqueness (basic probabilistic check).\n- Unit: `deca start --session-tag=false` persists session context and updates config.\n- Integration: run `deca start`, then read `.deca/session/current.json` to confirm sessionId exists.\n- Regression: `deca start` without flag respects config default.",
+        "priority": "high",
+        "dependencies": [
+          1
+        ],
+        "status": "pending",
+        "subtasks": []
+      },
+      {
+        "id": 3,
+        "title": "Session-tagged Taskmaster task creation (auto tag with current session ID)",
+        "description": "When creating tasks via Taskmaster during a DECA session, automatically set `tag: <session_id>` on new tasks when enabled.",
+        "details": "Files: likely `deca-extension/src/cli.ts` (task create wrapper) and/or Taskmaster integration layer.\n\nRequirement interpretation: DECA must ensure tasks created “via Taskmaster during the session” get tagged. Most direct path:\n- If DECA exposes task creation commands that call Taskmaster, inject `tag` field/flag.\n- If DECA triggers Taskmaster programmatically, wrap the call and pass tag.\n\nImplementation steps:\n1) Identify the code path that creates tasks (e.g., `deca task add/create` mapping to Taskmaster). Add hook:\n   - load current session (`getCurrentSession()`), check session.sessionTag === true.\n   - set task payload `tag = sessionId` (or append to tags if Taskmaster supports array).\n2) Ensure it only applies to tasks created after `deca start` and while session file exists.\n\nPseudo-code (conceptual):\n```ts\nasync function createTaskViaTaskmaster(input) {\n  const session = getCurrentSession();\n  const cfg = loadConfigWithDefaults();\n  const enabled = session?.sessionTag ?? cfg.sessionTagTasks;\n  const tag = enabled && session?.sessionId ? session.sessionId : undefined;\n\n  const payload = {\n    ...input,\n    ...(tag ? { tag } : {}),\n  };\n  return taskmaster.createTask(payload);\n}\n```\n\nEdge cases:\n- If Taskmaster uses `tags: string[]`, then:\n  `tags: [...existing, sessionId]`.\n- If user manually supplies a tag, decide merge strategy: include both (do not override user-provided tag).\n\nAcceptance linkage:\n- “Tasks created after `deca start` have session ID as tag.”",
+        "testStrategy": "- Unit: when sessionTag enabled, payload includes sessionId tag.\n- Unit: when disabled (flag or config), payload does not include sessionId tag.\n- Integration: simulate task creation in a started session and verify stored task has tag/sessionId.\n- Regression: existing task creation behavior unchanged when no session active.",
+        "priority": "high",
+        "dependencies": [
+          2
+        ],
+        "status": "pending",
+        "subtasks": []
+      },
+      {
+        "id": 4,
+        "title": "Task list filtering by current session and display session ID in output",
+        "description": "Add `deca task list --session` to show only tasks tagged with current session ID, and display session ID in list output when filtering by session.",
+        "details": "Files: `deca-extension/src/cli.ts` (task list command).\n\nRequirements:\n- `deca task list --session` shows only current session tasks.\n- Display session ID in task list output when filtering by session.\n\nImplementation:\n1) Add option `--session` to task list command.\n2) If `--session` is set:\n   - read current sessionId from `.deca/session/current.json`.\n   - query Taskmaster tasks and filter where tag(s) contains sessionId.\n3) Output format: when session filter active, include header line like:\n   `Session: <sessionId>` and/or add a column `sessionTag` for each task.\n\nPseudo-code:\n```ts\nasync function listTasks(opts) {\n  const tasks = await taskmaster.listTasks();\n  if (opts.session) {\n    const { sessionId } = getCurrentSessionOrThrow();\n    const filtered = tasks.filter(t => t.tag === sessionId || (t.tags?.includes(sessionId)));\n    print(`Session: ${sessionId}`);\n    renderTaskTable(filtered, { showSession: true });\n  } else {\n    renderTaskTable(tasks);\n  }\n}\n```\n\nAcceptance linkage:\n- Satisfies `deca task list --session` behavior.",
+        "testStrategy": "- Unit: filtering logic works for `tag` string and `tags[]` variants.\n- Integration: create two tasks in different sessions; verify `--session` returns only current.\n- Snapshot/CLI output test: ensure sessionId is printed when `--session` used.\n- Negative: `--session` with no active session should return a clear error message.",
+        "priority": "high",
+        "dependencies": [
+          2,
+          3
+        ],
+        "status": "pending",
+        "subtasks": []
+      },
+      {
+        "id": 5,
+        "title": "DEV_LOG auto-fill: git history + file change extraction and append-only writer",
+        "description": "Implement `deca log fill [--since DATE] [--auto]` to analyze git commits, changed files, commit messages, and authors since last session or specified date, then append generated entries to DEV_LOG.yaml preserving existing content.",
+        "details": "Files: `deca-extension/src/cli.ts` (command), `deca-extension/src/DevLog.ts` (core logic).\n\nCore requirements:\n- New command `deca log fill [--since DATE] [--auto]`.\n- Analyze git commits since last session or specified date.\n- Extract changed files, commit messages, authors.\n- Append-only: preserve existing entries.\n- Generated entries include timestamps and source references.\n\nImplementation outline:\n1) Determine since timestamp:\n   - If `--since` provided: parse date (ISO or common formats) to git `--since`.\n   - Else: use last session start time from session history (if only current session exists, store previous session end/start; minimally: use `.deca/session/current.json.startedAt` as “since last session start” for v0.8.0).\n2) Run git commands:\n   - `git log --since=<since> --pretty=format:%H%x1f%an%x1f%ad%x1f%s --date=iso`\n   - For each commit hash: `git show --name-only --pretty=format: <hash>` to extract file list (or `git diff-tree --no-commit-id --name-only -r <hash>`).\n3) Construct DEV_LOG entries (YAML objects) with:\n   - timestamp (ISO)\n   - source reference: commit hash, author, commit date\n   - summary derived from commit message\n   - changed files list\n4) Append to `DEV_LOG.yaml`:\n   - Read existing file if exists.\n   - Parse YAML safely (keep minimal formatting guarantees). If parsing fails, fall back to append a YAML document section with a clear marker.\n   - Append new entries at end.\n\nPseudo-code:\n```ts\nconst commits = parseGitLog(exec('git log ...'));\nconst entries = commits.map(c => ({\n  type: 'change',\n  at: new Date().toISOString(),\n  source: { commit: c.hash, author: c.author, committedAt: c.date },\n  summary: c.subject,\n  files: c.files,\n}));\nappendDevLogYaml('DEV_LOG.yaml', entries);\n```\n\nNote: Decision records and tech debt entries handled in next task (interactive classification + TODO/FIXME scan).",
+        "testStrategy": "- Unit: date parsing for `--since` and fallback to session time.\n- Unit: git log parsing (field separator-based parsing).\n- Integration (repo fixture): create commits, run `deca log fill`, verify DEV_LOG.yaml appended with expected commit refs.\n- Regression: running twice should append new entries only if commit window changes; ensure no file truncation (append-only).\n- Error handling: non-git directory yields helpful message and non-zero exit.",
+        "priority": "high",
+        "dependencies": [
+          2
+        ],
+        "status": "pending",
+        "subtasks": []
+      },
+      {
+        "id": 6,
+        "title": "DEV_LOG enrichment: decisions + tech debt generation, interactive confirmation, and `--auto` mode",
+        "description": "Enhance `deca log fill` to generate decision records from significant changes, tech debt from TODO/FIXME comments, and support interactive confirmations unless `--auto` is set.",
+        "details": "Files: `deca-extension/src/DevLog.ts` (analysis + prompts), `deca-extension/src/cli.ts`.\n\nRequirements:\n- Auto-generate decision records from significant changes.\n- Auto-generate tech debt entries from TODO/FIXME comments.\n- Support interactive mode for confirmation.\n- Support `--auto` flag for CI/CD pipelines (no prompts).\n\nImplementation approach (heuristic, minimal but “meaningful”):\n1) Significant change detection for decisions:\n   - Treat commits touching config/build/deps as significant:\n     - `package.json`, lockfiles, `.github/`, `Dockerfile`, tooling configs, `deca.config.json`, `*.yml` pipeline files.\n   - Or commit message contains keywords: `refactor`, `breaking`, `migrate`, `architecture`, `decision`.\n   - Generate a decision record entry:\n     `{ type: 'decision', summary, rationale: derived from commit subject, source: commit }`\n2) Tech debt from TODO/FIXME:\n   - For changed files since window, scan current working tree content for `TODO`/`FIXME` lines (or restrict to files changed in commits to reduce scope).\n   - Capture file path + line snippet.\n   - De-duplicate by `(file, snippet)`.\n3) Interactive confirmation:\n   - If `--auto` false: show proposed entries grouped by type and prompt yes/no per group or per entry.\n   - If `--auto` true: write without prompts.\n\nPseudo-code:\n```ts\nconst significantCommits = commits.filter(isSignificant);\nconst decisionEntries = significantCommits.map(toDecisionEntry);\n\nconst filesToScan = unique(commits.flatMap(c => c.files));\nconst debtItems = scanTodos(filesToScan);\nconst debtEntries = debtItems.map(i => ({ type:'tech_debt', at: now(), item: i }));\n\nconst proposed = [...changeEntries, ...decisionEntries, ...debtEntries];\nconst final = opts.auto ? proposed : await confirmInteractively(proposed);\nappendDevLogYaml(path, final);\n```\n\nEnsure all generated entries include timestamps and source references (commit hash or file+line for TODOs).\n\nAcceptance linkage:\n- `--auto` works without prompts.\n- Entries are meaningful, timestamped, and referenced.",
+        "testStrategy": "- Unit: `isSignificant()` classification on file patterns and message keywords.\n- Unit: TODO/FIXME scanner extracts file/snippet and de-duplicates.\n- CLI test: in interactive mode, simulate prompt answers (mock prompt module) to accept/reject entries.\n- CI mode test: `--auto` never calls prompt and exits 0.\n- Output validation: appended YAML contains decision + tech debt entries with required fields.",
+        "priority": "high",
+        "dependencies": [
+          5
+        ],
+        "status": "pending",
+        "subtasks": []
+      },
+      {
+        "id": 7,
+        "title": "Command recipes system: config-driven + built-in recipes with progress and error modes",
+        "description": "Implement compound command execution via `deca recipe <name>` / `deca run <recipe>` with built-in recipes, custom recipes in config, progress indicators, and `--continue-on-error`.",
+        "details": "Files: `deca-extension/src/recipes.ts` (new), `deca-extension/src/DecaEngine.ts` (execution), `deca-extension/src/cli.ts` (commands).\n\nRequirements:\n- Config section: `deca.config.json > recipes`.\n- Built-in recipes:\n  - `morning`: `start`, `reconcile`, `audit`\n  - `evening`: `reconcile --strict`, `end`\n  - `full`: `reconcile`, `audit --detailed`, `workflow`\n- Execute via `deca recipe <name>` or alias `deca run <recipe>`.\n- Show progress with step indicators.\n- Abort on first failure or continue mode via `--continue-on-error`.\n\nImplementation:\n1) `recipes.ts` exports:\n   - `getBuiltInRecipes(): Record<string,string[]>`\n   - `resolveRecipe(name, cfg): string[]` merges built-in + cfg.recipes override/extension.\n2) Command parser:\n   - Parse each step string into argv tokens (basic shell-like split; simplest: split on spaces while honoring quoted strings if current CLI supports it).\n3) Execution:\n   - For each step i:\n     - Print: `[i/n] deca <cmd>`\n     - Invoke internal command handler (preferred) rather than spawning a new process, to keep state (session, config) consistent.\n     - Capture exit code/errors.\n     - If failure and not continueOnError: stop and return non-zero.\n\nPseudo-code:\n```ts\nfor (let i=0; i<steps.length; i++) {\n  console.log(`[${i+1}/${steps.length}] ${steps[i]}`);\n  try {\n    await engine.runCommandString(steps[i]);\n  } catch (e) {\n    if (!opts.continueOnError) throw e;\n    failures.push({ step: steps[i], error: e });\n  }\n}\nif (failures.length) process.exitCode = 1;\n```\n\nAcceptance linkage:\n- `deca recipe morning` executes start->reconcile->audit with progress.\n- Custom recipes read from config.\n- `--continue-on-error` available.",
+        "testStrategy": "- Unit: recipe resolution precedence (custom overrides or extends expected behavior as implemented).\n- Unit: step parsing into argv tokens.\n- Integration: mock internal command runner to verify ordered invocation and progress output.\n- Failure mode tests: abort-on-error default; continue-on-error runs remaining steps and exits non-zero.\n- Regression: individual commands still callable directly.",
+        "priority": "medium",
+        "dependencies": [
+          1
+        ],
+        "status": "pending",
+        "subtasks": []
+      },
+      {
+        "id": 8,
+        "title": "Taskmaster tools integration: config existence detection, merge behavior, version check, and `deca tools check taskmaster`",
+        "description": "Prevent DECA from overwriting Taskmaster configs, merge when they exist, add Taskmaster setup verification command, warn on outdated versions, and support `deca init --taskmaster-self-config`.",
+        "details": "Files: `deca-extension/src/cli.ts` (init + tools check), Taskmaster integration module(s).\n\nRequirements:\n- Detect existing `.mcp.json` and `.taskmaster/config.json`.\n- If exists, merge settings rather than overwrite.\n- Add `deca tools check taskmaster`.\n- Detect Taskmaster version and warn if outdated.\n- Option: `deca init --taskmaster-self-config` to let Taskmaster handle its own config.\n\nImplementation outline:\n1) Config detection:\n```ts\nconst mcpExists = fs.existsSync('.mcp.json');\nconst tmCfgExists = fs.existsSync('.taskmaster/config.json');\n```\n2) Merge strategy (JSON):\n- Read existing JSON.\n- Create desired DECA additions.\n- Deep-merge objects; for arrays, prefer concatenation with de-dupe (or preserve existing if conflict).\n- Write back only if changes needed.\n\nPseudo-code:\n```ts\nfunction deepMerge(a,b){ /* object merge, b wins on scalars */ }\nconst merged = deepMerge(existing, desired);\nwriteJson(path, merged);\n```\n3) `deca init --taskmaster-self-config`:\n- Skip writing/merging Taskmaster config files entirely; instead print guidance and rely on Taskmaster.\n\n4) Version detection:\n- Attempt `npx taskmaster --version` or read installed package version (if Taskmaster is a dependency) via `require('taskmaster/package.json').version`.\n- Compare against a minimum recommended version encoded in DECA (or simply warn if version cannot be determined/outdated per PRD; PRD doesn’t specify min version—implement as: warn if major version is behind current known compatible major if DECA already expects one; otherwise warn only when detection fails).\n\n5) `deca tools check taskmaster`:\n- Output:\n  - config files present?\n  - version detected?\n  - merge/self-config mode info\n  - actionable warnings\n\nAcceptance linkage:\n- `deca init` doesn’t overwrite; merges.\n- `deca tools check` includes Taskmaster status and outdated warning.",
+        "testStrategy": "- Unit: deep merge logic (nested objects, arrays) and idempotence.\n- Integration: with pre-existing `.mcp.json` and `.taskmaster/config.json`, run `deca init` and verify fields preserved + added.\n- CLI: `deca init --taskmaster-self-config` does not modify files.\n- CLI: `deca tools check taskmaster` outputs expected status codes/messages.\n- Version detection test: mock version source to trigger outdated warning path.",
+        "priority": "medium",
+        "dependencies": [],
+        "status": "pending",
+        "subtasks": []
+      },
+      {
+        "id": 9,
+        "title": "Update check system: npm registry lookup, caching, `deca update check`, `deca update`, and `deca start` notification",
+        "description": "Implement version checking against npm registry with 24h cache, configurable toggle, non-intrusive notification on `deca start`, and update commands.",
+        "details": "Files: `deca-extension/src/update-checker.ts` (new), `deca-extension/src/cli.ts` (commands + start hook).\n\nRequirements:\n- On `deca start`, check npm registry for latest DECA version (rate-limited: max 1 per 24h).\n- Cache in `.deca/cache/version-check.json` with last check timestamp + latest version.\n- Non-intrusive notification if update available.\n- Commands:\n  - `deca update check`\n  - `deca update` runs npm/pnpm update\n- Config: `deca.config.json > checkUpdates: boolean`\n\nImplementation:\n1) Determine package name from PRD (org undecided). Implement lookup using current `package.json` `name` at runtime to avoid hardcoding:\n```ts\nconst pkg = readJson('package.json');\nconst name = pkg.name;\n```\n2) Registry query (no auth):\n- GET `https://registry.npmjs.org/<name>` and read `dist-tags.latest`.\n- Use Node 18+ global `fetch` if available; otherwise lightweight HTTPS.\n3) Cache logic:\n- Cache file structure:\n```json\n{ \"lastCheckedAt\": \"ISO\", \"latest\": \"x.y.z\" }\n```\n- If now - lastCheckedAt < 24h: reuse cached.\n4) Compare versions using semver.\n5) Notification:\n- On `deca start`, if `checkUpdates` true and update available: print single-line message (no prompts).\n6) `deca update check`:\n- Always performs check (or respect cache but show both current and cached/remote; simplest: allow `--no-cache` optional, not required—so keep to PRD and still rate-limit by default).\n7) `deca update`:\n- Detect package manager by lockfile presence:\n  - `pnpm-lock.yaml` => `pnpm update -g <name>` (or `pnpm add -g <name>@latest`)\n  - `package-lock.json` or default => `npm update -g <name>`\n- Spawn with stdio inherit.\n\nPseudo-code:\n```ts\nexport async function checkForUpdates({force=false}): Promise<{current, latest, hasUpdate}> {\n  const current = pkg.version;\n  const cache = readCache();\n  if (!force && cacheFresh(cache)) return compare(current, cache.latest);\n  const latest = await fetchLatestFromRegistry(name);\n  writeCache({ lastCheckedAt: nowIso, latest });\n  return compare(current, latest);\n}\n```\n\nAcceptance linkage:\n- Notification only when new version exists.\n- Manual check displays versions.\n- Update performs actual update.\n- Rate-limited to 24h.",
+        "testStrategy": "- Unit: cache freshness logic (24h boundary).\n- Unit: semver comparison for update availability.\n- Integration: mock registry HTTP response to return higher version and verify notification on `deca start`.\n- Integration: verify cache file written to `.deca/cache/version-check.json`.\n- CLI: `deca update check` prints current vs latest.\n- CLI: `deca update` spawns correct package manager command based on lockfiles (mock spawn).",
+        "priority": "high",
+        "dependencies": [
+          1,
+          2
+        ],
+        "status": "pending",
+        "subtasks": []
+      },
+      {
+        "id": 10,
+        "title": "NPM package preparation: licensing, CLI bin entry, postinstall hints, .npmignore, and local pack/link validation",
+        "description": "Prepare DECA for npm publication with dual license, proper package metadata, working global CLI bin, postinstall setup hints, and distribution hygiene.",
+        "details": "Files: `package.json`, `scripts/postinstall.ts` (new), `.npmignore` (new), `LICENSE` (new).\n\nRequirements:\n- Dual license file (MIT for OSS / Commercial for enterprise) and reference from package.json.\n- Update `package.json` metadata: description, keywords, repository, author, license.\n- Proper `bin` entry point for CLI.\n- Ensure dependencies are production-ready.\n- Add postinstall script for first-time setup hints.\n- Add `.npmignore` to exclude dev files.\n- Validate with `npm pack` and `npm link`.\n- Decide npm organization/name: `@deca-dev/deca` or `deca-cli` (PRD also mentions `@deca-dev/cli` in acceptance; implement as whatever is already in repo, but ensure `bin` works regardless; if name change is required, apply consistently).\n\nImplementation steps:\n1) `package.json`:\n- Ensure:\n  - `name`, `version`, `description`, `keywords`, `repository`, `author`, `license`\n  - `bin`: e.g. `{ \"deca\": \"dist/cli.js\" }` (or correct built path)\n  - `files`: whitelist dist + needed assets OR use `.npmignore` (PRD asks `.npmignore`; can also add `files` for safety).\n  - `scripts.postinstall`: `node dist/scripts/postinstall.js` (or `node scripts/postinstall.js` if shipped).\n2) Build pipeline alignment:\n- Ensure `deca-extension/src/cli.ts` builds to the bin target.\n- Ensure shebang in built CLI (`#!/usr/bin/env node`) at top of compiled output; if using TS build, inject via source or build config.\n3) `scripts/postinstall.ts`:\n- Print first-time setup hints (no prompts), e.g. where config lives, suggest running `deca init`.\n4) `.npmignore`:\n- Exclude tests, fixtures, local caches, TS sources if not needed, `.deca/`, docs build artifacts, etc.\n5) `LICENSE`:\n- Include MIT text + additional commercial terms section per PRD.\n\nValidation commands (documented in task):\n- `npm pack` and check tarball size < 5MB.\n- `npm install -g <tarball>` or `npm link` and run `deca --help`.\n\nAcceptance linkage:\n- Global install works and CLI runs.\n- License present and referenced.\n- Package size reasonable.",
+        "testStrategy": "- Manual/release test: `npm pack` then inspect tarball contents; verify size < 5MB.\n- Manual: `npm install -g ./deca-*.tgz` then run `deca --help` and key commands.\n- Automated (CI) smoke: install from packed tarball in a clean temp dir and run `deca --version`.\n- Verify postinstall script runs without error in a clean environment (no git repo required).\n- Lint check: package.json fields present; bin target exists after build.",
+        "priority": "high",
+        "dependencies": [],
+        "status": "pending",
+        "subtasks": []
+      }
+    ],
+    "metadata": {
+      "created": "2025-12-30T04:28:14.649Z",
+      "updated": "2025-12-30T04:28:14.649Z",
+      "description": "Tasks for v0.8.0 context"
+    }
+  },
+  "marketing": {
+    "tasks": [
+      {
+        "id": 1,
+        "title": "Competitive pricing & market segmentation research",
+        "description": "Collect and synthesize competitor pricing and packaging data and define DECA target segments to ground pricing tiers and positioning.",
+        "details": "Implementation steps:\n- Create a research template (spreadsheet) with columns: vendor, tier name, monthly price, annual price, included seats, key features, limits (repos/LOC/scans), support/SLA, integrations, deployment options, add-ons, notes.\n- Research competitors explicitly listed: Snyk, SonarQube, CodeClimate, Semgrep.\n  - Capture public pricing pages and (where relevant) OSS/self-hosted vs cloud differences.\n  - Normalize prices to $/month and $/year; note per-seat vs per-project models.\n- Define DECA segments per PRD:\n  - Solo developers\n  - Small teams (2–10)\n  - Enterprise\n- Output artifacts (stored in shared drive/repo):\n  - Competitive analysis document summarizing: common tier patterns, typical price bands, value props, and gaps/opportunities for DECA.\n  - Segment definitions with assumed willingness-to-pay ranges.\nPseudo-structure for spreadsheet rows:\n- competitor_rows = [{vendor, tier, price_monthly, price_annual, seats, features[], limits, support_level, integrations[], notes}]\n- segment_rows = [{segment, pains[], desired_outcomes[], assumed_budget_range}]\n",
+        "testStrategy": "Validation checklist:\n- Verify each competitor has complete rows for all publicly listed tiers and that sources (URLs/screenshots) are captured.\n- Cross-check pricing values for arithmetic correctness (annual↔monthly equivalence).\n- Confirm segment definitions match PRD (solo/small team/enterprise) and include at least 3 pains + 3 desired outcomes per segment.",
+        "priority": "high",
+        "dependencies": [],
+        "status": "pending",
+        "subtasks": []
+      },
+      {
+        "id": 2,
+        "title": "Define DECA pricing tiers, feature matrix, and annual discount policy",
+        "description": "Translate research into DECA tier definitions (Free/OSS, Pro, Team, Enterprise), including seat counts, included features, and annual discount policy.",
+        "details": "Implementation steps:\n- Define tier guardrails per PRD:\n  - Free/Open Source: core DECA features, single user, community support.\n  - Pro: $19–29/month, full features, 5 users, priority support, audit history.\n  - Team: $49–99/month, unlimited users, team dashboard, CI/CD integration, SLA.\n  - Enterprise: custom, on-premise, custom integrations, dedicated support.\n- Decide final price points within ranges (Pro and Team) using competitor bands and segment WTP assumptions.\n- Specify annual discount: “2 months free” => annual_price = monthly_price * 10.\n- Build feature comparison matrix table:\n  - Rows: features (core DECA features, audit history, team dashboard, CI/CD integration, SLA, on-premise, custom integrations, support level).\n  - Columns: tiers.\n- Draft pricing page copy blocks:\n  - Tier descriptions, intended audience, CTA labels.\nPseudo-table representation:\n- tiers = {\n  free: {price_monthly: 0, seats: 1, support: 'community', features:[...]},\n  pro: {price_monthly: X, seats: 5, support: 'priority', features:[..., 'audit_history']},\n  team:{price_monthly: Y, seats: 'unlimited', support:'SLA', features:[..., 'team_dashboard','cicd_integration']},\n  ent:{price:'custom', deployment:'on-prem', support:'dedicated', features:[..., 'custom_integrations']}\n}\n- annual_price(tier) = tier.price_monthly * 10 (where numeric)\n",
+        "testStrategy": "Review-based validation:\n- Confirm tier definitions exactly satisfy PRD constraints (seat counts, required features per tier, Enterprise attributes).\n- Check annual discount math and consistency across copy and matrix.\n- Run an internal “scenario check” for each segment to ensure there is a clear tier fit and CTA.",
+        "priority": "high",
+        "dependencies": [
+          1
+        ],
+        "status": "pending",
+        "subtasks": []
+      },
+      {
+        "id": 3,
+        "title": "Revenue projection model (conservative/moderate/optimistic)",
+        "description": "Create a revenue projection spreadsheet modeling signups, conversion-to-paid, and MRR trajectories for three scenarios.",
+        "details": "Implementation steps:\n- Create spreadsheet tabs: Inputs, Scenario_Conservative, Scenario_Moderate, Scenario_Optimistic, Summary.\n- Inputs include:\n  - Monthly site traffic/signups assumptions (guided by PRD success criteria: 500 signups week 1; 2000 month 1).\n  - Conversion to paid target baseline: 5% (PRD) with scenario adjustments.\n  - Mix assumptions across Pro vs Team vs Enterprise.\n  - Churn assumption (if unspecified, include as adjustable input cell; keep model simple).\n  - Annual plan uptake (optional input) using 2-month-free pricing.\n- Output metrics:\n  - New paid customers/month by tier\n  - MRR by month, cumulative revenue\n  - Month-3 MRR check vs PRD target ($5k)\n- Keep formulas transparent; use named ranges.\nPseudo-formulas:\n- paid_signups_m = total_signups_m * conversion_rate\n- tier_customers_m = paid_signups_m * tier_mix_pct\n- mrr_m = SUM_over_tiers(tier_customers_active_m * tier_price_monthly)\n- customers_active_m = customers_active_(m-1) + new_customers_m - churned_customers_m\n",
+        "testStrategy": "Spreadsheet QA:\n- Sanity-check outputs: month 1 signups align with PRD targets under moderate scenario.\n- Ensure MRR responds correctly to input changes (conversion rate, tier mix, prices).\n- Validate that moderate scenario can plausibly reach $5k MRR by month 3 (or document gap explicitly).",
+        "priority": "high",
+        "dependencies": [
+          2
+        ],
+        "status": "pending",
+        "subtasks": []
+      },
+      {
+        "id": 4,
+        "title": "Beta program design: goals, timeline, criteria, and artifacts",
+        "description": "Define the beta program structure (goals, 4–6 week timeline, graduation criteria, perks) and create reusable templates for onboarding and reporting.",
+        "details": "Implementation steps:\n- Define beta program goals per PRD: bug finding, feature validation, UX feedback.\n- Set beta timeline: 4–6 weeks with weekly check-ins.\n  - Week 0: onboarding\n  - Weeks 1–4/6: usage + weekly survey\n  - Final week: graduation assessment + testimonial requests\n- Define participant targets and quota tracking:\n  - Total 50–100 testers\n  - 30% solo, 40% small teams (2–10), 30% larger orgs\n- Define perks per PRD: lifetime discount, founding member badge, priority feature requests.\n- Create beta graduation criteria (explicit checklist):\n  - Minimum engagement (e.g., completed onboarding, responded to X surveys)\n  - Critical bug count threshold (tie to PRD “zero critical bugs reported” goal at launch)\n  - Testimonial availability request process\n- Create templates:\n  - Beta onboarding guide (doc outline: prerequisites, how to access, how to give feedback, support channels)\n  - Beta graduation report template (summary metrics, key learnings, top issues, recommended fixes)\n  - Weekly survey template (questions for bug/UX/feature validation)\n",
+        "testStrategy": "Program readiness review:\n- Confirm all PRD-required elements exist: goals, 4–6 week timeline, perks, graduation criteria, weekly survey template, onboarding guide, graduation report template.\n- Run a dry-run with 1–2 internal users filling onboarding and weekly survey to ensure clarity and completeness.",
+        "priority": "high",
+        "dependencies": [],
+        "status": "pending",
+        "subtasks": []
+      },
+      {
+        "id": 5,
+        "title": "Build beta application form and intake workflow",
+        "description": "Create the beta application form (Typeform or Google Forms) and a workflow to select, segment, and onboard 50–100 testers across required proportions.",
+        "details": "Implementation steps:\n- Choose tool (Typeform or Google Forms) per PRD.\n- Form fields:\n  - Contact: name, email\n  - Segment classification: solo vs small team vs larger org; team size\n  - Role (dev/lead/security/etc.)\n  - Tech stack and CI/CD usage (to support CI/CD integration feedback)\n  - Primary goals and pain points\n  - Consent to be contacted; consent for testimonial (optional)\n- Create an intake tracker spreadsheet/Notion table:\n  - applicant_id, segment, team_size, status (applied/accepted/waitlisted/onboarded), date, notes.\n- Selection workflow to hit quotas:\n  - target_counts = {solo: 0.30*N, small_team:0.40*N, large_org:0.30*N}\n  - each week select applicants to rebalance toward targets.\n- Create acceptance and onboarding emails (links to Discord/GitHub Discussions and onboarding guide).\n",
+        "testStrategy": "Functional test:\n- Submit test entries representing each segment; verify entries land in tracker and segment classification works.\n- Verify quota view correctly computes current percentages and highlights gaps.\n- Confirm acceptance email links work and point to correct onboarding/feedback channels.",
+        "priority": "high",
+        "dependencies": [
+          4
+        ],
+        "status": "pending",
+        "subtasks": []
+      },
+      {
+        "id": 6,
+        "title": "Set up beta feedback channels (Discord + GitHub Discussions) and moderation norms",
+        "description": "Create and configure the Discord server and GitHub Discussions for structured beta feedback collection and support.",
+        "details": "Implementation steps:\n- Discord setup (per PRD):\n  - Create server; enable verification level; create channels:\n    - #announcements, #getting-started, #bug-reports, #feature-requests, #ux-feedback, #ci-cd, #general\n  - Roles: admin/moderator/beta-tester; optional segment roles.\n  - Pinned message templates for reporting (include reproduction steps, expected vs actual).\n  - Optional: Nitro/server boosts budgeting reference: $100/month (PRD budget item).\n- GitHub Discussions:\n  - Enable Discussions in DECA repo/org.\n  - Categories: Announcements, Q&A, Ideas, Bug reports, Show and tell.\n  - Create a “How to give feedback” post linking to weekly survey.\n- Define lightweight moderation and response SLA for beta (e.g., respond within 1 business day for priority support cohorts).\n",
+        "testStrategy": "Channel verification:\n- Create a test Discord account invite flow; verify role assignment and channel permissions.\n- Post a sample bug report and ensure templates/guidance are visible.\n- Create sample GitHub Discussion in each category; verify discoverability and links to surveys/onboarding.",
+        "priority": "high",
+        "dependencies": [
+          4
+        ],
+        "status": "pending",
+        "subtasks": []
+      },
+      {
+        "id": 7,
+        "title": "Marketing landing page UX design in Figma (with required sections)",
+        "description": "Design the DECA marketing landing page in Figma including all required sections and conversion paths (try free/join waitlist).",
+        "details": "Implementation steps:\n- Create Figma file with desktop + mobile frames.\n- Required sections per PRD:\n  - Hero: value proposition + demo video placeholder\n  - Problem: AI code quality concerns\n  - Solution: how DECA works\n  - Features: key capabilities with visuals\n  - Social proof: testimonials/case studies (initial placeholders; real quotes after beta)\n  - Pricing: clear tier comparison (use tier copy/matrix from Task 2)\n  - FAQ\n  - CTA: Try free / Join waitlist\n- Include layout for comparison pages entry points:\n  - DECA vs manual code review\n  - DECA vs other tools\n- Define component styles: typography, buttons, pricing cards, testimonial blocks.\n- Ensure content slots for SEO headings (H1/H2) aligned with target keywords.\n",
+        "testStrategy": "Design QA:\n- Verify all PRD-required sections are present on both desktop and mobile.\n- Check that pricing section matches the finalized tier names/prices/annual discount.\n- Conduct an internal review using a landing-page checklist (clarity of value prop, CTA visibility above the fold, mobile readability).",
+        "priority": "high",
+        "dependencies": [
+          2
+        ],
+        "status": "pending",
+        "subtasks": []
+      },
+      {
+        "id": 8,
+        "title": "Implement marketing website: landing page, waitlist signup, comparison pages, and SEO basics",
+        "description": "Build and deploy the marketing site pages with waitlist/early access capture, on-page SEO, and required comparison pages.",
+        "details": "Implementation steps (stack not specified in PRD—choose a simple, modern default):\n- Use a static site framework suitable for SEO (e.g., Next.js with static generation) and deploy to a common host.\n- Implement pages:\n  - / (landing page per Figma)\n  - /pricing (optional separate route; or section anchor)\n  - /compare/manual-code-review\n  - /compare/alternatives (and/or competitor-specific pages if desired, but at minimum the PRD-required comparisons)\n  - /faq (optional; can be section)\n- Waitlist/early access signup:\n  - Form fields: email + optional role/company/segment.\n  - Store leads in email tool or database; since PRD specifies ConvertKit budget line, integrate with ConvertKit form/API if available; otherwise exportable CSV.\n  - Basic spam protection (honeypot field).\n- SEO optimization per PRD keywords:\n  - Keyword targets: “AI code verification”, “coding context management”, “AI coding assistant audit”.\n  - Implement title/meta descriptions, canonical URLs, OpenGraph/Twitter cards.\n  - Generate sitemap.xml and robots.txt.\n  - Ensure performant media loading for visuals.\nPseudo-code (waitlist submit handler):\n- POST /api/waitlist\n  - validate email\n  - if honeypot filled => 200 OK (drop)\n  - upsert lead in ConvertKit (or store in CSV/db)\n  - return success\n",
+        "testStrategy": "Web QA:\n- Verify all sections render correctly on mobile/desktop and match Figma.\n- Submit waitlist form; confirm lead appears in destination (ConvertKit/list or stored data).\n- SEO checks: lighthouse/basic audit, presence of meta tags, sitemap accessible, pages include keyword-relevant headings.\n- Validate comparison pages content is present and accessible from landing page.",
+        "priority": "high",
+        "dependencies": [
+          7
+        ],
+        "status": "pending",
+        "subtasks": []
+      },
+      {
+        "id": 9,
+        "title": "Produce 2–3 minute product demo video (script + production)",
+        "description": "Create a short demo video for the landing page hero section, including script, recording, and final embed-ready asset.",
+        "details": "Implementation steps:\n- Write script and storyboard aligned to landing page narrative:\n  - Problem statement (AI code quality concerns)\n  - How DECA works (solution)\n  - Key features highlight\n  - CTA (try free/join waitlist)\n- Produce video (2–3 minutes):\n  - Screen capture + voiceover\n  - Add captions for accessibility\n  - Export web-optimized formats (e.g., MP4 + poster image)\n- Host video (platform not specified—choose a reliable embed method) and embed in hero section.\n- Ensure the landing page loads quickly (lazy-load video, use click-to-play).\n",
+        "testStrategy": "Acceptance checks:\n- Duration within 2–3 minutes.\n- Audio intelligibility and readable captions.\n- Verify embed works across major browsers and does not block page render (lazy-load confirmed).",
+        "priority": "high",
+        "dependencies": [
+          7
+        ],
+        "status": "pending",
+        "subtasks": []
+      },
+      {
+        "id": 10,
+        "title": "Analytics, KPI dashboard, launch metrics tracking, and alerting setup",
+        "description": "Set up Google Analytics and Mixpanel on the marketing site, define KPI tracking per PRD, and create dashboards, reporting cadence, and threshold alerts.",
+        "details": "Implementation steps:\n- Analytics installation (per PRD):\n  - Google Analytics (GA4) pageview + key events.\n  - Mixpanel for funnel events.\n- Define and implement event taxonomy:\n  - waitlist_signup_submitted\n  - pricing_viewed (if separate)\n  - comparison_page_viewed\n  - video_played\n  - outbound_cta_clicked (try free)\n- KPIs per PRD:\n  - Signups: 500 first week, 2000 first month\n  - Conversion to paid: 5%\n  - MRR: $5k month 3\n  - Product Hunt ranking: Top 5 daily\n  - GitHub stars: 500 first month\n  - Documentation visits: 10k first month\n  - Support tickets: <50/week\n- Dashboard creation (Notion/Spreadsheet per PRD):\n  - Create a KPI dashboard with manual inputs for Product Hunt rank, GitHub stars, support tickets if not automatically tracked.\n  - Document tracking implementation guide (where each metric comes from, event names, owners).\n- Alerts:\n  - Configure Mixpanel/GA alerts where possible (e.g., sharp drop in signups; spike in errors).\n  - For manual metrics, add weekly reminder workflow and threshold highlight rules in spreadsheet.\n- Reporting cadence:\n  - Weekly during launch, monthly after (PRD).\n  - Create weekly report template pulling dashboard numbers and key learnings.\n",
+        "testStrategy": "Instrumentation verification:\n- Use browser debugging tools to confirm GA4 and Mixpanel receive events with correct names/properties.\n- Perform end-to-end test: load landing page → play video → submit waitlist; verify funnel shows these steps.\n- Validate dashboard calculations against raw counts (e.g., signups/week) and ensure threshold highlighting triggers correctly.",
+        "priority": "medium",
+        "dependencies": [
+          8
+        ],
+        "status": "pending",
+        "subtasks": []
+      }
+    ],
+    "metadata": {
+      "created": "2025-12-30T04:32:37.014Z",
+      "updated": "2025-12-30T04:32:37.014Z",
+      "description": "Tasks for marketing context"
+    }
   }
 }

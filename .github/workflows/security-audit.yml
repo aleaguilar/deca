@@ -109,4 +109,3 @@ jobs:
           else
             echo "✅ No high or critical vulnerabilities in dependencies" >> $GITHUB_STEP_SUMMARY
           fi
-
