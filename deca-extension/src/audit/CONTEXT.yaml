@@ -1,0 +1,100 @@
+# DECA Context Manifest (v0.5.3 Enhanced)
+# Generated: 2025-12-31T03:25:30.045Z
+# Scope: directory
+# Coverage: 4 files in src/audit/
+#
+# Each file declares:
+#   - exports: what it provides (functions, components, hooks, types)
+#   - dependencies: what it uses (imports)
+#   - endpoints: API routes it defines
+#   - database: tables/RPCs it accesses
+#   - env_vars: environment variables it uses
+#   - external_apis: third-party APIs it calls
+
+directory:
+  path: src/audit/
+  type: directory
+  scope: directory
+
+modules:
+  - path: "src/audit/AuditReport.ts"
+    type: module
+    exports:
+      functions:
+        - name: "generateReportFilename"
+        - name: "getAuditPath"
+        - name: "cleanupOldAudits"
+        - name: "generateMarkdownReport"
+        - name: "generateJsonReport"
+        - name: "generateConsoleOutput"
+        - name: "saveReport"
+        - name: "loadAuditConfig"
+      constants: ["AUDIT_DIR", "MAX_AUDIT_REPORTS"]
+    dependencies:
+      internal: 
+        - "./types"
+      external: 
+        - "fs"
+        - "path"
+
+  - path: "src/audit/DecaAudit.ts"
+    type: module
+    exports:
+      types:
+        - { name: "DecaAudit", kind: "class" }
+    dependencies:
+      internal: 
+        - "../utils/errors"
+        - "./AuditReport"
+        - "./rules"
+        - "./types"
+      external: 
+        - "fs"
+        - "path"
+        - "picomatch"
+
+  - path: "src/audit/index.ts"
+    type: module
+    dependencies:
+      internal: 
+        - "./AuditReport"
+        - "./DecaAudit"
+        - "./rules"
+        - "./types"
+        - "./types"
+      external: []
+
+  - path: "src/audit/types.ts"
+    type: module
+    exports:
+      functions:
+        - name: "calculateRiskScore"
+        - name: "getRiskLevel"
+      types:
+        - { name: "AuditSeverity", kind: "type" }
+        - { name: "AuditCategory", kind: "type" }
+        - { name: "AuditFinding", kind: "interface" }
+        - { name: "PatternDef", kind: "interface" }
+        - { name: "AuditRule", kind: "interface" }
+        - { name: "AuditSummary", kind: "interface" }
+        - { name: "AuditReport", kind: "interface" }
+        - { name: "AuditConfig", kind: "interface" }
+        - { name: "AuditOptions", kind: "interface" }
+      constants: ["SEVERITY_WEIGHTS", "RISK_THRESHOLDS"]
+    dependencies:
+      internal: []
+      external: []
+
+permissions:
+  allowed_to_modify:
+    - "src/audit/AuditReport.ts"
+    - "src/audit/DecaAudit.ts"
+    - "src/audit/index.ts"
+    - "src/audit/types.ts"
+  requires_approval:
+    - "new external imports"
+    - "new files in directory"
+
+constraints:
+  max_files: 20
+  forbidden_imports: []

@@ -502,3 +502,15 @@ When validating recipe commands, filter out empty (or whitespace-only) strings b
 When validating recipe commands, filter out empty (or whitespace-only) strings by trimming and requiring that `cmd.trim().length > 0`. If non-empty strings were removed, log a warning. If after filtering, the commands array is empty, skip the recipe with the "no valid commands" warning.
 
 When processing recipe configurations, if a type conversion error occurs, specifically when casting `RecipeConfig` to `Record<string, unknown>`, use a double assertion: `recipe as unknown as Record<string, unknown>`. This is necessary because TypeScript's type system doesn't allow direct casting between these types when `RecipeConfig` has specific properties but lacks an index signature. The double assertion first "erases" the type to `unknown`, then safely casts to the target type.
+
+## VS Code & Git Worktrees
+
+### Troubleshooting Stale Git Worktree References
+
+If VS Code or Cursor displays warnings about being unable to access Git worktrees, and the `git worktree list` command shows "prunable" entries, it means the worktree directories no longer exist.
+
+To resolve this, run the following command to clean up the stale worktree references:
+
+```bash
+git worktree prune
+```
