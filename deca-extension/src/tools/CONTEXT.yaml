@@ -1,0 +1,19 @@
+module:
+  name: tools
+  description: External analysis tool integrations (dependency-cruiser, madge, knip, ts-prune)
+  path: src/tools
+  type: library
+  dependencies:
+    - types
+    - constants
+    - utils/errors
+  exports:
+    - index.ts         # Main ToolIntegration class and re-exports
+    - types.ts         # Tool output types
+    - runner.ts        # Tool detection and installation
+    - depcruiser.ts    # dependency-cruiser integration
+    - madge.ts         # madge integration
+    - knip.ts          # knip integration  
+    - ts-prune.ts      # ts-prune integration
+    - ts-visitor.ts    # TypeScript AST visitor
+

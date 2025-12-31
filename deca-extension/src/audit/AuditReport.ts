@@ -76,60 +76,108 @@ export function cleanupOldAudits(workspacePath: string, keepCount: number = MAX_
   return deleted;
 }
 
+// ============================================================================
+// Markdown Report Helper Functions
+// ============================================================================
+
 /**
- * Generate Markdown report
+ * Render the report header with metadata
  */
-export function generateMarkdownReport(report: AuditReport): string {
-  const lines: string[] = [];
+function renderHeader(report: AuditReport): string[] {
+  return [
+    `# DECA Audit Report`,
+    '',
+    `**Generated:** ${report.timestamp}`,
+    `**Workspace:** \`${report.workspace}\``,
+    `**Duration:** ${report.duration}ms`,
+    ''
+  ];
+}
+
+/**
+ * Render the summary table with severity counts
+ */
+function renderSummaryTable(summary: AuditReport['summary']): string[] {
+  return [
+    '## Summary',
+    '',
+    `| Severity | Count |`,
+    `|----------|-------|`,
+    `| ${SEVERITY_ICONS.critical} Critical | ${summary.critical} |`,
+    `| ${SEVERITY_ICONS.warning} Warning | ${summary.warning} |`,
+    `| ${SEVERITY_ICONS.info} Info | ${summary.info} |`,
+    `| **Total** | **${summary.total}** |`,
+    ''
+  ];
+}
+
+/**
+ * Render the risk assessment section
+ */
+function renderRiskAssessment(summary: AuditReport['summary']): string[] {
+  const riskIcon = summary.riskLevel === 'critical' ? '🔴' :
+                   summary.riskLevel === 'high' ? '🟠' :
+                   summary.riskLevel === 'medium' ? '🟡' : '🟢';
   
-  // Header
-  lines.push(`# DECA Audit Report`);
-  lines.push('');
-  lines.push(`**Generated:** ${report.timestamp}`);
-  lines.push(`**Workspace:** \`${report.workspace}\``);
-  lines.push(`**Duration:** ${report.duration}ms`);
-  lines.push('');
+  return [
+    `### Risk Assessment`,
+    '',
+    `| Metric | Value |`,
+    `|--------|-------|`,
+    `| Risk Score | **${summary.riskScore}/100** |`,
+    `| Risk Level | ${riskIcon} **${summary.riskLevel.toUpperCase()}** |`,
+    '',
+    `- Files scanned: ${summary.filesScanned}`,
+    `- Rules applied: ${summary.rulesApplied}`,
+    ''
+  ];
+}
+
+/**
+ * Render a single finding in markdown format
+ */
+function renderFinding(finding: AuditFinding): string[] {
+  const lines: string[] = [
+    `#### ${finding.id}: ${finding.message}`,
+    '',
+    `- **File:** \`${finding.file}:${finding.line}\``,
+    `- **Rule:** \`${finding.rule}\``,
+    `- **Timestamp:** ${finding.timestamp}`,
+    ''
+  ];
   
-  // Summary
-  lines.push('## Summary');
-  lines.push('');
-  lines.push(`| Severity | Count |`);
-  lines.push(`|----------|-------|`);
-  lines.push(`| ${SEVERITY_ICONS.critical} Critical | ${report.summary.critical} |`);
-  lines.push(`| ${SEVERITY_ICONS.warning} Warning | ${report.summary.warning} |`);
-  lines.push(`| ${SEVERITY_ICONS.info} Info | ${report.summary.info} |`);
-  lines.push(`| **Total** | **${report.summary.total}** |`);
-  lines.push('');
-  
-  // Risk Assessment
-  const riskIcon = report.summary.riskLevel === 'critical' ? '🔴' :
-                   report.summary.riskLevel === 'high' ? '🟠' :
-                   report.summary.riskLevel === 'medium' ? '🟡' : '🟢';
-  lines.push(`### Risk Assessment`);
-  lines.push('');
-  lines.push(`| Metric | Value |`);
-  lines.push(`|--------|-------|`);
-  lines.push(`| Risk Score | **${report.summary.riskScore}/100** |`);
-  lines.push(`| Risk Level | ${riskIcon} **${report.summary.riskLevel.toUpperCase()}** |`);
-  lines.push('');
-  
-  lines.push(`- Files scanned: ${report.summary.filesScanned}`);
-  lines.push(`- Rules applied: ${report.summary.rulesApplied}`);
-  lines.push('');
-  
-  if (report.findings.length === 0) {
-    lines.push('## ✅ No Issues Found');
-    lines.push('');
-    lines.push('Your codebase passed all audit checks!');
-    return lines.join('\n');
+  if (finding.code) {
+    lines.push('**Code:**', '```', finding.code, '```', '');
   }
   
-  // Findings
-  lines.push('## Findings');
-  lines.push('');
+  if (finding.fix) {
+    lines.push('**Fix:**', finding.fix.description);
+    if (finding.fix.suggestion) {
+      lines.push('', '```', finding.fix.suggestion, '```');
+    }
+    lines.push('');
+  }
+  
+  lines.push('---', '');
+  return lines;
+}
+
+/**
+ * Render all findings grouped by severity
+ */
+function renderFindings(findings: AuditFinding[]): string[] {
+  if (findings.length === 0) {
+    return [
+      '## ✅ No Issues Found',
+      '',
+      'Your codebase passed all audit checks!'
+    ];
+  }
+
+  const lines: string[] = ['## Findings', ''];
   
   // Sort by severity, then by file
-  const sortedFindings = [...report.findings].sort((a, b) => {
+  const sortedFindings = [...findings].sort((a, b) => {
     const severityDiff = SEVERITY_ORDER[a.severity] - SEVERITY_ORDER[b.severity];
     if (severityDiff !== 0) return severityDiff;
     return a.file.localeCompare(b.file);
@@ -137,58 +185,70 @@ export function generateMarkdownReport(report: AuditReport): string {
   
   // Group by severity
   for (const severity of ['critical', 'warning', 'info'] as AuditSeverity[]) {
-    const findings = sortedFindings.filter(f => f.severity === severity);
-    if (findings.length === 0) continue;
+    const severityFindings = sortedFindings.filter(f => f.severity === severity);
+    if (severityFindings.length === 0) continue;
     
-    lines.push(`### ${SEVERITY_ICONS[severity]} ${severity.charAt(0).toUpperCase() + severity.slice(1)} (${findings.length})`);
+    lines.push(`### ${SEVERITY_ICONS[severity]} ${severity.charAt(0).toUpperCase() + severity.slice(1)} (${severityFindings.length})`);
     lines.push('');
     
-    for (const finding of findings) {
-      lines.push(`#### ${finding.id}: ${finding.message}`);
-      lines.push('');
-      lines.push(`- **File:** \`${finding.file}:${finding.line}\``);
-      lines.push(`- **Rule:** \`${finding.rule}\``);
-      lines.push(`- **Timestamp:** ${finding.timestamp}`);
-      lines.push('');
-      
-      if (finding.code) {
-        lines.push('**Code:**');
-        lines.push('```');
-        lines.push(finding.code);
-        lines.push('```');
-        lines.push('');
-      }
-      
-      if (finding.fix) {
-        lines.push('**Fix:**');
-        lines.push(finding.fix.description);
-        if (finding.fix.suggestion) {
-          lines.push('');
-          lines.push('```');
-          lines.push(finding.fix.suggestion);
-          lines.push('```');
-        }
-        lines.push('');
-      }
-      
-      lines.push('---');
-      lines.push('');
+    for (const finding of severityFindings) {
+      lines.push(...renderFinding(finding));
     }
   }
   
-  // Rules applied
-  lines.push('## Rules Applied');
-  lines.push('');
-  for (const rule of report.rulesApplied) {
-    lines.push(`- \`${rule}\``);
+  return lines;
+}
+
+/**
+ * Render the rules applied section
+ */
+function renderRulesApplied(rulesApplied: string[]): string[] {
+  return [
+    '## Rules Applied',
+    '',
+    ...rulesApplied.map(rule => `- \`${rule}\``),
+    ''
+  ];
+}
+
+/**
+ * Render the report footer
+ */
+function renderFooter(version: string): string[] {
+  return [
+    '---',
+    `*Generated by DECA Audit v${version}*`
+  ];
+}
+
+// ============================================================================
+// Main Report Generator
+// ============================================================================
+
+/**
+ * Generate Markdown report
+ * Composed from smaller helper functions for maintainability
+ */
+export function generateMarkdownReport(report: AuditReport): string {
+  // Handle no-findings case early
+  if (report.findings.length === 0) {
+    return [
+      ...renderHeader(report),
+      ...renderSummaryTable(report.summary),
+      ...renderRiskAssessment(report.summary),
+      ...renderFindings(report.findings)
+    ].join('\n');
   }
-  lines.push('');
-  
-  // Footer
-  lines.push('---');
-  lines.push(`*Generated by DECA Audit v${report.version}*`);
-  
-  return lines.join('\n');
+
+  // Full report with all sections
+  return [
+    ...renderHeader(report),
+    ...renderSummaryTable(report.summary),
+    ...renderRiskAssessment(report.summary),
+    ...renderFindings(report.findings),
+    ...renderRulesApplied(report.rulesApplied),
+    ...renderFooter(report.version)
+  ].join('\n');
 }
 
 /**
@@ -198,56 +258,87 @@ export function generateJsonReport(report: AuditReport): string {
   return JSON.stringify(report, null, 2);
 }
 
+// ============================================================================
+// Console Output Helper Functions
+// ============================================================================
+
+/** Maximum findings to show in console output */
+const CONSOLE_FINDINGS_LIMIT = 10;
+
 /**
- * Generate console output
+ * Render console banner
  */
-export function generateConsoleOutput(report: AuditReport): string {
+function renderConsoleBanner(): string[] {
+  return [
+    '',
+    '╔════════════════════════════════════════════════════════════╗',
+    '║                     DECA AUDIT REPORT                      ║',
+    '╚════════════════════════════════════════════════════════════╝',
+    ''
+  ];
+}
+
+/**
+ * Render console summary section
+ */
+function renderConsoleSummary(summary: AuditReport['summary']): string[] {
+  return [
+    '📊 Summary:',
+    `   ${SEVERITY_ICONS.critical} Critical: ${summary.critical}`,
+    `   ${SEVERITY_ICONS.warning} Warning:  ${summary.warning}`,
+    `   ${SEVERITY_ICONS.info} Info:     ${summary.info}`,
+    `   Files scanned: ${summary.filesScanned}`,
+    ''
+  ];
+}
+
+/**
+ * Render a single finding for console output
+ */
+function renderConsoleFinding(finding: AuditFinding): string[] {
+  const icon = SEVERITY_ICONS[finding.severity];
+  const lines = [
+    `${icon} ${finding.id}: ${finding.message}`,
+    `   File: ${finding.file}:${finding.line}`
+  ];
+  
+  if (finding.fix) {
+    lines.push(`   Fix: ${finding.fix.description}`);
+  }
+  lines.push('');
+  
+  return lines;
+}
+
+/**
+ * Render important findings section for console
+ */
+function renderConsoleFindings(findings: AuditFinding[]): string[] {
+  const importantFindings = findings.filter(f => f.severity !== 'info');
+  
+  if (importantFindings.length === 0) return [];
+  
+  const lines: string[] = ['📋 Findings:', ''];
+  
+  for (const finding of importantFindings.slice(0, CONSOLE_FINDINGS_LIMIT)) {
+    lines.push(...renderConsoleFinding(finding));
+  }
+  
+  if (importantFindings.length > CONSOLE_FINDINGS_LIMIT) {
+    lines.push(`... and ${importantFindings.length - CONSOLE_FINDINGS_LIMIT} more findings`);
+    lines.push('');
+  }
+  
+  return lines;
+}
+
+/**
+ * Render console footer with info count and help
+ */
+function renderConsoleFooter(findings: AuditFinding[]): string[] {
   const lines: string[] = [];
   
-  lines.push('');
-  lines.push('╔════════════════════════════════════════════════════════════╗');
-  lines.push('║                     DECA AUDIT REPORT                      ║');
-  lines.push('╚════════════════════════════════════════════════════════════╝');
-  lines.push('');
-  
-  // Summary
-  lines.push('📊 Summary:');
-  lines.push(`   ${SEVERITY_ICONS.critical} Critical: ${report.summary.critical}`);
-  lines.push(`   ${SEVERITY_ICONS.warning} Warning:  ${report.summary.warning}`);
-  lines.push(`   ${SEVERITY_ICONS.info} Info:     ${report.summary.info}`);
-  lines.push(`   Files scanned: ${report.summary.filesScanned}`);
-  lines.push('');
-  
-  if (report.findings.length === 0) {
-    lines.push('✅ No issues found! Your code passed all audit checks.');
-    lines.push('');
-    return lines.join('\n');
-  }
-  
-  // Show critical and warning findings
-  const importantFindings = report.findings.filter(f => f.severity !== 'info');
-  
-  if (importantFindings.length > 0) {
-    lines.push('📋 Findings:');
-    lines.push('');
-    
-    for (const finding of importantFindings.slice(0, 10)) {
-      const icon = SEVERITY_ICONS[finding.severity];
-      lines.push(`${icon} ${finding.id}: ${finding.message}`);
-      lines.push(`   File: ${finding.file}:${finding.line}`);
-      if (finding.fix) {
-        lines.push(`   Fix: ${finding.fix.description}`);
-      }
-      lines.push('');
-    }
-    
-    if (importantFindings.length > 10) {
-      lines.push(`... and ${importantFindings.length - 10} more findings`);
-      lines.push('');
-    }
-  }
-  
-  const infoCount = report.findings.filter(f => f.severity === 'info').length;
+  const infoCount = findings.filter(f => f.severity === 'info').length;
   if (infoCount > 0) {
     lines.push(`ℹ️  ${infoCount} info-level findings (see full report)`);
     lines.push('');
@@ -255,6 +346,36 @@ export function generateConsoleOutput(report: AuditReport): string {
   
   lines.push(`📄 Full report: Run with --output to save detailed report`);
   lines.push('');
+  
+  return lines;
+}
+
+// ============================================================================
+// Main Console Output Generator
+// ============================================================================
+
+/**
+ * Generate console output
+ * Composed from smaller helper functions for maintainability
+ */
+export function generateConsoleOutput(report: AuditReport): string {
+  const lines: string[] = [
+    ...renderConsoleBanner(),
+    ...renderConsoleSummary(report.summary)
+  ];
+  
+  // Early return for clean reports
+  if (report.findings.length === 0) {
+    lines.push('✅ No issues found! Your code passed all audit checks.');
+    lines.push('');
+    return lines.join('\n');
+  }
+  
+  // Add findings and footer
+  lines.push(
+    ...renderConsoleFindings(report.findings),
+    ...renderConsoleFooter(report.findings)
+  );
   
   return lines.join('\n');
 }

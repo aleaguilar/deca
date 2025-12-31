@@ -1,0 +1,15 @@
+module:
+  name: extension
+  description: VS Code Extension for DECA integration
+  path: src/extension
+  type: extension
+  dependencies:
+    - DecaEngine
+    - vscode
+  exports:
+    - index.ts          # Main entry point with activate/deactivate
+    - sidebar.ts        # DecaSidebarProvider class
+    - commands.ts       # Command registration
+    - panels.ts         # HTML panel templates
+    - migrations.ts     # Migration detection and diagnostics
+

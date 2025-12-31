@@ -80,66 +80,12 @@ export class DecaAudit {
     // Collect all files to scan
     const files = this.collectFiles();
     
-    // Run rules against files
+    // Run rules against all files using extracted helper methods
     const findings: AuditFinding[] = [];
     
     for (const file of files) {
-      const relativePath = path.relative(this.workspacePath, file);
       const content = fs.readFileSync(file, 'utf-8');
-      
-      for (const rule of rulesToRun) {
-        // Check if rule applies to this file
-        if (!this.ruleAppliesToFile(rule, relativePath)) {
-          continue;
-        }
-        
-        // Run pattern-based detection
-        if (rule.patterns) {
-          for (const patternDef of rule.patterns) {
-            const lines = content.split('\n');
-            
-            for (let i = 0; i < lines.length; i++) {
-              const line = lines[i];
-              patternDef.pattern.lastIndex = 0; // Reset regex state
-              
-              if (patternDef.pattern.test(line)) {
-                findings.push({
-                  id: rule.id,
-                  rule: rule.name,
-                  severity: rule.severity,
-                  category: rule.category,
-                  file: relativePath,
-                  line: i + 1,
-                  timestamp: new Date().toISOString(),
-                  message: patternDef.message,
-                  code: line.trim().substring(0, 100),
-                  fix: patternDef.fix,
-                });
-              }
-            }
-          }
-        }
-        
-        // Run custom detector
-        if (rule.detector) {
-          try {
-            const detectorFindings = rule.detector(content, relativePath);
-            for (const finding of detectorFindings) {
-              findings.push({
-                id: rule.id,
-                rule: rule.name,
-                severity: rule.severity,
-                category: rule.category,
-                timestamp: new Date().toISOString(),
-                ...finding,
-              });
-            }
-          } catch (err) {
-            // Log but don't crash on detector errors
-            console.warn(`Warning: Rule ${rule.id} detector failed on ${relativePath}`);
-          }
-        }
-      }
+      findings.push(...this.scanFileWithRules(file, content, rulesToRun));
     }
     
     // Build summary with risk scoring
@@ -259,10 +205,15 @@ export class DecaAudit {
       critical: 'red',
     };
     
+    // Normalize riskLevel to handle missing or unexpected values
+    const normalizedRiskLevel = (riskLevel || '').toLowerCase();
+    const color = colors[normalizedRiskLevel] || 'lightgrey';
+    const displayLevel = normalizedRiskLevel || 'unknown';
+    
     return {
       label: 'DECA Security',
-      message: `${riskLevel.toUpperCase()} (${riskScore})`,
-      color: colors[riskLevel],
+      message: `${displayLevel.toUpperCase()} (${riskScore ?? 0})`,
+      color,
     };
   }
 
@@ -310,7 +261,128 @@ export class DecaAudit {
   }
 
   // ========================================================================
-  // PRIVATE METHODS
+  // PRIVATE METHODS - Scanning Helpers
+  // ========================================================================
+
+  /**
+   * Scan a single file against all applicable rules
+   */
+  private scanFileWithRules(
+    file: string,
+    content: string,
+    rules: AuditRule[]
+  ): AuditFinding[] {
+    const relativePath = path.relative(this.workspacePath, file);
+    const findings: AuditFinding[] = [];
+    
+    for (const rule of rules) {
+      if (!this.ruleAppliesToFile(rule, relativePath)) continue;
+      findings.push(...this.scanFileWithRule(content, relativePath, rule));
+    }
+    
+    return findings;
+  }
+
+  /**
+   * Scan file content against a single rule
+   */
+  private scanFileWithRule(
+    content: string,
+    relativePath: string,
+    rule: AuditRule
+  ): AuditFinding[] {
+    const findings: AuditFinding[] = [];
+    
+    // Pattern-based detection
+    if (rule.patterns?.length) {
+      findings.push(...this.matchPatternsInContent(content, relativePath, rule));
+    }
+    
+    // Custom detector
+    if (rule.detector) {
+      findings.push(...this.runCustomDetector(content, relativePath, rule));
+    }
+    
+    return findings;
+  }
+
+  /**
+   * Match all patterns in a rule against file content
+   */
+  private matchPatternsInContent(
+    content: string,
+    relativePath: string,
+    rule: AuditRule
+  ): AuditFinding[] {
+    const findings: AuditFinding[] = [];
+    const lines = content.split('\n');
+    
+    for (const patternDef of rule.patterns!) {
+      for (let lineNum = 0; lineNum < lines.length; lineNum++) {
+        const line = lines[lineNum];
+        patternDef.pattern.lastIndex = 0; // Reset regex state
+        
+        if (!patternDef.pattern.test(line)) continue;
+        
+        findings.push(this.buildFinding(rule, patternDef, relativePath, lineNum + 1, line));
+      }
+    }
+    
+    return findings;
+  }
+
+  /**
+   * Build a finding object from rule match data
+   */
+  private buildFinding(
+    rule: AuditRule,
+    patternDef: { message: string; fix?: { description: string; suggestion?: string } },
+    file: string,
+    line: number,
+    code: string
+  ): AuditFinding {
+    return {
+      id: rule.id,
+      rule: rule.name,
+      severity: rule.severity,
+      category: rule.category,
+      file,
+      line,
+      timestamp: new Date().toISOString(),
+      message: patternDef.message,
+      code: code.trim().substring(0, 100),
+      fix: patternDef.fix,
+    };
+  }
+
+  /**
+   * Run custom detector function for a rule
+   */
+  private runCustomDetector(
+    content: string,
+    relativePath: string,
+    rule: AuditRule
+  ): AuditFinding[] {
+    if (!rule.detector) return [];
+    
+    try {
+      const detectorFindings = rule.detector(content, relativePath);
+      return detectorFindings.map(finding => ({
+        id: rule.id,
+        rule: rule.name,
+        severity: rule.severity,
+        category: rule.category,
+        timestamp: new Date().toISOString(),
+        ...finding,
+      }));
+    } catch (err) {
+      console.warn(`Warning: Rule ${rule.id} detector failed on ${relativePath}`);
+      return [];
+    }
+  }
+
+  // ========================================================================
+  // PRIVATE METHODS - File Collection
   // ========================================================================
 
   /**

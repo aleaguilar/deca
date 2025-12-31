@@ -12,10 +12,14 @@
 
 import * as fs from 'fs';
 import * as path from 'path';
+import * as os from 'os';
 import { DecaAudit } from '../audit';
 
 // Test fixtures directory
 const FIXTURES_DIR = path.join(__dirname, 'fixtures', 'security');
+
+// Use OS temp directory to avoid __tests__/** exclusion in audit rules
+const TEMP_BASE = os.tmpdir();
 
 describe('Security Regression Tests', () => {
   
@@ -68,20 +72,34 @@ describe('Security Regression Tests', () => {
         if (file.includes('.test.') || file.includes('audit/rules')) continue;
         
         const content = fs.readFileSync(file, 'utf-8');
+        const lines = content.split('\n');
         
-        // Should not have eval() calls (except in comments/strings for documentation)
-        const evalPattern = /[^a-zA-Z_]eval\s*\(/g;
-        let match;
-        while ((match = evalPattern.exec(content)) !== null) {
-          const lineStart = content.lastIndexOf('\n', match.index) + 1;
-          const line = content.slice(lineStart, content.indexOf('\n', match.index));
+        for (let i = 0; i < lines.length; i++) {
+          const line = lines[i];
           
-          // Allow if it's in a comment or string
-          if (!line.trim().startsWith('//') && !line.trim().startsWith('*')) {
-            // Check if it's inside a string
-            const beforeMatch = content.slice(Math.max(0, match.index - 50), match.index);
-            if (!beforeMatch.includes("'") && !beforeMatch.includes('"') && !beforeMatch.includes('`')) {
-              fail(`Found eval() usage in ${file}: ${line.trim()}`);
+          // Skip comments
+          if (line.trim().startsWith('//') || line.trim().startsWith('*')) continue;
+          
+          // Look for actual eval() calls (not in strings or as part of warning messages)
+          // Match: eval( but NOT inside a string like `eval()` or "eval()"
+          const evalCallPattern = /\beval\s*\(/g;
+          let match;
+          while ((match = evalCallPattern.exec(line)) !== null) {
+            const beforeMatch = line.slice(0, match.index);
+            
+            // Skip if it appears to be inside a string (warning message, etc.)
+            // Count unescaped quotes before the match
+            const singleQuotes = (beforeMatch.match(/(?<!\\)'/g) || []).length;
+            const doubleQuotes = (beforeMatch.match(/(?<!\\)"/g) || []).length;
+            const backticks = (beforeMatch.match(/(?<!\\)`/g) || []).length;
+            
+            // If odd number of quotes, we're inside a string
+            const insideString = (singleQuotes % 2 === 1) || 
+                                  (doubleQuotes % 2 === 1) || 
+                                  (backticks % 2 === 1);
+            
+            if (!insideString) {
+              throw new Error(`Found eval() usage in ${file}:${i + 1}: ${line.trim()}`);
             }
           }
         }
@@ -105,7 +123,7 @@ describe('Security Regression Tests', () => {
           const line = content.slice(lineStart, content.indexOf('\n', match.index));
           
           if (!line.trim().startsWith('//') && !line.trim().startsWith('*')) {
-            fail(`Found new Function() usage in ${file}: ${line.trim()}`);
+            throw new Error(`Found new Function() usage in ${file}: ${line.trim()}`);
           }
         }
       }
@@ -141,7 +159,8 @@ describe('Security Regression Tests', () => {
         db.query(query);
       `;
       
-      const tempDir = fs.mkdtempSync(path.join(__dirname, 'temp-'));
+      // Use OS temp dir to avoid __tests__/** exclusion in audit rules
+      const tempDir = fs.mkdtempSync(path.join(TEMP_BASE, 'deca-test-sql-'));
       const testFile = path.join(tempDir, 'vulnerable.ts');
       fs.writeFileSync(testFile, vulnerableCode);
       
@@ -166,7 +185,8 @@ describe('Security Regression Tests', () => {
         const result = execSync(\`ls \${userInput}\`);
       `;
       
-      const tempDir = fs.mkdtempSync(path.join(__dirname, 'temp-'));
+      // Use OS temp dir to avoid __tests__/** exclusion in audit rules
+      const tempDir = fs.mkdtempSync(path.join(TEMP_BASE, 'deca-test-cmd-'));
       const testFile = path.join(tempDir, 'vulnerable.ts');
       fs.writeFileSync(testFile, vulnerableCode);
       
@@ -191,7 +211,8 @@ describe('Security Regression Tests', () => {
         app.use(cors({ origin: '*' }));
       `;
       
-      const tempDir = fs.mkdtempSync(path.join(__dirname, 'temp-'));
+      // Use OS temp dir to avoid __tests__/** exclusion in audit rules
+      const tempDir = fs.mkdtempSync(path.join(TEMP_BASE, 'deca-test-cors-'));
       const testFile = path.join(tempDir, 'server.ts');
       fs.writeFileSync(testFile, vulnerableCode);
       
@@ -218,7 +239,8 @@ describe('Security Regression Tests', () => {
         };
       `;
       
-      const tempDir = fs.mkdtempSync(path.join(__dirname, 'temp-'));
+      // Use OS temp dir to avoid __tests__/** exclusion in audit rules
+      const tempDir = fs.mkdtempSync(path.join(TEMP_BASE, 'deca-test-creds-'));
       const testFile = path.join(tempDir, 'config.ts');
       fs.writeFileSync(testFile, vulnerableCode);
       
@@ -249,7 +271,8 @@ describe('Security Regression Tests', () => {
         const password = 'hardcoded123';
       `;
       
-      const tempDir = fs.mkdtempSync(path.join(__dirname, 'temp-'));
+      // Use OS temp dir to avoid __tests__/** exclusion in audit rules
+      const tempDir = fs.mkdtempSync(path.join(TEMP_BASE, 'deca-test-risk-'));
       const testFile = path.join(tempDir, 'vulnerable.ts');
       fs.writeFileSync(testFile, vulnerableCode);
       
@@ -260,9 +283,9 @@ describe('Security Regression Tests', () => {
         // Risk score should be elevated
         expect(report.summary.riskScore).toBeGreaterThan(0);
         
-        // With multiple critical issues, should be HIGH or CRITICAL
+        // With multiple critical issues, should be high or critical
         if (report.summary.critical > 2) {
-          expect(['HIGH', 'CRITICAL']).toContain(report.summary.riskLevel);
+          expect(['high', 'critical']).toContain(report.summary.riskLevel);
         }
       } finally {
         fs.rmSync(tempDir, { recursive: true });
@@ -280,7 +303,8 @@ describe('Security Regression Tests', () => {
         const password = process.env.DB_PASSWORD;
       `;
       
-      const tempDir = fs.mkdtempSync(path.join(__dirname, 'temp-'));
+      // Use OS temp dir to avoid __tests__/** exclusion in audit rules
+      const tempDir = fs.mkdtempSync(path.join(TEMP_BASE, 'deca-test-safe-'));
       const testFile = path.join(tempDir, 'safe.ts');
       fs.writeFileSync(testFile, safeCode);
       
@@ -291,8 +315,8 @@ describe('Security Regression Tests', () => {
         // Should have no critical findings
         expect(report.summary.critical).toBe(0);
         
-        // Risk level should be LOW
-        expect(report.summary.riskLevel).toBe('LOW');
+        // Risk level should be low
+        expect(report.summary.riskLevel).toBe('low');
       } finally {
         fs.rmSync(tempDir, { recursive: true });
       }

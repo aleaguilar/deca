@@ -247,3 +247,133 @@ export function mergeBranch(workspacePath: string, branchName: string): { succes
   }
 }
 
+// ============================================================================
+// GIT LOG PARSING (v0.8.0 - for DEV_LOG auto-fill)
+// ============================================================================
+
+/**
+ * Commit information from git log
+ */
+export interface GitCommitInfo {
+  hash: string;
+  shortHash: string;
+  author: string;
+  date: string;
+  subject: string;
+  files: string[];
+}
+
+/**
+ * Get commits since a specific date
+ * Returns parsed commit info with changed files
+ */
+export function getCommitsSince(
+  workspacePath: string, 
+  since: string | Date,
+  maxCommits: number = 50
+): GitCommitInfo[] {
+  try {
+    // Format date for git
+    const sinceDate = since instanceof Date ? since.toISOString() : since;
+    
+    // Custom format: hash|author|date|subject
+    // Using \x1f (unit separator) as delimiter to avoid issues with special chars
+    const result = spawnSync('git', [
+      'log',
+      `--since=${sinceDate}`,
+      `--max-count=${maxCommits}`,
+      '--pretty=format:%H%x1f%an%x1f%aI%x1f%s',
+      '--date=iso'
+    ], {
+      cwd: workspacePath,
+      encoding: 'utf-8',
+      stdio: ['pipe', 'pipe', 'pipe']
+    });
+    
+    if (result.status !== 0 || !result.stdout?.trim()) {
+      return [];
+    }
+    
+    const commits: GitCommitInfo[] = [];
+    const lines = result.stdout.trim().split('\n');
+    
+    for (const line of lines) {
+      if (!line.trim()) continue;
+      
+      const [hash, author, date, subject] = line.split('\x1f');
+      if (!hash) continue;
+      
+      // Get files changed in this commit
+      const files = getCommitFiles(workspacePath, hash);
+      
+      commits.push({
+        hash,
+        shortHash: hash.slice(0, 8),
+        author: author || 'Unknown',
+        date: date || new Date().toISOString(),
+        subject: subject || 'No message',
+        files
+      });
+    }
+    
+    return commits;
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * Get files changed in a specific commit
+ */
+export function getCommitFiles(workspacePath: string, commitHash: string): string[] {
+  try {
+    const result = spawnSync('git', [
+      'diff-tree',
+      '--no-commit-id',
+      '--name-only',
+      '-r',
+      commitHash
+    ], {
+      cwd: workspacePath,
+      encoding: 'utf-8',
+      stdio: ['pipe', 'pipe', 'pipe']
+    });
+    
+    if (result.status !== 0 || !result.stdout) {
+      return [];
+    }
+    
+    return result.stdout
+      .split('\n')
+      .map(f => f.trim())
+      .filter(f => f.length > 0);
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * Get the last commit date for reference
+ */
+export function getLastCommitDate(workspacePath: string): Date | null {
+  try {
+    const result = spawnSync('git', [
+      'log',
+      '-1',
+      '--pretty=format:%aI'
+    ], {
+      cwd: workspacePath,
+      encoding: 'utf-8',
+      stdio: ['pipe', 'pipe', 'pipe']
+    });
+    
+    if (result.status !== 0 || !result.stdout) {
+      return null;
+    }
+    
+    return new Date(result.stdout.trim());
+  } catch {
+    return null;
+  }
+}
+

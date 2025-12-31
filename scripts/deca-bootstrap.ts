@@ -161,7 +161,7 @@ function findCircularDependencies(srcDir: string): CircularDependency[] {
     const output = runCommand(`npx madge --circular --json ${srcDir} 2>/dev/null`, true);
     if (!output.trim()) return [];
     
-    const cycles: string[][] = JSON.parse(output);
+    const cycles = safeJsonParse<string[][]>(output, [], 'madge circular');
     return cycles.map(cycle => ({
       cycle,
       id: generateId(cycle)

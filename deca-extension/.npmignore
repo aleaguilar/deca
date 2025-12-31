@@ -1,0 +1,51 @@
+# Source files (TypeScript)
+src/
+*.ts
+!dist/**/*.d.ts
+
+# Tests
+**/*.test.ts
+**/*.test.js
+**/*.spec.ts
+**/*.spec.js
+__tests__/
+__mocks__/
+jest.config.js
+coverage/
+
+# Development
+.vscode/
+.cursor/
+.idea/
+
+# Build artifacts (keep dist/)
+*.tsbuildinfo
+
+# Local DECA files
+.deca/
+DECA_BASELINE.json
+DEV_LOG.yaml
+CONTEXT.yaml
+
+# Documentation build
+docs/
+
+# Git
+.git/
+.gitignore
+.gitattributes
+
+# CI/CD
+.github/
+
+# Misc
+*.log
+*.tmp
+.DS_Store
+Thumbs.db
+
+# Config files not needed at runtime
+tsconfig.json
+.eslintrc*
+.prettierrc*
+

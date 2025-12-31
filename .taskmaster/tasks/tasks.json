@@ -742,8 +742,9 @@
         "testStrategy": "- Snapshot test: generate markdown before/after refactor with same fixture data and assert exact equality.\n- Ensure line endings stable (normalize `\\n`).",
         "priority": "medium",
         "dependencies": [],
-        "status": "pending",
-        "subtasks": []
+        "status": "done",
+        "subtasks": [],
+        "updatedAt": "2025-12-30T22:00:52.427Z"
       },
       {
         "id": "23",
@@ -755,8 +756,9 @@
         "dependencies": [
           "22"
         ],
-        "status": "pending",
-        "subtasks": []
+        "status": "done",
+        "subtasks": [],
+        "updatedAt": "2025-12-30T22:31:54.069Z"
       },
       {
         "id": "24",
@@ -766,8 +768,9 @@
         "testStrategy": "- Unit tests with sample content ensuring same number of findings and same fields as before.\n- Add regression test for a file that triggers multiple patterns across a rule to ensure aggregation unchanged.",
         "priority": "medium",
         "dependencies": [],
-        "status": "pending",
-        "subtasks": []
+        "status": "done",
+        "subtasks": [],
+        "updatedAt": "2025-12-30T22:04:18.780Z"
       },
       {
         "id": "25",
@@ -777,8 +780,9 @@
         "testStrategy": "- Unit test loading rule set and asserting rule IDs/messages unchanged.\n- Run audit engine test suite to ensure findings from database-security rules remain identical.",
         "priority": "low",
         "dependencies": [],
-        "status": "pending",
-        "subtasks": []
+        "status": "done",
+        "subtasks": [],
+        "updatedAt": "2025-12-30T22:49:52.385Z"
       },
       {
         "id": "26",
@@ -788,8 +792,9 @@
         "testStrategy": "- Snapshot test of the exported rule list (IDs/messages/descriptions).\n- Ensure lint/static checks no longer flag deep nesting at the cited locations.",
         "priority": "low",
         "dependencies": [],
-        "status": "pending",
-        "subtasks": []
+        "status": "done",
+        "subtasks": [],
+        "updatedAt": "2025-12-30T22:52:17.369Z"
       },
       {
         "id": "27",
@@ -801,8 +806,9 @@
         "dependencies": [
           "21"
         ],
-        "status": "pending",
-        "subtasks": []
+        "status": "done",
+        "subtasks": [],
+        "updatedAt": "2025-12-30T22:58:22.211Z"
       },
       {
         "id": "28",
@@ -815,8 +821,9 @@
           "20",
           "16"
         ],
-        "status": "pending",
-        "subtasks": []
+        "status": "done",
+        "subtasks": [],
+        "updatedAt": "2025-12-30T20:57:39.768Z"
       },
       {
         "id": "29",
@@ -828,8 +835,9 @@
         "dependencies": [
           "20"
         ],
-        "status": "pending",
-        "subtasks": []
+        "status": "done",
+        "subtasks": [],
+        "updatedAt": "2025-12-30T21:34:53.589Z"
       },
       {
         "id": "30",
@@ -841,8 +849,9 @@
         "dependencies": [
           "29"
         ],
-        "status": "pending",
-        "subtasks": []
+        "status": "done",
+        "subtasks": [],
+        "updatedAt": "2025-12-30T22:43:41.901Z"
       },
       {
         "id": "31",
@@ -854,8 +863,9 @@
         "dependencies": [
           "20"
         ],
-        "status": "pending",
-        "subtasks": []
+        "status": "done",
+        "subtasks": [],
+        "updatedAt": "2025-12-30T22:46:48.020Z"
       },
       {
         "id": "32",
@@ -865,8 +875,9 @@
         "testStrategy": "- TypeScript compile must succeed.\n- Run unit tests to ensure no runtime import path issues.\n- Verify public type exports remain available from previous import locations.",
         "priority": "low",
         "dependencies": [],
-        "status": "pending",
-        "subtasks": []
+        "status": "done",
+        "subtasks": [],
+        "updatedAt": "2025-12-30T22:55:27.134Z"
       },
       {
         "id": "33",
@@ -876,8 +887,9 @@
         "testStrategy": "- Unit tests for `detectTableQueries` and `analyzeFieldImpact` using representative code snippets.\n- Integration smoke: run watcher main against a small fixture repo and ensure it completes and outputs expected summary.",
         "priority": "medium",
         "dependencies": [],
-        "status": "pending",
-        "subtasks": []
+        "status": "done",
+        "subtasks": [],
+        "updatedAt": "2025-12-30T22:08:07.386Z"
       },
       {
         "id": "34",
@@ -889,8 +901,9 @@
         "dependencies": [
           "20"
         ],
-        "status": "pending",
-        "subtasks": []
+        "status": "done",
+        "subtasks": [],
+        "updatedAt": "2025-12-30T23:00:39.290Z"
       },
       {
         "id": "35",
@@ -902,15 +915,31 @@
         "dependencies": [
           "20"
         ],
-        "status": "pending",
-        "subtasks": []
+        "status": "done",
+        "subtasks": [],
+        "updatedAt": "2025-12-30T23:04:11.254Z"
+      },
+      {
+        "id": "36",
+        "title": "Comprehensive Integration Test Suite After Refactoring",
+        "description": "Run comprehensive tests to verify all DECA functionality works correctly after CLI and Engine refactoring (Tasks 28 & 29)",
+        "details": "Execute full test suite including:\n- All 296+ unit tests (npm test)\n- CLI command smoke tests for all commands\n- Integration tests for DecaEngine delegation pattern\n- Reconcile/verify workflows on real project\n- Session management tests\n- Audit functionality tests\n\nTest checklist:\n1. npm test (all unit tests pass)\n2. CLI: deca --help, --version, status, reconcile, checklist, tools, audit rules\n3. Verify DecaEngine config/imports delegation works\n4. Test full reconcile cycle\n5. Verify no regressions in security tests\n6. Run deca audit and verify report generation",
+        "testStrategy": "Execute all tests in sequence and document results. Create a test report with pass/fail counts. Flag any regressions.",
+        "priority": "high",
+        "dependencies": [
+          "28",
+          "29"
+        ],
+        "status": "done",
+        "subtasks": [],
+        "updatedAt": "2025-12-30T21:59:26.424Z"
       }
     ],
     "metadata": {
       "version": "1.0.0",
-      "lastModified": "2025-12-30T02:42:04.860Z",
-      "taskCount": 35,
-      "completedCount": 21,
+      "lastModified": "2025-12-30T23:04:11.293Z",
+      "taskCount": 36,
+      "completedCount": 36,
       "tags": [
         "master"
       ]
@@ -919,136 +948,150 @@
   "v0.8.0": {
     "tasks": [
       {
-        "id": 1,
+        "id": "1",
         "title": "Extend config + types for session tagging, recipes, and update checks",
         "description": "Add new configuration fields and TypeScript types required by v0.8.0 features, including session-tag preference, recipes, and update check toggle.",
         "details": "Files: `deca-extension/src/types.ts` and config load/save utilities (where `deca.config.json` is read/written).\n\nImplement/extend config schema (backwards compatible, defaults applied when missing):\n- `sessionTagTasks?: boolean` (default: true if `--session-tag` not specified? PRD implies toggle; choose default `true` for best DX, but ensure no breaking changes by preserving previous behavior if existed.)\n- `checkUpdates?: boolean` (default: true)\n- `recipes?: Array<{ name: string; commands: string[]; continueOnErrorDefault?: boolean }>` or a map `{ [name: string]: { commands: string[] } }` (PRD shows both built-in and custom; easiest: map for custom + built-ins in code).\n\nPseudo-code:\n```ts\n// types.ts\nexport interface DecaConfig {\n  sessionTagTasks?: boolean;\n  checkUpdates?: boolean;\n  recipes?: Record<string, { commands: string[] }>;\n}\n\nexport function withDefaults(cfg: Partial<DecaConfig>): DecaConfig {\n  return {\n    sessionTagTasks: cfg.sessionTagTasks ?? true,\n    checkUpdates: cfg.checkUpdates ?? true,\n    recipes: cfg.recipes ?? {},\n  };\n}\n```\n\nEnsure config writer preserves unknown keys (merge) and only updates known fields when toggles are changed.\n\nAcceptance linkage:\n- Needed for Feature 1 toggle, Feature 3 recipes storage, Feature 5 toggle.",
         "testStrategy": "- Unit: config defaulting when fields absent.\n- Unit: config merge preserves unknown keys.\n- Unit: reading/writing `sessionTagTasks` and `checkUpdates` round-trips.\n- Regression: existing config without new fields still loads and CLI works.",
         "priority": "high",
         "dependencies": [],
-        "status": "pending",
-        "subtasks": []
+        "status": "done",
+        "subtasks": [],
+        "updatedAt": "2025-12-30T23:31:43.012Z"
       },
       {
-        "id": 2,
+        "id": "2",
         "title": "Implement session lifecycle: capture session ID on `deca start` and persist current session context",
         "description": "On `deca start`, capture session ID and persist it so other commands (Task creation/tagging and task list filtering) can reference the current session.",
         "details": "Files: `deca-extension/src/cli.ts` (command), potentially `DecaEngine` or session store module.\n\nRequirements:\n- Capture session ID on `deca start` (format example `YYYYMMDD_HHMMSS_XXXX`).\n- Add CLI option `--session-tag` to enable/disable session tagging behavior; store preference in `deca.config.json`.\n\nImplementation approach:\n- When `deca start` runs:\n  1) generate sessionId: timestamp + random suffix.\n  2) persist to `.deca/session/current.json` (or existing DECA session file if already used), e.g.:\n     `{ \"sessionId\": \"...\", \"startedAt\": \"ISO\", \"sessionTagTasks\": boolean }`\n  3) if `--session-tag` passed explicitly, update `deca.config.json.sessionTagTasks` accordingly.\n\nPseudo-code:\n```ts\nfunction newSessionId(now = new Date()): string {\n  const stamp = format(now, 'yyyyMMdd_HHmmss');\n  const rand = crypto.randomBytes(2).toString('hex').toUpperCase();\n  return `${stamp}_${rand}`;\n}\n\nasync function decaStart(opts) {\n  const cfg = loadConfigWithDefaults();\n  const sessionTag = opts.sessionTag ?? cfg.sessionTagTasks;\n  const sessionId = newSessionId();\n  writeJson('.deca/session/current.json', { sessionId, startedAt: new Date().toISOString(), sessionTag });\n  if (opts.sessionTag !== undefined) {\n    saveConfig({ ...cfg, sessionTagTasks: opts.sessionTag });\n  }\n}\n```\n\nAlso expose helper `getCurrentSession()` used by other features.\n\nAcceptance linkage:\n- Enables Feature 1 tagging + Feature 2 log fill (since last session) and Feature 5 update check on start.",
         "testStrategy": "- Unit: sessionId format and uniqueness (basic probabilistic check).\n- Unit: `deca start --session-tag=false` persists session context and updates config.\n- Integration: run `deca start`, then read `.deca/session/current.json` to confirm sessionId exists.\n- Regression: `deca start` without flag respects config default.",
         "priority": "high",
         "dependencies": [
-          1
+          "1"
         ],
-        "status": "pending",
-        "subtasks": []
+        "status": "done",
+        "subtasks": [],
+        "updatedAt": "2025-12-30T23:38:56.187Z"
       },
       {
-        "id": 3,
+        "id": "3",
         "title": "Session-tagged Taskmaster task creation (auto tag with current session ID)",
         "description": "When creating tasks via Taskmaster during a DECA session, automatically set `tag: <session_id>` on new tasks when enabled.",
         "details": "Files: likely `deca-extension/src/cli.ts` (task create wrapper) and/or Taskmaster integration layer.\n\nRequirement interpretation: DECA must ensure tasks created “via Taskmaster during the session” get tagged. Most direct path:\n- If DECA exposes task creation commands that call Taskmaster, inject `tag` field/flag.\n- If DECA triggers Taskmaster programmatically, wrap the call and pass tag.\n\nImplementation steps:\n1) Identify the code path that creates tasks (e.g., `deca task add/create` mapping to Taskmaster). Add hook:\n   - load current session (`getCurrentSession()`), check session.sessionTag === true.\n   - set task payload `tag = sessionId` (or append to tags if Taskmaster supports array).\n2) Ensure it only applies to tasks created after `deca start` and while session file exists.\n\nPseudo-code (conceptual):\n```ts\nasync function createTaskViaTaskmaster(input) {\n  const session = getCurrentSession();\n  const cfg = loadConfigWithDefaults();\n  const enabled = session?.sessionTag ?? cfg.sessionTagTasks;\n  const tag = enabled && session?.sessionId ? session.sessionId : undefined;\n\n  const payload = {\n    ...input,\n    ...(tag ? { tag } : {}),\n  };\n  return taskmaster.createTask(payload);\n}\n```\n\nEdge cases:\n- If Taskmaster uses `tags: string[]`, then:\n  `tags: [...existing, sessionId]`.\n- If user manually supplies a tag, decide merge strategy: include both (do not override user-provided tag).\n\nAcceptance linkage:\n- “Tasks created after `deca start` have session ID as tag.”",
         "testStrategy": "- Unit: when sessionTag enabled, payload includes sessionId tag.\n- Unit: when disabled (flag or config), payload does not include sessionId tag.\n- Integration: simulate task creation in a started session and verify stored task has tag/sessionId.\n- Regression: existing task creation behavior unchanged when no session active.",
         "priority": "high",
         "dependencies": [
-          2
+          "2"
         ],
-        "status": "pending",
-        "subtasks": []
+        "status": "done",
+        "subtasks": [],
+        "updatedAt": "2025-12-30T23:45:05.982Z"
       },
       {
-        "id": 4,
+        "id": "4",
         "title": "Task list filtering by current session and display session ID in output",
         "description": "Add `deca task list --session` to show only tasks tagged with current session ID, and display session ID in list output when filtering by session.",
         "details": "Files: `deca-extension/src/cli.ts` (task list command).\n\nRequirements:\n- `deca task list --session` shows only current session tasks.\n- Display session ID in task list output when filtering by session.\n\nImplementation:\n1) Add option `--session` to task list command.\n2) If `--session` is set:\n   - read current sessionId from `.deca/session/current.json`.\n   - query Taskmaster tasks and filter where tag(s) contains sessionId.\n3) Output format: when session filter active, include header line like:\n   `Session: <sessionId>` and/or add a column `sessionTag` for each task.\n\nPseudo-code:\n```ts\nasync function listTasks(opts) {\n  const tasks = await taskmaster.listTasks();\n  if (opts.session) {\n    const { sessionId } = getCurrentSessionOrThrow();\n    const filtered = tasks.filter(t => t.tag === sessionId || (t.tags?.includes(sessionId)));\n    print(`Session: ${sessionId}`);\n    renderTaskTable(filtered, { showSession: true });\n  } else {\n    renderTaskTable(tasks);\n  }\n}\n```\n\nAcceptance linkage:\n- Satisfies `deca task list --session` behavior.",
         "testStrategy": "- Unit: filtering logic works for `tag` string and `tags[]` variants.\n- Integration: create two tasks in different sessions; verify `--session` returns only current.\n- Snapshot/CLI output test: ensure sessionId is printed when `--session` used.\n- Negative: `--session` with no active session should return a clear error message.",
         "priority": "high",
         "dependencies": [
-          2,
-          3
+          "2",
+          "3"
         ],
-        "status": "pending",
-        "subtasks": []
+        "status": "done",
+        "subtasks": [],
+        "updatedAt": "2025-12-30T23:47:47.684Z"
       },
       {
-        "id": 5,
+        "id": "5",
         "title": "DEV_LOG auto-fill: git history + file change extraction and append-only writer",
         "description": "Implement `deca log fill [--since DATE] [--auto]` to analyze git commits, changed files, commit messages, and authors since last session or specified date, then append generated entries to DEV_LOG.yaml preserving existing content.",
         "details": "Files: `deca-extension/src/cli.ts` (command), `deca-extension/src/DevLog.ts` (core logic).\n\nCore requirements:\n- New command `deca log fill [--since DATE] [--auto]`.\n- Analyze git commits since last session or specified date.\n- Extract changed files, commit messages, authors.\n- Append-only: preserve existing entries.\n- Generated entries include timestamps and source references.\n\nImplementation outline:\n1) Determine since timestamp:\n   - If `--since` provided: parse date (ISO or common formats) to git `--since`.\n   - Else: use last session start time from session history (if only current session exists, store previous session end/start; minimally: use `.deca/session/current.json.startedAt` as “since last session start” for v0.8.0).\n2) Run git commands:\n   - `git log --since=<since> --pretty=format:%H%x1f%an%x1f%ad%x1f%s --date=iso`\n   - For each commit hash: `git show --name-only --pretty=format: <hash>` to extract file list (or `git diff-tree --no-commit-id --name-only -r <hash>`).\n3) Construct DEV_LOG entries (YAML objects) with:\n   - timestamp (ISO)\n   - source reference: commit hash, author, commit date\n   - summary derived from commit message\n   - changed files list\n4) Append to `DEV_LOG.yaml`:\n   - Read existing file if exists.\n   - Parse YAML safely (keep minimal formatting guarantees). If parsing fails, fall back to append a YAML document section with a clear marker.\n   - Append new entries at end.\n\nPseudo-code:\n```ts\nconst commits = parseGitLog(exec('git log ...'));\nconst entries = commits.map(c => ({\n  type: 'change',\n  at: new Date().toISOString(),\n  source: { commit: c.hash, author: c.author, committedAt: c.date },\n  summary: c.subject,\n  files: c.files,\n}));\nappendDevLogYaml('DEV_LOG.yaml', entries);\n```\n\nNote: Decision records and tech debt entries handled in next task (interactive classification + TODO/FIXME scan).",
         "testStrategy": "- Unit: date parsing for `--since` and fallback to session time.\n- Unit: git log parsing (field separator-based parsing).\n- Integration (repo fixture): create commits, run `deca log fill`, verify DEV_LOG.yaml appended with expected commit refs.\n- Regression: running twice should append new entries only if commit window changes; ensure no file truncation (append-only).\n- Error handling: non-git directory yields helpful message and non-zero exit.",
         "priority": "high",
         "dependencies": [
-          2
+          "2"
         ],
-        "status": "pending",
-        "subtasks": []
+        "status": "done",
+        "subtasks": [],
+        "updatedAt": "2025-12-30T23:52:57.881Z"
       },
       {
-        "id": 6,
+        "id": "6",
         "title": "DEV_LOG enrichment: decisions + tech debt generation, interactive confirmation, and `--auto` mode",
         "description": "Enhance `deca log fill` to generate decision records from significant changes, tech debt from TODO/FIXME comments, and support interactive confirmations unless `--auto` is set.",
         "details": "Files: `deca-extension/src/DevLog.ts` (analysis + prompts), `deca-extension/src/cli.ts`.\n\nRequirements:\n- Auto-generate decision records from significant changes.\n- Auto-generate tech debt entries from TODO/FIXME comments.\n- Support interactive mode for confirmation.\n- Support `--auto` flag for CI/CD pipelines (no prompts).\n\nImplementation approach (heuristic, minimal but “meaningful”):\n1) Significant change detection for decisions:\n   - Treat commits touching config/build/deps as significant:\n     - `package.json`, lockfiles, `.github/`, `Dockerfile`, tooling configs, `deca.config.json`, `*.yml` pipeline files.\n   - Or commit message contains keywords: `refactor`, `breaking`, `migrate`, `architecture`, `decision`.\n   - Generate a decision record entry:\n     `{ type: 'decision', summary, rationale: derived from commit subject, source: commit }`\n2) Tech debt from TODO/FIXME:\n   - For changed files since window, scan current working tree content for `TODO`/`FIXME` lines (or restrict to files changed in commits to reduce scope).\n   - Capture file path + line snippet.\n   - De-duplicate by `(file, snippet)`.\n3) Interactive confirmation:\n   - If `--auto` false: show proposed entries grouped by type and prompt yes/no per group or per entry.\n   - If `--auto` true: write without prompts.\n\nPseudo-code:\n```ts\nconst significantCommits = commits.filter(isSignificant);\nconst decisionEntries = significantCommits.map(toDecisionEntry);\n\nconst filesToScan = unique(commits.flatMap(c => c.files));\nconst debtItems = scanTodos(filesToScan);\nconst debtEntries = debtItems.map(i => ({ type:'tech_debt', at: now(), item: i }));\n\nconst proposed = [...changeEntries, ...decisionEntries, ...debtEntries];\nconst final = opts.auto ? proposed : await confirmInteractively(proposed);\nappendDevLogYaml(path, final);\n```\n\nEnsure all generated entries include timestamps and source references (commit hash or file+line for TODOs).\n\nAcceptance linkage:\n- `--auto` works without prompts.\n- Entries are meaningful, timestamped, and referenced.",
         "testStrategy": "- Unit: `isSignificant()` classification on file patterns and message keywords.\n- Unit: TODO/FIXME scanner extracts file/snippet and de-duplicates.\n- CLI test: in interactive mode, simulate prompt answers (mock prompt module) to accept/reject entries.\n- CI mode test: `--auto` never calls prompt and exits 0.\n- Output validation: appended YAML contains decision + tech debt entries with required fields.",
         "priority": "high",
         "dependencies": [
-          5
+          "5"
         ],
-        "status": "pending",
-        "subtasks": []
+        "status": "done",
+        "subtasks": [],
+        "updatedAt": "2025-12-30T23:55:49.420Z"
       },
       {
-        "id": 7,
+        "id": "7",
         "title": "Command recipes system: config-driven + built-in recipes with progress and error modes",
         "description": "Implement compound command execution via `deca recipe <name>` / `deca run <recipe>` with built-in recipes, custom recipes in config, progress indicators, and `--continue-on-error`.",
         "details": "Files: `deca-extension/src/recipes.ts` (new), `deca-extension/src/DecaEngine.ts` (execution), `deca-extension/src/cli.ts` (commands).\n\nRequirements:\n- Config section: `deca.config.json > recipes`.\n- Built-in recipes:\n  - `morning`: `start`, `reconcile`, `audit`\n  - `evening`: `reconcile --strict`, `end`\n  - `full`: `reconcile`, `audit --detailed`, `workflow`\n- Execute via `deca recipe <name>` or alias `deca run <recipe>`.\n- Show progress with step indicators.\n- Abort on first failure or continue mode via `--continue-on-error`.\n\nImplementation:\n1) `recipes.ts` exports:\n   - `getBuiltInRecipes(): Record<string,string[]>`\n   - `resolveRecipe(name, cfg): string[]` merges built-in + cfg.recipes override/extension.\n2) Command parser:\n   - Parse each step string into argv tokens (basic shell-like split; simplest: split on spaces while honoring quoted strings if current CLI supports it).\n3) Execution:\n   - For each step i:\n     - Print: `[i/n] deca <cmd>`\n     - Invoke internal command handler (preferred) rather than spawning a new process, to keep state (session, config) consistent.\n     - Capture exit code/errors.\n     - If failure and not continueOnError: stop and return non-zero.\n\nPseudo-code:\n```ts\nfor (let i=0; i<steps.length; i++) {\n  console.log(`[${i+1}/${steps.length}] ${steps[i]}`);\n  try {\n    await engine.runCommandString(steps[i]);\n  } catch (e) {\n    if (!opts.continueOnError) throw e;\n    failures.push({ step: steps[i], error: e });\n  }\n}\nif (failures.length) process.exitCode = 1;\n```\n\nAcceptance linkage:\n- `deca recipe morning` executes start->reconcile->audit with progress.\n- Custom recipes read from config.\n- `--continue-on-error` available.",
         "testStrategy": "- Unit: recipe resolution precedence (custom overrides or extends expected behavior as implemented).\n- Unit: step parsing into argv tokens.\n- Integration: mock internal command runner to verify ordered invocation and progress output.\n- Failure mode tests: abort-on-error default; continue-on-error runs remaining steps and exits non-zero.\n- Regression: individual commands still callable directly.",
         "priority": "medium",
         "dependencies": [
-          1
+          "1"
         ],
-        "status": "pending",
-        "subtasks": []
+        "status": "done",
+        "subtasks": [],
+        "updatedAt": "2025-12-31T01:39:37.001Z"
       },
       {
-        "id": 8,
+        "id": "8",
         "title": "Taskmaster tools integration: config existence detection, merge behavior, version check, and `deca tools check taskmaster`",
         "description": "Prevent DECA from overwriting Taskmaster configs, merge when they exist, add Taskmaster setup verification command, warn on outdated versions, and support `deca init --taskmaster-self-config`.",
         "details": "Files: `deca-extension/src/cli.ts` (init + tools check), Taskmaster integration module(s).\n\nRequirements:\n- Detect existing `.mcp.json` and `.taskmaster/config.json`.\n- If exists, merge settings rather than overwrite.\n- Add `deca tools check taskmaster`.\n- Detect Taskmaster version and warn if outdated.\n- Option: `deca init --taskmaster-self-config` to let Taskmaster handle its own config.\n\nImplementation outline:\n1) Config detection:\n```ts\nconst mcpExists = fs.existsSync('.mcp.json');\nconst tmCfgExists = fs.existsSync('.taskmaster/config.json');\n```\n2) Merge strategy (JSON):\n- Read existing JSON.\n- Create desired DECA additions.\n- Deep-merge objects; for arrays, prefer concatenation with de-dupe (or preserve existing if conflict).\n- Write back only if changes needed.\n\nPseudo-code:\n```ts\nfunction deepMerge(a,b){ /* object merge, b wins on scalars */ }\nconst merged = deepMerge(existing, desired);\nwriteJson(path, merged);\n```\n3) `deca init --taskmaster-self-config`:\n- Skip writing/merging Taskmaster config files entirely; instead print guidance and rely on Taskmaster.\n\n4) Version detection:\n- Attempt `npx taskmaster --version` or read installed package version (if Taskmaster is a dependency) via `require('taskmaster/package.json').version`.\n- Compare against a minimum recommended version encoded in DECA (or simply warn if version cannot be determined/outdated per PRD; PRD doesn’t specify min version—implement as: warn if major version is behind current known compatible major if DECA already expects one; otherwise warn only when detection fails).\n\n5) `deca tools check taskmaster`:\n- Output:\n  - config files present?\n  - version detected?\n  - merge/self-config mode info\n  - actionable warnings\n\nAcceptance linkage:\n- `deca init` doesn’t overwrite; merges.\n- `deca tools check` includes Taskmaster status and outdated warning.",
         "testStrategy": "- Unit: deep merge logic (nested objects, arrays) and idempotence.\n- Integration: with pre-existing `.mcp.json` and `.taskmaster/config.json`, run `deca init` and verify fields preserved + added.\n- CLI: `deca init --taskmaster-self-config` does not modify files.\n- CLI: `deca tools check taskmaster` outputs expected status codes/messages.\n- Version detection test: mock version source to trigger outdated warning path.",
         "priority": "medium",
         "dependencies": [],
-        "status": "pending",
-        "subtasks": []
+        "status": "done",
+        "subtasks": [],
+        "updatedAt": "2025-12-31T01:36:02.634Z"
       },
       {
-        "id": 9,
+        "id": "9",
         "title": "Update check system: npm registry lookup, caching, `deca update check`, `deca update`, and `deca start` notification",
         "description": "Implement version checking against npm registry with 24h cache, configurable toggle, non-intrusive notification on `deca start`, and update commands.",
         "details": "Files: `deca-extension/src/update-checker.ts` (new), `deca-extension/src/cli.ts` (commands + start hook).\n\nRequirements:\n- On `deca start`, check npm registry for latest DECA version (rate-limited: max 1 per 24h).\n- Cache in `.deca/cache/version-check.json` with last check timestamp + latest version.\n- Non-intrusive notification if update available.\n- Commands:\n  - `deca update check`\n  - `deca update` runs npm/pnpm update\n- Config: `deca.config.json > checkUpdates: boolean`\n\nImplementation:\n1) Determine package name from PRD (org undecided). Implement lookup using current `package.json` `name` at runtime to avoid hardcoding:\n```ts\nconst pkg = readJson('package.json');\nconst name = pkg.name;\n```\n2) Registry query (no auth):\n- GET `https://registry.npmjs.org/<name>` and read `dist-tags.latest`.\n- Use Node 18+ global `fetch` if available; otherwise lightweight HTTPS.\n3) Cache logic:\n- Cache file structure:\n```json\n{ \"lastCheckedAt\": \"ISO\", \"latest\": \"x.y.z\" }\n```\n- If now - lastCheckedAt < 24h: reuse cached.\n4) Compare versions using semver.\n5) Notification:\n- On `deca start`, if `checkUpdates` true and update available: print single-line message (no prompts).\n6) `deca update check`:\n- Always performs check (or respect cache but show both current and cached/remote; simplest: allow `--no-cache` optional, not required—so keep to PRD and still rate-limit by default).\n7) `deca update`:\n- Detect package manager by lockfile presence:\n  - `pnpm-lock.yaml` => `pnpm update -g <name>` (or `pnpm add -g <name>@latest`)\n  - `package-lock.json` or default => `npm update -g <name>`\n- Spawn with stdio inherit.\n\nPseudo-code:\n```ts\nexport async function checkForUpdates({force=false}): Promise<{current, latest, hasUpdate}> {\n  const current = pkg.version;\n  const cache = readCache();\n  if (!force && cacheFresh(cache)) return compare(current, cache.latest);\n  const latest = await fetchLatestFromRegistry(name);\n  writeCache({ lastCheckedAt: nowIso, latest });\n  return compare(current, latest);\n}\n```\n\nAcceptance linkage:\n- Notification only when new version exists.\n- Manual check displays versions.\n- Update performs actual update.\n- Rate-limited to 24h.",
         "testStrategy": "- Unit: cache freshness logic (24h boundary).\n- Unit: semver comparison for update availability.\n- Integration: mock registry HTTP response to return higher version and verify notification on `deca start`.\n- Integration: verify cache file written to `.deca/cache/version-check.json`.\n- CLI: `deca update check` prints current vs latest.\n- CLI: `deca update` spawns correct package manager command based on lockfiles (mock spawn).",
         "priority": "high",
         "dependencies": [
-          1,
-          2
+          "1",
+          "2"
         ],
-        "status": "pending",
-        "subtasks": []
+        "status": "done",
+        "subtasks": [],
+        "updatedAt": "2025-12-31T00:04:28.713Z"
       },
       {
-        "id": 10,
+        "id": "10",
         "title": "NPM package preparation: licensing, CLI bin entry, postinstall hints, .npmignore, and local pack/link validation",
         "description": "Prepare DECA for npm publication with dual license, proper package metadata, working global CLI bin, postinstall setup hints, and distribution hygiene.",
         "details": "Files: `package.json`, `scripts/postinstall.ts` (new), `.npmignore` (new), `LICENSE` (new).\n\nRequirements:\n- Dual license file (MIT for OSS / Commercial for enterprise) and reference from package.json.\n- Update `package.json` metadata: description, keywords, repository, author, license.\n- Proper `bin` entry point for CLI.\n- Ensure dependencies are production-ready.\n- Add postinstall script for first-time setup hints.\n- Add `.npmignore` to exclude dev files.\n- Validate with `npm pack` and `npm link`.\n- Decide npm organization/name: `@deca-dev/deca` or `deca-cli` (PRD also mentions `@deca-dev/cli` in acceptance; implement as whatever is already in repo, but ensure `bin` works regardless; if name change is required, apply consistently).\n\nImplementation steps:\n1) `package.json`:\n- Ensure:\n  - `name`, `version`, `description`, `keywords`, `repository`, `author`, `license`\n  - `bin`: e.g. `{ \"deca\": \"dist/cli.js\" }` (or correct built path)\n  - `files`: whitelist dist + needed assets OR use `.npmignore` (PRD asks `.npmignore`; can also add `files` for safety).\n  - `scripts.postinstall`: `node dist/scripts/postinstall.js` (or `node scripts/postinstall.js` if shipped).\n2) Build pipeline alignment:\n- Ensure `deca-extension/src/cli.ts` builds to the bin target.\n- Ensure shebang in built CLI (`#!/usr/bin/env node`) at top of compiled output; if using TS build, inject via source or build config.\n3) `scripts/postinstall.ts`:\n- Print first-time setup hints (no prompts), e.g. where config lives, suggest running `deca init`.\n4) `.npmignore`:\n- Exclude tests, fixtures, local caches, TS sources if not needed, `.deca/`, docs build artifacts, etc.\n5) `LICENSE`:\n- Include MIT text + additional commercial terms section per PRD.\n\nValidation commands (documented in task):\n- `npm pack` and check tarball size < 5MB.\n- `npm install -g <tarball>` or `npm link` and run `deca --help`.\n\nAcceptance linkage:\n- Global install works and CLI runs.\n- License present and referenced.\n- Package size reasonable.",
         "testStrategy": "- Manual/release test: `npm pack` then inspect tarball contents; verify size < 5MB.\n- Manual: `npm install -g ./deca-*.tgz` then run `deca --help` and key commands.\n- Automated (CI) smoke: install from packed tarball in a clean temp dir and run `deca --version`.\n- Verify postinstall script runs without error in a clean environment (no git repo required).\n- Lint check: package.json fields present; bin target exists after build.",
         "priority": "high",
         "dependencies": [],
-        "status": "pending",
-        "subtasks": []
+        "status": "done",
+        "subtasks": [],
+        "updatedAt": "2025-12-30T23:34:36.593Z"
       }
     ],
     "metadata": {
-      "created": "2025-12-30T04:28:14.649Z",
-      "updated": "2025-12-30T04:28:14.649Z",
-      "description": "Tasks for v0.8.0 context"
+      "version": "1.0.0",
+      "lastModified": "2025-12-31T01:39:37.004Z",
+      "taskCount": 10,
+      "completedCount": 10,
+      "tags": [
+        "v0.8.0"
+      ]
     }
   },
   "marketing": {

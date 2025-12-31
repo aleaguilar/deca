@@ -96,10 +96,16 @@ function loadJournal(journalPath: string): any | null {
   }
 }
 
+const IGNORED_SCAN_DIRS = new Set(['.', 'node_modules']);
+
+function shouldScanDir(name: string): boolean {
+  return !name.startsWith('.') && !IGNORED_SCAN_DIRS.has(name);
+}
+
 function findAllJournals(srcDir: string): string[] {
   const journals: string[] = [];
   
-  function scan(dir: string) {
+  function scan(dir: string): void {
     if (!fs.existsSync(dir)) return;
     
     const items = fs.readdirSync(dir);
@@ -109,12 +115,12 @@ function findAllJournals(srcDir: string): string[] {
     }
     
     for (const item of items) {
+      if (!shouldScanDir(item)) continue;
+      
       const fullPath = path.join(dir, item);
       const stat = fs.statSync(fullPath);
       
-      if (stat.isDirectory() && !item.startsWith('.') && item !== 'node_modules') {
-        scan(fullPath);
-      }
+      if (stat.isDirectory()) scan(fullPath);
     }
   }
   

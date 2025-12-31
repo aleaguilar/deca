@@ -40,6 +40,21 @@ export interface AuditFinding {
 }
 
 /**
+ * Pattern definition for audit rules
+ */
+export interface PatternDef {
+  /** Regex pattern to match */
+  pattern: RegExp;
+  /** Message to show when pattern matches */
+  message: string;
+  /** Suggested fix */
+  fix?: {
+    description: string;
+    suggestion?: string;
+  };
+}
+
+/**
  * Audit rule definition
  */
 export interface AuditRule {
@@ -58,14 +73,7 @@ export interface AuditRule {
   /** File patterns to exclude (globs) */
   exclude?: string[];
   /** Simple regex patterns to detect */
-  patterns?: Array<{
-    pattern: RegExp;
-    message: string;
-    fix?: {
-      description: string;
-      suggestion?: string;
-    };
-  }>;
+  patterns?: PatternDef[];
   /** Custom detector function for complex rules */
   detector?: (content: string, filePath: string) => Omit<AuditFinding, 'id' | 'rule' | 'severity' | 'category' | 'timestamp'>[];
 }

@@ -1,0 +1,19 @@
+# DECA Module Manifest
+# CLI - Command Line Interface Module (Refactored)
+
+module:
+  name: cli
+  path: src/cli
+  type: cli
+  description: Modular command-line interface for DECA operations
+
+notes:
+  refactored: "2025-01-01"
+  from: "cli.ts (2377 lines)"
+  to: "cli/ directory (19 files)"
+  structure:
+    - index.ts: Main entry point and command registry
+    - utils.ts: Shared utilities (colors, logging)
+    - help.ts: Help text and banner display
+    - commands/: Individual command implementations
+    - io/: I/O utilities (config, project detection)

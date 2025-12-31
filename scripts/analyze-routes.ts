@@ -268,35 +268,53 @@ function isApiProviderFile(filePath: string): boolean {
 // MAIN ANALYSIS
 // ============================================================================
 
+const IGNORED_DIRS = new Set(['node_modules', '.git', 'dist', 'build', '.next']);
+const CODE_FILE_PATTERN = /\.(ts|tsx|js|jsx)$/;
+
+function shouldIgnoreDir(name: string): boolean {
+  return IGNORED_DIRS.has(name);
+}
+
+function isCodeFile(name: string): boolean {
+  return CODE_FILE_PATTERN.test(name);
+}
+
+function processFile(
+  fullPath: string,
+  srcDir: string,
+  results: Map<string, RouteAnalysis>
+): void {
+  const content = fs.readFileSync(fullPath, 'utf-8');
+  const relativePath = path.relative(srcDir, fullPath);
+  
+  const consumed = analyzeFileForConsumedRoutes(relativePath, content);
+  const provided = isApiProviderFile(fullPath) 
+    ? analyzeFileForProvidedRoutes(relativePath, content)
+    : [];
+  
+  if (consumed.length === 0 && provided.length === 0) return;
+  
+  results.set(relativePath, { consumes: consumed, provides: provided });
+}
+
 export function analyzeRoutes(srcDir: string): Map<string, RouteAnalysis> {
   const results = new Map<string, RouteAnalysis>();
   
-  function walkDir(dir: string) {
+  function walkDir(dir: string): void {
     const entries = fs.readdirSync(dir, { withFileTypes: true });
     
     for (const entry of entries) {
       const fullPath = path.join(dir, entry.name);
       
+      // Early returns for cleaner control flow
       if (entry.isDirectory()) {
-        if (!['node_modules', '.git', 'dist', 'build', '.next'].includes(entry.name)) {
-          walkDir(fullPath);
-        }
-      } else if (entry.isFile() && /\.(ts|tsx|js|jsx)$/.test(entry.name)) {
-        const content = fs.readFileSync(fullPath, 'utf-8');
-        const relativePath = path.relative(srcDir, fullPath);
-        
-        const consumed = analyzeFileForConsumedRoutes(relativePath, content);
-        const provided = isApiProviderFile(fullPath) 
-          ? analyzeFileForProvidedRoutes(relativePath, content)
-          : [];
-        
-        if (consumed.length > 0 || provided.length > 0) {
-          results.set(relativePath, {
-            consumes: consumed,
-            provides: provided,
-          });
-        }
+        if (!shouldIgnoreDir(entry.name)) walkDir(fullPath);
+        continue;
       }
+      
+      if (!entry.isFile() || !isCodeFile(entry.name)) continue;
+      
+      processFile(fullPath, srcDir, results);
     }
   }
   

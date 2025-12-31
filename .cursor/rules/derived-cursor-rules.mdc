@@ -64,7 +64,11 @@ On every pull request and push to `main` and `develop` branches:
     // ... other cases
   }
   ```
-- Apply the above scoping rule to these cases in `deca-extension/src/cli.ts`: `start`, `sandbox`, and `new`.
+- Apply the above scoping rule to these cases in `deca-extension/src/cli.ts`: `start`, `sandbox`, and `new`. (Note: This rule is now applied to `deca-extension/src/cli/commands/new.ts` )
+- On codebases that are being audited by DECA, run &#96;deca audit&#96; before merging PRs
+- On CI/CD pipelines, set up the workflow to block on critical findings
+- On regular maintenance, review medium/warning findings regularly
+- On regular dependency management, keep dependencies updated
 
 ## DEBUGGING
 
@@ -93,409 +97,105 @@ When writing Markdown documents:
 
 ## ERROR HANDLING
 
+-   When a legacy engine fails to end a session, the catch block must capture the thrown error, log a warning including the error details and the legacySessionPath via the existing logger (or `console.warn` if none), and only then remove the file if you still intend to delete it. The log message must clearly state the failure to end the session and that the legacy file is being removed as a fallback. The log message must clearly state the failure to end the session and that the legacy file is being removed as a fallback.
+
 ## SECURITY
 
-### Gitignore Configuration
+### GitHub Actions Workflow Security
 
-Ensure `.env` and `.mcp.json` are included in `.gitignore` to prevent accidental commit of sensitive information:
+When creating or modifying GitHub Actions workflows that involve security audits, adhere to the following guidelines to prevent false positives and ensure accurate vulnerability reporting:
 
-```text
-# Secrets & API Keys
-.env
-.env.*
-.mcp.json
-```
+*   **Handle Audit Failures Explicitly:** Do not suppress errors from the audit command using `|| true`. Instead, capture the exit code and check if the audit report file was generated.
 
-### API Keys for Task Master
+*   **Always Set Outputs:** Ensure that the `critical` and `risk_level` outputs are always set, even when the audit fails. Use an `audit_failed` flag to indicate whether the audit completed successfully.
 
-API keys for Task Master should be set as environment variables.
+*   **Use String Comparison for Flags:** When checking the `audit_failed` flag in conditional steps, use string comparison (e.g., `steps.audit.outputs.audit_failed == 'true'`) to avoid potential type coercion issues.
 
-#### Option 1: Shell Profile (Recommended for personal use)
+*   **Fail Workflow on Audit Error:** Add a separate step to explicitly fail the workflow if the audit command fails (i.e., when `steps.audit.outputs.audit_failed == 'true'`).
 
-Add to your `~/.zshrc` or `~/.bashrc`:
+*   **Conditional Step Logic:** Update the conditional steps to check both `audit_failed` and `critical` outputs to determine whether to fail the workflow or pass the security check.
 
-```bash
-# Task Master AI API Keys
-export ANTHROPIC_API_KEY="sk-ant-xxxxxxxxxxxxxxxxxxxxx"
-export OPENAI_API_KEY="sk-xxxxxxxxxxxxxxxxxxxxx"
-export XAI_API_KEY="xai-xxxxxxxxxxxxxxxxxxxxx"
-```
+**Important:** When performing comparisons on GitHub Actions outputs, especially numeric values, ensure that you are using the correct comparison method. Since outputs are treated as strings, either parse the output as a number (e.g., wrap `steps.audit.outputs.critical` with `fromJSON(...)` and compare to `0`) or perform string-safe comparison (e.g., compare `!= '0'`). Apply the same fix to paired conditionals to ensure reliable evaluation across all branches.
 
-Then reload: `source ~/.zshrc`
-
-#### Option 2: Project `.env` file
-
-Create `.env` in your project root:
-
-```text
-ANTHROPIC_API_KEY=sk-ant-xxxxxxxxxxxxxxxxxxxxx
-OPENAI_API_KEY=sk-xxxxxxxxxxxxxxxxxxxxx
-XAI_API_KEY=xai-xxxxxxxxxxxxxxxxxxxxx
-```
-
-Make sure `.env` is in your `.gitignore`.
-
-#### Option 3: Cursor MCP Settings
-
-If using taskmaster as an MCP server, you may also configure keys in Cursor's MCP config at:
-
-```text
-~/.cursor/mcp.json
-```
-
-The env vars would go in the `env` section of the taskmaster server config.
-
-## TESTING
-
-### Installation Scenario Tests
-
-When creating DECA installation scenario tests, follow these steps:
-
-1.  New Project (DECA before first commit)
-2.  Existing Project
-3.  Existing Project with a previous DECA Version
-
-## DECA Installation Timing
-
-### Option 1: Install at the very beginning (empty project)
-
-**Requirements:**
-
-*   Create source directories first (e.g., `src/`, `app/`)
-*   Even if empty, DECA needs the directories to exist
-
-**What happens:**
-
-```bash
-mkdir my-project
-cd my-project
-git init
-mkdir src                    # Create source directory
-# Install DECA now
-```
-
-**Result:**
-
-*   Creates empty baseline (0 modules, 0 manifests)
-*   Sets up `.cursorrules` and `AGENT.md`
-*   Ready for AI to work from the start
-
-**Pros:**
-
-*   AI follows DECA protocol from the first line of code
-*   No retroactive manifest updates needed
-*   Establishes DECA workflow early
-
-**Cons:**
-
-*   Empty baseline/manifests initially
-*   Must create source directories before install
-
----
-
-### Option 2: Install after first commit (some code exists)
-
-**Workflow:**
-
-```bash
-mkdir my-project
-cd my-project
-git init
-mkdir src
-echo "export const hello = 'world';" > src/index.ts
-git add .
-git commit -m "Initial commit"
-# Install DECA now
-```
-
-**Result:**
-
-*   Baseline reflects actual code state
-*   Manifests generated from real imports
-*   Meaningful initial state
-
-**Pros:**
-
-*   Baseline contains real data
-*   Manifests reflect actual dependencies
-*   More informative initial state
-
-**Cons:**
-
-*   First commit doesn't follow DECA protocol
-*   Need to ensure AI follows DECA going forward
-
----
-
-### Recommendation: Install before first commit (Preferred)
-
-**Recommended workflow:**
-
-```bash
-# 1. Initialize project
-mkdir my-project && cd my-project
-git init
-npm init -y
-
-# 2. Create initial code structure
-mkdir src
-echo "export const hello = 'world';" > src/index.ts
-echo "import { hello } from './index';" > src/app.ts
-
-# 3. Install DECA (before any commit)
-# VS Code: DECA: Install
-# This generates:
-#   - DECA_BASELINE.json (with real module data)
-#   - src/CONTEXT.yaml (with actual imports)
-#   - AGENT.md
-#   - .cursorrules
-#   - .dependency-cruiser.js
-
-# 4. Commit everything together
-git add .
-git commit -m "Initial project setup with DECA verification"
-```
-
-**Why this works well:**
-
-1.  Single initial commit
-
-    *   Code and DECA infrastructure together
-    *   Cleaner history than separate commits
-2.  Baseline reflects real code
-
-    *   Not empty; captures actual initial state
-    *   Manifests include real imports
-3.  DECA from commit #1
-
-    *   AI follows DECA protocol from the start
-    *   No retroactive updates needed
-4.  Infrastructure as code
-
-    *   DECA files are part of the project from day one
-    *   New contributors see DECA setup immediately
-
-**What gets committed:**
-
-```bash
-# First commit includes:
-src/
-├── index.ts              # Your code
-├── app.ts                # Your code
-└── CONTEXT.yaml          # DECA manifest (generated)
-
-DECA_BASELINE.json        # DECA baseline
-.deca_baseline.sha256     # Integrity hash
-AGENT.md                  # AI instructions
-.cursorrules              # Cursor AI rules
-.dependency-cruiser.js    # Dependency config
-.gitignore                # (should include .deca_audit.log)
-```
-
-**Important: Gitignore setup**
-
-Make sure your `.gitignore` includes:
-
-```gitignore
-# DECA audit log (append-only, don't commit)
-.deca_audit.log
-
-# DECA session files (temporary)
-.deca_session.json
-DECA_SESSION_PROMPT.md
-
-# But DO commit these:
-# DECA_BASELINE.json ✅
-# .deca_baseline.sha256 ✅
-# **/CONTEXT.yaml ✅
-# AGENT.md ✅
-```
-
-### Comparison of approaches
-
-| Approach                   | Baseline Quality | Git History   | DECA from Start |
-| -------------------------- | ---------------- | ------------- | --------------- |
-| **Before first commit** ✅ | Real code        | Single commit | Yes             |
-| After first commit         | Real code        | Two commits   | Yes (from commit #2) |
-| Very beginning             | Empty            | Single commit | Yes             |
-
-### Edge case: Completely empty project
-
-If you install DECA on a project with no source directories:
-
-```bash
-# This will FAIL:
-Error: No source directories found. Checked: src, app, lib, pages, components, features, modules, packages. 
-Create a deca.config.json to specify custom source roots.
-```
-
-**Solution:** Create at least one source directory first:
-
-```bash
-mkdir src
-# Now DECA install will work (creates empty baseline)
-```
-
----
-
-### Best practice summary
-
-**Timeline:**
-
-1.  Project initialization → Basic structure + first commit
-2.  Install DECA → Generates manifests from real code
-3.  Commit DECA files → Separate commit for clarity
-4.  Start AI development → AI follows DECA protocol from this point
-
-**Key principle:** Install DECA when you have at least one source file, so the baseline and manifests reflect actual code. This provides a meaningful starting point while ensuring AI follows DECA protocol from the beginning of active development.
-
----
-
-## DECA True Value Proposition
-
-DECA (Double-Entry Coding Architecture) is inspired by double-entry bookkeeping in accounting. The core idea: **Every code claim should be verifiable against the actual code.**
-
-When you say a file "imports X and exports Y" - DECA can verify that's actually true.
-
-### How It Works (The Real Mechanics)
-
-```text
-┌─────────────────────────────────────────────────────────────┐
-│                    YOUR CODEBASE                            │
-├─────────────────────────────┤
-│  src/                                                       │
-│  ├── auth/                                                  │
-│  │   ├── CONTEXT.yaml  ← "Manifest" (your claims)          │
-│  │   ├── DEV_LOG.yaml   ← Development journal          │
-│  │   ├── login.ts      ← Actual code                       │
-│  ├── api/                                                   │
-│  │   ├── CONTEXT.yaml                                       │
-│  │   ├── DEV_LOG.yaml   ← Development journal          │
-│  │   ├── routes.ts                                          │
-│  └── ...                                                    │
-│                                                             │
-│  DECA_BASELINE.json  ← Signed snapshot of all claims        │
-└─────────────────────────────┘
-```
-
-**CONTEXT.yaml** (manifest) contains claims like:
+Example of a secure "Run DECA audit" step:
 
 ```yaml
-module:
-  path: src/auth/login.ts
-  type: feature
-  imports:
-    - ../api/routes
-  exports:
-    - loginUser
-    - validateToken
+      - name: Run DECA audit
+        id: audit
+        working-directory: deca-extension
+        run: |
+          # Run audit and capture exit code
+          AUDIT_EXIT=0
+          npx ts-node src/cli.ts audit --format json --output audit-report.json || AUDIT_EXIT=$?
+          
+          # Check if report was generated
+          if [ ! -f audit-report.json ]; then
+            echo "audit_failed=true" >> $GITHUB_OUTPUT
+            echo "critical=-1" >> $GITHUB_OUTPUT
+            echo "risk_level=AUDIT_FAILED" >> $GITHUB_OUTPUT
+            echo "### ❌ DECA Security Audit Failed" >> $GITHUB_STEP_SUMMARY
+            echo "" >> $GITHUB_STEP_SUMMARY
+            echo "Audit command failed to produce a report (exit code: $AUDIT_EXIT)" >> $GITHUB_STEP_SUMMARY
+            exit 0  # Don't fail here, handle in later step
+          fi
+          
+          # Parse results
+          CRITICAL=$(cat audit-report.json | jq '.summary.critical // 0')
+          RISK_LEVEL=$(cat audit-report.json | jq -r '.summary.riskLevel // "UNKNOWN"')
+          
+          echo "audit_failed=false" >> $GITHUB_OUTPUT
+          echo "critical=$CRITICAL" >> $GITHUB_OUTPUT
+          echo "risk_level=$RISK_LEVEL" >> $GITHUB_OUTPUT
+          
+          # Output summary
+          echo "### 🔒 DECA Security Audit Results" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "| Metric | Value |" >> $GITHUB_STEP_SUMMARY
+          echo "|--------|-------|" >> $GITHUB_STEP_SUMMARY
+          echo "| Critical | $CRITICAL |" >> $GITHUB_STEP_SUMMARY
+          echo "| Risk Level | $RISK_LEVEL |" >> $GITHUB_STEP_SUMMARY
 ```
 
-**DECA verifies** these claims match the actual TypeScript imports/exports.
+Example of updated conditional steps:
 
-### What It Actually Does (v0.5.0)
-
-| Feature | What It Checks | Realistic Value |
-|---------|---------------|-----------------|
-| **Import Verification** | Do manifest claims match actual imports? | ✅ High - catches drift |
-| **Export Verification** | Do exports match claims? | ✅ High - catches drift |
-| **Broken Import Detection** | Files importing non-existent modules | ✅ High - catches drift |
-| **Orphan Detection** | Unused/dead code files | ⚠️ Medium - heuristic, has false positives |
-| **Hot File Detection** | High-coupling files | ⚠️ Medium - informational only |
-| **SSOT Violations** | Same DB query in multiple files | ⚠️ Medium - pattern-based, not semantic |
-| **Baseline Tamper Detection** | HMAC signature verification | ✅ High - cryptographic integrity |
-| **Sandbox Mode** | Isolated development workspace | ✅ High - practical utility |
-
-### Honest Assessment: What's Realistic?
-
-**✅ DECA IS Good At:**
-
-1.  **Documentation-as-Code** - Forces you to document module boundaries
-2.  **Drift Detection** - Catches when code changes but docs don't
-3.  **CI/CD Gate** - Prevents merging code that violates declared architecture
-4.  **AI Context** - Gives AI assistants accurate, verified context
-
-**⚠️ DECA Is NOT:**
-
-1.  **A Type Checker** - TypeScript is better at finding type errors
-2.  **A Linter** - ESLint is better at code style
-3.  **Magic** - It only verifies what you claim, not correctness
-4.  **Zero Effort** - You have to maintain CONTEXT.yaml files
-
-### The Real Value Proposition
-
-```text
-Without DECA:
-┌──────────────────────────────────────────┐
-│ AI: "This file imports auth/login.ts"    │
-│ Reality: File was moved 3 weeks ago      │
-│ Result: AI writes broken code            │
-└──────────────────────────┘
-
-With DECA:
-┌──────────────────────────────────────────┐
-│ deca reconcile → FAIL                    │
-│ "Manifest claims import './auth/login'   │
-│  but file doesn't exist"                 │
-│ → You fix manifest OR code               │
-│ → AI gets accurate context               │
-└──────────────────────────┘
+```yaml
+      - name: Fail on audit error
+        if: steps.audit.outputs.audit_failed == 'true'
+        run: |
+          echo "❌ Security audit failed to complete"
+          exit 1
+          
+      - name: Fail on critical vulnerabilities
+        if: steps.audit.outputs.audit_failed != 'true' && fromJSON(steps.audit.outputs.critical) > 0
+        run: |
+          echo "❌ Found ${{ steps.audit.outputs.critical }} critical vulnerability(s)"
+          echo "Risk Level: ${{ steps.audit.outputs.risk_level }}"
+          exit 1
+          
+      - name: Security check passed
+        if: steps.audit.outputs.audit_failed != 'true' && fromJSON(steps.audit.outputs.critical) == 0
+        run: |
+          echo "✅ No critical vulnerabilities found"
+          echo "Risk Level: ${{ steps.audit.outputs.risk_level }}"
 ```
 
-### The Complete Toolchain
+### SQL Injection Prevention
 
-DECA works in conjunction with several other other tools:
+When constructing database queries, especially when concatenating strings, be vigilant about potential SQL injection vulnerabilities. The following patterns are considered high-risk and should be carefully reviewed:
 
-*   **dependency-cruiser:** Enforces architectural rules and provides import graph
-*   **madge:** Detects circular dependencies and orphans quickly
-*   **knip:** Identifies unused code (exports, files, dependencies)
-*   **ts-prune:** Identifies unused exports in TypeScript
-*   **ast-grep:** Performs pattern-based code searches
+*   String concatenation with SQL keywords:
 
-These tools run independently, and their findings are stored in the baseline which is then verified by DECA.
-
-### Tools for Dependency Tracing and Impact Analysis
-
-Consider these npm packages for deterministic dependency tracing and impact analysis:
-
-1.  **`@vercel/nft` (Node File Trace):** Analyzes Node.js applications to determine required files and modules at runtime.
-2.  **`trace-pkg`:** Performs dependency tracing for packaging Node.js applications, creating optimized deployment packages.
-3.  **`dd-trace`:** Datadog's APM client for Node.js, providing tracing capabilities to monitor and analyze application performance.
-4.  **`deptrace`:** Traces and formats recursive dependency trees asynchronously, useful for visualizing dependency structure.
-5.  **`npm-dependency-graph`:** Visualizes npm package dependencies using Sprotty.
-
-## Working with AI Coding Assistants
-
-DECA is built for AI-Driven coding. For non-technical founders using 100% AI to write software, it is important to note the following:
-
-1.  **DECA does NOT rely on the same agent judging its own work.** It relies on verifying the claims in `CONTEXT.yaml` against the code, regardless of who or what wrote the code.
-
-2.  To ensure DECA is always in mind when working with an agent the day after, use the following prompt template:
-
-    ```text
-    You are a coding agent operating under DECA (Double-Entry Coding Architecture) protocol.
-
-    Before making any changes, ALWAYS read the CONTEXT.yaml file in the directory, and the DEV_LOG.yaml file.
-
-    Verify that your imports are declared in `dependencies`.
-
-    If you need a new import, follow the protocol:
+    ```regex
+    /\w+\s*\+\s*['"`][^'"`]*(?:SELECT|INSERT|UPDATE|DELETE|FROM|WHERE|AND|OR)[^'"`]*['"`]\s*\+/gi
     ```
 
-## Improving Detection Accuracy
+*   DB calls using string concatenation with SQL keywords:
 
-*   Update orphan detection to exclude entry points from orphan checks.
-*   Add framework detection to exclude framework-specific directories and files automatically.
+    ```regex
+    /\.(?:query|execute)\s*\(\s*['"`][^'"`]*(?:SELECT|INSERT|UPDATE|DELETE|FROM|WHERE|AND|OR)[^'"`]*['"`]\s*\+/gi
+    ```
 
-### Smarter Hot File Detection
-
-*   Use change frequency and risk scoring to prioritize hot files that are more likely to cause issues.
-
-### Smarter SSOT Detection
-
-*   Add ownership declarations in CONTEXT.yaml to specify which modules are allowed to access certain resources, reducing false positives.
-
-## SECURITY VULNERABILITIES
+    This pattern covers `.query` and `.execute` methods to catch a broader range of database client APIs.
 
 ### ReDoS Vulnerability
 
@@ -517,58 +217,50 @@ When executing shell commands, avoid interpolating user-provided input directly 
 *   Set the `cwd` and `encoding` options.
 *   Check for errors and exit codes.
 *   Parse the stdout safely.
+*   When calling `spawnSync`, a timeout option (e.g. &#96;timeout: 10000&#96;) must be added to the invocation. Handle the timeout/error case by checking &#96;result.error&#96; and &#96;result.status&#96; (or &#96;result.signal&#96;). If a timeout or error occurred, log/throw a clear error and ensure the process does not hang.
 
-Example (safer approach):
+### XSS Vulnerability
 
-```typescript
-import { spawnSync } from 'child_process';
+When injecting data into HTML templates, especially user-provided data, sanitize the value before embedding to prevent Cross-Site Scripting (XSS) vulnerabilities. Use an HTML escaping function (e.g., `_escapeHtml`) to encode special characters.
 
-function getFileChangeCount(workspacePath: string, filePath: string, days: number = 30): number {
-  try {
-    const result = spawnSync('git', [
-      'log',
-      `--since=${days} days ago`,
-      '--oneline',
-      '--',
-      filePath
-    ], {
-      cwd: workspacePath,
-      encoding: 'utf-8'
-    });
+### Mermaid CDN Security
 
-    if (result.error || result.status !== 0) {
-      return 0;
-    }
+When using Mermaid diagrams in web applications, avoid loading Mermaid from a CDN without a pinned version or SRI (Subresource Integrity) hash. This exposes the application to potential supply-chain vulnerabilities. Update the script reference to a patched, pinned release (e.g., `mermaid@11.10.0` or `>=11.10.0`, or `10.9.4` if constrained to `10.x`) and add a matching integrity attribute and `crossorigin="anonymous"`, or alternatively remove the CDN usage and install/bundle Mermaid as a local dependency and import it from the app build to eliminate CDN risk.
 
-    const stdout = result.stdout || '';
-    const lines = stdout.split('\n').filter(line => line.trim().length > 0);
-    return lines.length;
-  } catch {
-    return 0;
-  }
-}
-```
+### OutputChannel Management
 
-This approach passes `filePath` as a literal argument to `git`, preventing shell injection.
+When using VS Code's `OutputChannel` API, either create a single `OutputChannel` at extension activation/command registration and reuse it for all runs, or call `dispose()` after showing it to prevent resource leaks.
 
-## DECA CLI & Workflow Best Practices
+### Comment Filtering
 
-*   When writing DECA CLI commands or workflow steps, always capture the exit code of the `deca reconcile` command and use it to determine success or failure. Do not rely on the exit code of preceding `echo` commands.
-- When defining variables within `case` statements in TypeScript, always wrap the case body in curly braces `{}` to ensure proper scoping and prevent variable leakage into other cases. For example:
+When parsing code, implement a robust block-comment-aware filter to handle inline and multi-line block comments correctly. Add a boolean `inBlockComment` state that is set to `true` when a line (or portion of a line) contains `/*` and set to `false` when `*/` is found. Skip entire lines while `inBlockComment`, and for lines that contain both code and block comments, remove the `/*...*/` segments (handle the case where `/*` and `*/` are on the same line and possibly multiple occurrences) before applying other comment checks.
 
-  ```typescript
-  switch (command) {
-    case 'new': { // Add curly braces for proper scoping
-      const projectName = options.name || 'my-deca-project';
-      // ... rest of the code for this case
-      break;
-    }
-    // ... other cases
-  }
-  ```
-- Apply the above scoping rule to these cases in `deca-extension/src/cli.ts`: `start`, `sandbox`, and `new`.
+### Recipe Configuration Validation
 
-## DECA Adoption SOP (Standard Operating Procedure)
+When processing recipe configurations, always validate that the `recipe` is a non-null object and that `recipe.commands` exists and is an array (or coerce a single string to an array if supported) before assigning it. Otherwise, log/warn and skip or throw a clear error.
+
+When validating recipe commands, filter out empty (or whitespace-only) strings by trimming and requiring `cmd.trim().length > 0`. If non-empty strings were removed, log a warning. If after filtering commands is empty, skip the recipe with the existing "no valid commands" warning.
+
+When validating recipe commands, filter out empty (or whitespace-only) strings by trimming and requiring that `cmd.trim().length > 0`. If non-empty strings were removed, log a warning. If after filtering, the commands array is empty, skip the recipe with the "no valid commands" warning.
+
+When processing recipe configurations, if a type conversion error occurs, specifically when casting `RecipeConfig` to `Record<string, unknown>`, use a double assertion: `recipe as unknown as Record<string, unknown>`. This is necessary because TypeScript's type system doesn't allow direct casting between these types when `RecipeConfig` has specific properties but lacks an index signature. The double assertion first "erases" the type to `unknown`, then safely casts to the target type.
+
+## PROJECT STRUCTURE
+
+### DECA Project Root Indicators
+
+When determining the project root, the following indicators are used, in order of priority:
+
+1.  `DECA_BASELINE.json`
+2.  `.git`
+3.  `package.json`
+4.  `deca.config.json`
+
+## POSIX Compliance
+
+When writing shell scripts for DECA, ensure they are POSIX-compliant for maximum compatibility. For example, use &#96;>/dev/null 2>&1&#96; instead of &#96;&gt;&amp;&#96; for redirection.
+
+## DECA ADOPTION SOP (Standard Operating Procedure)
 
 > **Purpose:** Build muscle memory for DECA-assisted development through consistent, repeatable process.
 
@@ -579,344 +271,234 @@ This approach passes `filePath` as a literal argument to `git`, preventing shell
 Every coding session follows this rhythm:
 
 ```
-┌─────────────────────────────────────────────────────────────────┐
-│                    THE DECA RHYTHM                              │
-├─────────────────────────────────────────────────────────────────┤
-│                                                                 │
-│   START  ──▶  WORK  ──▶  CHECK  ──▶  COMMIT  ──▶  END          │
-│     │          │          │           │           │             │
-│  reconcile   update    reconcile    include     reconcile       │
-│             CONTEXT                 session ID   --strict       │
-│                                                                 │
-└─────────────────────────────────────────────────────────────────┘
+┌──────────────────────────────────────────────────────────────┐
+│                                                              │
+│   deca start    →    work    →    git commit    →   deca end │
+│       │                │              │                │     │
+│   auto-close       auto-reconcile  auto-reconcile   close    │
+│   prev session     on save         pre-commit       & log    │
+│   show tasks                                                   │
+│                                                              │
+└──────────────────────────────────────────────────────────────┘
 ```
-
-**Mantra:** *"Reconcile before you start, reconcile before you commit."*
 
 ---
 
-## Quick Reference Card
+## 1. START SESSION
 
-Print this and keep it visible:
-
-```
-╔═══════════════════════════════════════════════════════════════╗
-║                 DECA DAILY CHECKLIST                          ║
-╠═══════════════════════════════════════════════════════════════╣
-║                                                               ║
-║  ▢ START SESSION                                              ║
-║    $ deca reconcile                                           ║
-║    $ deca start --description "What I'm working on"           ║
-║                                                               ║
-║  ▢ DURING WORK                                                ║
-║    - New file? → Update CONTEXT.yaml                          ║
-║    - New import? → Add to dependencies                        ║
-║    - New export? → Add to exports                             ║
-║                                                               ║
-║  ▢ BEFORE COMMIT                                              ║
-║    $ deca reconcile                                           ║
-║    $ git commit -m "feat: ... (session: XXXXXX)"              ║
-║                                                               ║
-║  ▢ END SESSION                                                ║
-║    $ deca reconcile --strict                                  ║
-║    $ deca end                                                 ║
-║                                                               ║
-╠═══════════════════════════════════════════════════════════════╣
-║  Mantra: "Reconcile before you start,                           ║
-║           reconcile before you commit."                       ║
-╚═══════════════════════════════════════════════════════════════╝
+```bash
+deca start
 ```
 
-AI Session Prompt:
-─────────────────────────────────────────────────────────────────────
-We're working under DECA (Double-Entry Coding Architecture).
+**What happens automatically:**
+- Closes any existing session
+- Runs reconcile to check current state
+- Creates session ID (e.g., `20241230_1430_A7B2`)
+- Shows pending tasks from Taskmaster (if enabled)
 
-Before making changes:
-1. Read CONTEXT.yaml in the affected directory
-2. Verify imports you need are declared in dependencies
-3. If adding new imports, tell me and I'll update the manifest
+**Example output:**
+```
+Starting DECA session...
+  Closing previous session...
+  Checking current state...
+✓ Session started: 20251230_1430_A7B2
 
-After changes, I will run 'deca reconcile' to verify.
-━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+  Session ID: 20251230_1430_A7B2
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
-## SECURITY
+📋 Pending Tasks:
+  #22 [HIGH  ] Fix SQL injection vulnerability
+  #23 [MEDIUM] Refactor large files
+  
+  → task-master next          (see recommended)
 
-### GitHub Actions Workflow Security
-
-When creating or modifying GitHub Actions workflows that involve security audits, adhere to the following guidelines to prevent false positives and ensure accurate vulnerability reporting:
-
-*   **Handle Audit Failures Explicitly:** Do not suppress errors from the audit command using `|| true`. Instead, capture the exit code and check if the audit report file was generated.
-
-*   **Always Set Outputs:** Ensure that the `critical` and `risk_level` outputs are always set, even when the audit fails. Use an `audit_failed` flag to indicate whether the audit completed successfully.
-
-*   **Use String Comparison for Flags:** When checking the `audit_failed` flag in conditional steps, use string comparison (e.g., `steps.audit.outputs.audit_failed == 'true'`) to avoid potential type coercion issues.
-
-*   **Fail Workflow on Audit Error:** Add a separate step to explicitly fail the workflow if the audit command fails (i.e., when `steps.audit.outputs.audit_failed == 'true'`).
-
-*   **Conditional Step Logic:** Update the conditional steps to check both `audit_failed` and `critical` outputs to determine whether to fail the workflow or pass the security check.
-
-Example of a secure "Run DECA audit" step:
-
-```yaml
-      - name: Run DECA audit
-        id: audit
-        working-directory: deca-extension
-        run: |
-          # Run audit and capture exit code
-          AUDIT_EXIT=0
-          npx ts-node src/cli.ts audit --format json --output audit-report.json || AUDIT_EXIT=$?
-          
-          # Check if report was generated
-          if [ ! -f audit-report.json ]; then
-            echo "audit_failed=true" >> $GITHUB_OUTPUT
-            echo "critical=-1" >> $GITHUB_OUTPUT
-            echo "risk_level=AUDIT_FAILED" >> $GITHUB_OUTPUT
-            echo "### ❌ DECA Security Audit Failed" >> $GITHUB_STEP_SUMMARY
-            echo "" >> $GITHUB_STEP_SUMMARY
-            echo "Audit command failed to produce a report (exit code: $AUDIT_EXIT)" >> $GITHUB_STEP_SUMMARY
-            exit 0  # Don't fail here, handle in later step
-          fi
-          
-          # Parse results
-          CRITICAL=$(cat audit-report.json | jq '.summary.critical // 0')
-          RISK_LEVEL=$(cat audit-report.json | jq -r '.summary.riskLevel // "UNKNOWN"')
-          
-          echo "audit_failed=false" >> $GITHUB_OUTPUT
-          echo "critical=$CRITICAL" >> $GITHUB_OUTPUT
-          echo "risk_level=$RISK_LEVEL" >> $GITHUB_OUTPUT
-          
-          # Output summary
-          echo "### 🔒 DECA Security Audit Results" >> $GITHUB_STEP_SUMMARY
-          echo "" >> $GITHUB_STEP_SUMMARY
-          echo "| Metric | Value |" >> $GITHUB_STEP_SUMMARY
-          echo "|--------|-------|" >> $GITHUB_STEP_SUMMARY
-          echo "| Critical | $CRITICAL |" >> $GITHUB_STEP_SUMMARY
-          echo "| Risk Level | $RISK_LEVEL |" >> $GITHUB_STEP_SUMMARY
+📋 Copy this to your AI agent:
+  DECA session active. Before changes:
+  1. Read CONTEXT.yaml in affected directories
+  2. Update dependencies/exports when adding imports
+  Session: 20251230_1430_A7B2
+Goal: [describe]
 ```
 
-Example of updated conditional steps:
-
-```yaml
-      - name: Fail on audit error
-        if: steps.audit.outputs.audit_failed == 'true'
-        run: |
-          echo "❌ Security audit failed to complete"
-          exit 1
-          
-      - name: Fail on critical vulnerabilities
-        if: steps.audit.outputs.audit_failed != 'true' && steps.audit.outputs.critical > 0
-        run: |
-          echo "❌ Found ${{ steps.audit.outputs.critical }} critical vulnerability(s)"
-          echo "Risk Level: ${{ steps.audit.outputs.risk_level }}"
-          exit 1
-          
-      - name: Security check passed
-        if: steps.audit.outputs.audit_failed != 'true' && steps.audit.outputs.critical == 0
-        run: |
-          echo "✅ No critical vulnerabilities found"
-          echo "Risk Level: ${{ steps.audit.outputs.risk_level }}"
+**Then tell your AI agent:**
 ```
+We're using DECA (Double-Entry Coding Architecture).
 
-## DECA Adoption SOP (Standard Operating Procedure)
+REQUIRED ACTIONS:
+1. Before changes: Read CONTEXT.yaml in the affected directory
+2. New imports: Add to dependencies.internal in CONTEXT.yaml  
+3. New exports: Add to exports in CONTEXT.yaml
+4. Database changes: Run &#96;deca impact <table.field>&#96; first
 
-> **Purpose:** Build muscle memory for DECA-assisted development through consistent, repeatable process.
+Session ID: [paste]
+Goal: [describe]
+```
 
 ---
 
-## The DECA Rhythm
+## 2. WORK
 
-Every coding session follows this rhythm:
+Just code. DECA handles the rest:
 
-```
-┌─────────────────────────────────────────────────────────────────┐
-│                    THE DECA RHYTHM                              │
-├─────────────────────────────────────────────────────────────────┤
-│                                                                 │
-│   START  ──▶  WORK  ──▶  COMMIT  ──▶  END          │
-│     │          │          │           │             │             │
-│  reconcile   update    reconcile    include     reconcile       │
-│             CONTEXT                 session ID   --strict       │
-│                                                                 │
-└─────────────────────────────────────────────────────────────────┘
-```
+| Action | DECA Auto-Response |
+|--------|-------------------|
+| Save file | Auto-reconcile (VS Code extension) |
+| New import | AI should update CONTEXT.yaml |
+| New export | AI should update CONTEXT.yaml |
+| Database change | Prompt: "Run &#96;deca impact&#96; first" |
 
-**Mantra:** *"Reconcile before you start, reconcile before you commit."*
+**If reconcile fails:** Fix manifest or code, then continue.
 
 ---
 
-## Quick Reference Card
+## 3. COMMIT
 
-Print this and keep it visible:
-
-```
-╔═══════════════════════════════════════════════════════════════╗
-║                 DECA DAILY CHECKLIST                          ║
-╠═══════════════════════════════════════════════════════════════╣
-║                                                               ║
-║  ▢ START SESSION                                              ║
-║    $ deca reconcile                                           ║
-║    $ deca start --description "What I'm working on"           ║
-║                                                               ║
-║  ▢ DURING WORK                                                ║
-║    - New file? → Update CONTEXT.yaml                          ║
-║    - New import? → Add to dependencies                        ║
-║    - New export? → Add to exports                             ║
-║                                                               ║
-║  ▢ BEFORE COMMIT                                              ║
-║    $ deca reconcile                                           ║
-║    $ git commit -m "feat: ... (session: XXXXXX)"              ║
-║                                                               ║
-║  ▢ END SESSION                                                ║
-║    $ deca reconcile --strict                                  ║
-║    $ deca end                                                 ║
-║                                                               ║
-╠═══════════════════════════════════════════════════════════════╣
-║  Mantra: "Reconcile before you start,                           ║
-║           reconcile before you commit."                       ║
-╚═══════════════════════════════════════════════════════════════╝
+```bash
+git add .
+git commit -m "feat: description"
 ```
 
-AI Session Prompt:
-─────────────────────────────────────────────────────────────────────
-We're working under DECA (Double-Entry Coding Architecture).
+**What happens automatically (via git hooks):**
+- Pre-commit: runs &#96;deca reconcile&#96;
+- Commit-msg: appends session ID
+- Blocks commit if reconcile fails
 
-Before making changes:
-1. Read CONTEXT.yaml in the affected directory
-2. Verify imports you need are declared in dependencies
-3. If adding new imports, tell me and I'll update the manifest
+---
 
-After changes, I will run 'deca reconcile' to verify.
-━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+## 4. END SESSION
 
-## SECURITY
-
-### GitHub Actions Workflow Security
-
-When creating or modifying GitHub Actions workflows that involve security audits, adhere to the following guidelines to prevent false positives and ensure accurate vulnerability reporting:
-
-*   **Handle Audit Failures Explicitly:** Do not suppress errors from the audit command using `|| true`. Instead, capture the exit code and check if the audit report file was generated.
-
-*   **Always Set Outputs:** Ensure that the `critical` and `risk_level` outputs are always set, even when the audit fails. Use an `audit_failed` flag to indicate whether the audit completed successfully.
-
-*   **Use String Comparison for Flags:** When checking the `audit_failed` flag in conditional steps, use string comparison (e.g., `steps.audit.outputs.audit_failed == 'true'`) to avoid potential type coercion issues.
-
-*   **Fail Workflow on Audit Error:** Add a separate step to explicitly fail the workflow if the audit command fails (i.e., when `steps.audit.outputs.audit_failed == 'true'`).
-
-*   **Conditional Step Logic:** Update the conditional steps to check both `audit_failed` and `critical` outputs to determine whether to fail the workflow or pass the security check.
-
-Example of a secure "Run DECA audit" step:
-
-```yaml
-      - name: Run DECA audit
-        id: audit
-        working-directory: deca-extension
-        run: |
-          # Run audit and capture exit code
-          AUDIT_EXIT=0
-          npx ts-node src/cli.ts audit --format json --output audit-report.json || AUDIT_EXIT=$?
-          
-          # Check if report was generated
-          if [ ! -f audit-report.json ]; then
-            echo "audit_failed=true" >> $GITHUB_OUTPUT
-            echo "critical=-1" >> $GITHUB_OUTPUT
-            echo "risk_level=AUDIT_FAILED" >> $GITHUB_OUTPUT
-            echo "### ❌ DECA Security Audit Failed" >> $GITHUB_STEP_SUMMARY
-            echo "" >> $GITHUB_STEP_SUMMARY
-            echo "Audit command failed to produce a report (exit code: $AUDIT_EXIT)" >> $GITHUB_STEP_SUMMARY
-            exit 0  # Don't fail here, handle in later step
-          fi
-          
-          # Parse results
-          CRITICAL=$(cat audit-report.json | jq '.summary.critical // 0')
-          RISK_LEVEL=$(cat audit-report.json | jq -r '.summary.riskLevel // "UNKNOWN"')
-          
-          echo "audit_failed=false" >> $GITHUB_OUTPUT
-          echo "critical=$CRITICAL" >> $GITHUB_OUTPUT
-          echo "risk_level=$RISK_LEVEL" >> $GITHUB_OUTPUT
-          
-          # Output summary
-          echo "### 🔒 DECA Security Audit Results" >> $GITHUB_STEP_SUMMARY
-          echo "" >> $GITHUB_STEP_SUMMARY
-          echo "| Metric | Value |" >> $GITHUB_STEP_SUMMARY
-          echo "|--------|-------|" >> $GITHUB_STEP_SUMMARY
-          echo "| Critical | $CRITICAL |" >> $GITHUB_STEP_SUMMARY
-          echo "| Risk Level | $RISK_LEVEL |" >> $GITHUB_STEP_SUMMARY
+```bash
+deca end
 ```
 
-Example of updated conditional steps:
+**What happens:**
+- Final reconcile (strict mode)
+- Logs session to DEV_LOG.yaml
+- Clears session state
 
-```yaml
-      - name: Fail on audit error
-        if: steps.audit.outputs.audit_failed == 'true'
-        run: |
-          echo "❌ Security audit failed to complete"
-          exit 1
-          
-      - name: Fail on critical vulnerabilities
-        if: steps.audit.outputs.audit_failed != 'true' && steps.audit.outputs.critical > 0
-        run: |
-          echo "❌ Found ${{ steps.audit.outputs.critical }} critical vulnerability(s)"
-          echo "Risk Level: ${{ steps.audit.outputs.risk_level }}"
-          exit 1
-          
-      - name: Security check passed
-        if: steps.audit.outputs.audit_failed != 'true' && steps.audit.outputs.critical == 0
-        run: |
-          echo "✅ No critical vulnerabilities found"
-          echo "Risk Level: ${{ steps.audit.outputs.risk_level }}"
+---
+
+## Command Reference
+
+### When Do I Use Each Command?
+
+| Frequency | Command | Purpose |
+|-----------|---------|---------|
+| **Daily** | &#96;deca start&#96; | Begin work session |
+| **Daily** | &#96;deca end&#96; | Close work session |
+| **Auto** | &#96;deca reconcile&#96; | Verify claims match code (runs on commit) |
+| **Weekly** | &#96;deca audit&#96; | Security & quality scan |
+| **Once** | &#96;deca init&#96; | Set up DECA in a project |
+| **Once** | &#96;deca hooks&#96; | Install git hooks |
+| **Rarely** | &#96;deca install&#96; | Regenerate baseline |
+
+### Commands by Category
+
+#### Setup (One-time)
+```bash
+deca init                    # Initialize DECA in project
+deca init --taskmaster      # Enable Taskmaster integration
+deca hooks                   # Install git hooks (auto-reconcile)
+deca tools --install         # Install analysis tools
 ```
 
-## PROJECT SCOPE
+#### Daily Workflow
+```bash
+deca start                   # Start session (auto-closes previous)
+deca end                     # End session
+deca status                  # Quick health check
+```
 
-### Installation Scenarios
+#### Verification (Usually Automatic)
+```bash
+deca reconcile               # Check manifests match code
+deca reconcile --strict      # Strict mode (orphans = errors)
+deca audit                   # Security & quality scan
+deca audit cleanup           # Remove old audit reports
+```
 
-DECA supports three installation scenarios depending on your project's state:
+#### Database Changes
+```bash
+deca impact users.email      # Impact analysis for field change
+deca impact users.*          # All fields in table
+deca impact --report         # Full database report
+```
 
-### Scenario 1: New Project (DECA from Day One)
+#### Sandbox Mode (Optional)
+```bash
+deca start --sandbox         # Work in isolated branch
+deca review                  # See sandbox changes
+deca merge                   # Apply sandbox to main
+deca discard                # Throw away sandbox
+```
 
-**Best for:** Starting fresh with DECA protocol from the first line of code.
+#### Project Templates
+```bash
+deca new my-app              # Create new project
+deca new my-app --template react
+deca new my-app --template express
+```
 
-### Scenario 2: Ongoing Project (Adding DECA to Existing Code)
+---
 
-**Best for:** Projects with existing code that need DECA verification.
+## Automation Matrix
 
-### Scenario 3: Previously DECA'd Project (Updating/Regenerating)
+| Task | Manual? | Auto? | How |
+|------|---------|-------|-----|
+| Start session | ✅ &#96;deca start&#96; | — | — |
+| Reconcile | Optional | ✅ | Git pre-commit hook |
+| Update CONTEXT.yaml | ✅ You/AI | — | — |
+| Audit | ✅ &#96;deca audit&#96; | ✅ | CI/CD workflow |
+| End session | ✅ &#96;deca end&#96; | — | — |
+| Baseline refresh | ✅ &#96;deca install&#96; | ✅ | Weekly cron (optional) |
 
-**Best for:** Projects with outdated DECA files or upgrading DECA version.
+---
 
-### Best Practice: When to Install DECA
+## Teaching DECA to AI Agents
 
-**Recommended timeline:**
+Copy this to your AI assistant at session start:
 
-1.  **Initialize project** → Create basic structure + first commit
-2.  **Install DECA** → Generates manifests from real code
-3.  **Commit DECA files** → Baseline + manifests in version control
-4.  **Start AI development** → AI follows DECA protocol
+```
+We're using DECA (Double-Entry Coding Architecture).
 
-### Key principle: Install DECA when you have at least one source file, so the baseline and manifests reflect actual code.
+REQUIRED ACTIONS:
+1. Before changes: Read CONTEXT.yaml in the affected directory
+2. New imports: Add to dependencies.internal in CONTEXT.yaml  
+3. New exports: Add to exports in CONTEXT.yaml
+4. Database changes: Run &#96;deca impact <table.field>&#96; first
 
-## DECA True Value Proposition
+Session ID: [paste]
+Goal: [describe]
+```
 
-DECA (Double-Entry Coding Architecture) is inspired by double-entry bookkeeping in accounting. The core idea: **Every code claim should be verifiable against the actual code.**
+---
 
-When you say a file "imports X and exports Y" - DECA can verify that's actually true.
+## Quick Troubleshooting
 
-### How It Works (The Real Mechanics)
+| Problem | Fix |
+|---------|-----|
+| "Baseline is old" | &#96;deca install&#96; |
+| "Orphaned file" | Add to CONTEXT.yaml or delete |
+| "Missing import" | Add to dependencies in CONTEXT.yaml |
+| "Undeclared export" | Add to exports in CONTEXT.yaml |
+| "Reconcile failed" | Fix manifest, then retry |
 
-```text
-┌─────────────────────────────────────────────────────────────┐
-│                    YOUR CODEBASE                            │
-├─────────────────────────────┤
-│  src/                                                       │
-│  ├── auth/                                                  │
-│  │   ├── CONTEXT.yaml  ← "Manifest" (your claims)          │
-│  │   ├── DEV_LOG.yaml   ← Development journal          │
-│  │   ├── login.ts      ← Actual code                       │
-│  ├── api/                                                   │
-│  │   ├── CONTEXT.yaml                                       │
-│  │   ├── DEV_LOG.yaml   ← Development journal          │
-│  │   ├── routes.ts                                          │
-│  └── ...                                                    │
-│                                                             │
-│  DECA_BASELINE.json  ← Signed snapshot of all claims        │
-└─────────────────────────────┘
+---
+
+## The Two Rules
+
+1. **Start with &#96;deca start&#96;** — Creates session, checks state
+2. **Claims match code** — CONTEXT.yaml reflects reality
+
+Everything else is automated or optional.
+
+## Recipe Configuration Validation
+
+When processing recipe configurations, always validate that the `recipe` is a non-null object and that `recipe.commands` exists and is an array (or coerce a single string to an array if supported) before assigning it. Otherwise, log/warn and skip or throw a clear error.
+
+When validating recipe commands, filter out empty (or whitespace-only) strings by trimming and requiring `cmd.trim().length > 0`. If non-empty strings were removed, log a warning. If after filtering commands is empty, skip the recipe with the existing "no valid commands" warning.
+
+When validating recipe commands, filter out empty (or whitespace-only) strings by trimming and requiring that `cmd.trim().length > 0`. If non-empty strings were removed, log a warning. If after filtering, the commands array is empty, skip the recipe with the "no valid commands" warning.
+
+When processing recipe configurations, if a type conversion error occurs, specifically when casting `RecipeConfig` to `Record<string, unknown>`, use a double assertion: `recipe as unknown as Record<string, unknown>`. This is necessary because TypeScript's type system doesn't allow direct casting between these types when `RecipeConfig` has specific properties but lacks an index signature. The double assertion first "erases" the type to `unknown`, then safely casts to the target type.

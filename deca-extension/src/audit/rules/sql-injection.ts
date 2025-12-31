@@ -38,8 +38,9 @@ export const sqlInjectionRules: AuditRule[] = [
     exclude: TEST_FILE_EXCLUSIONS,
     patterns: [
       {
-        // SELECT/INSERT/UPDATE/DELETE + string concatenation
-        pattern: /(?:SELECT|INSERT|UPDATE|DELETE|FROM|WHERE|AND|OR)\s*['"`]\s*\+\s*\w+/gi,
+        // String containing SQL keywords followed by concatenation
+        // Matches: "SELECT * FROM users WHERE id = " + userId
+        pattern: /['"`][^'"`]*(?:SELECT|INSERT|UPDATE|DELETE|FROM|WHERE|AND|OR)[^'"`]*['"`]\s*\+\s*\w+/gi,
         message: 'SQL query uses string concatenation with variable',
         fix: {
           description: 'Use parameterized queries instead of string concatenation',
@@ -52,12 +53,21 @@ db.execute(query, [userId]);`
         }
       },
       {
-        // Variable + SQL keyword
-        pattern: /\w+\s*\+\s*['"`]\s*(?:SELECT|INSERT|UPDATE|DELETE|FROM|WHERE|AND|OR)/gi,
+        // Variable + string containing SQL keyword
+        pattern: /\w+\s*\+\s*['"`][^'"`]*(?:SELECT|INSERT|UPDATE|DELETE|FROM|WHERE|AND|OR)/gi,
         message: 'Variable concatenated with SQL query string',
         fix: {
           description: 'Use parameterized queries',
           suggestion: 'Use prepared statements or parameterized queries'
+        }
+      },
+      {
+        // Common pattern: db.query/execute with concatenation
+        pattern: /\.(?:query|execute)\s*\(\s*['"`][^'"`]*(?:SELECT|INSERT|UPDATE|DELETE|FROM|WHERE|AND|OR)[^'"`]*['"`]\s*\+/gi,
+        message: 'Database query with string concatenation',
+        fix: {
+          description: 'Use parameterized queries',
+          suggestion: 'Use prepared statements with placeholders'
         }
       }
     ]

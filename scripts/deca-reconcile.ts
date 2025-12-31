@@ -455,13 +455,19 @@ function reconcileModule(modulePath: string, srcDir: string): ReconciliationResu
   return result;
 }
 
+const IGNORED_DIRS = new Set(['node_modules']);
+
+function shouldScanDirectory(name: string): boolean {
+  return !name.startsWith('.') && !IGNORED_DIRS.has(name);
+}
+
 /**
  * Find all modules with CONTEXT.yaml
  */
 function findAllModules(srcDir: string): string[] {
   const modules: string[] = [];
   
-  function scanDir(dir: string, relativePath = '') {
+  function scanDir(dir: string, relativePath = ''): void {
     if (!fs.existsSync(dir)) return;
     
     const items = fs.readdirSync(dir);
@@ -472,10 +478,12 @@ function findAllModules(srcDir: string): string[] {
     }
     
     for (const item of items) {
+      if (!shouldScanDirectory(item)) continue;
+      
       const fullPath = path.join(dir, item);
       const stat = fs.statSync(fullPath);
       
-      if (stat.isDirectory() && !item.startsWith('.') && item !== 'node_modules') {
+      if (stat.isDirectory()) {
         scanDir(fullPath, relativePath ? `${relativePath}/${item}` : item);
       }
     }

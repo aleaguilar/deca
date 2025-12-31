@@ -1,16 +1,38 @@
 {
-  "name": "deca",
+  "name": "@deca-dev/cli",
   "displayName": "DECA - Double-Entry Coding Architecture",
-  "description": "Zero-trust AI verification for codebases using accounting-based principles",
-  "version": "0.7.0",
+  "description": "Zero-trust AI verification for codebases using accounting-based principles. Like double-entry bookkeeping for code.",
+  "version": "0.8.0",
+  "author": {
+    "name": "DECA Dev",
+    "url": "https://github.com/aleaguilar"
+  },
+  "license": "MIT",
   "repository": {
     "type": "git",
     "url": "https://github.com/aleaguilar/accounting-based-coding"
   },
+  "homepage": "https://github.com/aleaguilar/accounting-based-coding#readme",
+  "bugs": {
+    "url": "https://github.com/aleaguilar/accounting-based-coding/issues"
+  },
   "publisher": "deca-dev",
   "bin": {
-    "deca": "./dist/cli.js"
+    "deca": "./dist/cli/index.js"
   },
+  "files": [
+    "dist/**/*.js",
+    "dist/**/*.d.ts",
+    "!dist/__tests__/**",
+    "!dist/**/*.test.js",
+    "!dist/**/*.test.d.ts",
+    "!dist/**/*.spec.js",
+    "!dist/**/*.spec.d.ts",
+    "templates/**",
+    "scripts/postinstall.js",
+    "LICENSE",
+    "README.md"
+  ],
   "engines": {
     "vscode": "^1.85.0",
     "node": ">=18.0.0"
@@ -24,7 +46,16 @@
     "verification",
     "architecture",
     "cursor",
-    "copilot"
+    "copilot",
+    "deca",
+    "double-entry",
+    "code-quality",
+    "security",
+    "audit",
+    "manifest",
+    "dependency-tracking",
+    "ai-safety",
+    "llm"
   ],
   "activationEvents": [
     "onStartupFinished"
@@ -85,6 +116,7 @@
     ]
   },
   "scripts": {
+    "postinstall": "node scripts/postinstall.js || true",
     "vscode:prepublish": "npm run compile",
     "compile": "tsc -p ./",
     "watch": "tsc -watch -p ./",
@@ -92,14 +124,14 @@
     "test:coverage": "jest --coverage",
     "test:watch": "jest --watch",
     "package": "vsce package --allow-missing-repository",
-    "cli": "ts-node src/cli.ts",
-    "cli:build": "tsc -p ./ && chmod +x dist/cli.js",
-    "deca": "ts-node src/cli.ts",
-    "deca:init": "ts-node src/cli.ts init",
-    "deca:status": "ts-node src/cli.ts status",
-    "deca:reconcile": "ts-node src/cli.ts reconcile",
-    "deca:start": "ts-node src/cli.ts start",
-    "deca:end": "ts-node src/cli.ts end"
+    "cli": "ts-node src/cli/index.ts",
+    "cli:build": "tsc -p ./ && chmod +x dist/cli/index.js",
+    "deca": "ts-node src/cli/index.ts",
+    "deca:init": "ts-node src/cli/index.ts init",
+    "deca:status": "ts-node src/cli/index.ts status",
+    "deca:reconcile": "ts-node src/cli/index.ts reconcile",
+    "deca:start": "ts-node src/cli/index.ts start",
+    "deca:end": "ts-node src/cli/index.ts end"
   },
   "devDependencies": {
     "@types/jest": "^29.5.11",

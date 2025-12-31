@@ -1,0 +1,16 @@
+# DECA Module Manifest
+# Engine - Core verification engine modules (Refactored v0.7.1)
+
+module:
+  name: engine
+  path: src/engine
+  type: core
+  description: Domain modules extracted from DecaEngine for better organization
+
+notes:
+  refactored: "2025-01-01"
+  approach: "Incremental extraction with delegation pattern"
+  structure:
+    - index.ts: Facade re-exporting DecaEngine + domain modules
+    - config.ts: Configuration loading, merging, glob matching
+    - imports.ts: Import resolution, dependency graph building

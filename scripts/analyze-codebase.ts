@@ -77,7 +77,7 @@ async function analyze(): Promise<AnalysisReport> {
   try {
     const circularJson = runCommand('npx madge --circular --json src/ 2>/dev/null', true);
     if (circularJson) {
-      report.circular = JSON.parse(circularJson);
+      report.circular = safeJsonParse<string[][]>(circularJson, [], 'madge');
       report.summary.circularDeps = report.circular.length;
     }
     console.log(`   Found ${report.summary.circularDeps} circular dependencies`);
@@ -109,7 +109,7 @@ async function analyze(): Promise<AnalysisReport> {
   try {
     const knipJson = runCommand('npx knip --reporter json 2>/dev/null', true);
     if (knipJson) {
-      const knip = JSON.parse(knipJson);
+      const knip = safeJsonParse<{ files?: string[]; exports?: string[] }>(knipJson, {}, 'knip');
       report.unused.files = knip.files || [];
       report.unused.exports = knip.exports || [];
       report.summary.unusedFiles = report.unused.files.length;
