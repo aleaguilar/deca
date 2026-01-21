@@ -112,6 +112,43 @@ function parseFileImports(filePath: string, srcDir: string): { internal: Set<str
   return result;
 }
 
+/**
+ * Parse raw import specifiers from a file (legacy manifests)
+ */
+function parseFileImportSpecifiers(filePath: string): { internal: Set<string>; external: Set<string> } {
+  const result = { internal: new Set<string>(), external: new Set<string>() };
+  
+  if (!fs.existsSync(filePath)) return result;
+  
+  const content = fs.readFileSync(filePath, 'utf-8');
+  const importRegex = /import\s+(?:{[^}]+}|\*\s+as\s+\w+|\w+)\s+from\s+['"]([^'"]+)['"]/g;
+  const requireRegex = /require\s*\(\s*['"]([^'"]+)['"]\s*\)/g;
+  
+  let match;
+  
+  function recordSpecifier(importPath: string) {
+    if (importPath.startsWith('.') || importPath.startsWith('@/') || importPath.startsWith('~/')) {
+      result.internal.add(importPath);
+      return;
+    }
+    
+    const pkgName = importPath.startsWith('@') 
+      ? importPath.split('/').slice(0, 2).join('/')
+      : importPath.split('/')[0];
+    result.external.add(pkgName);
+  }
+  
+  while ((match = importRegex.exec(content)) !== null) {
+    recordSpecifier(match[1]);
+  }
+  
+  while ((match = requireRegex.exec(content)) !== null) {
+    recordSpecifier(match[1]);
+  }
+  
+  return result;
+}
+
 function categorizeImport(
   importPath: string, 
   filePath: string, 
@@ -205,6 +242,16 @@ function extractConsumedRoutes(content: string): Set<string> {
   }
   
   return routes;
+}
+
+function normalizeLegacyFilePath(filePath: string): string {
+  const normalized = filePath.replace(/\\/g, '/');
+  return normalized.startsWith('src/') ? normalized.slice(4) : normalized;
+}
+
+function toLegacyFilePath(filePath: string): string {
+  const normalized = filePath.replace(/\\/g, '/');
+  return normalized.startsWith('src/') ? normalized : `src/${normalized}`;
 }
 
 /**
@@ -315,6 +362,46 @@ function getActualFiles(modulePath: string, srcDir: string): Set<string> {
   return files;
 }
 
+function buildLegacyManifestState(
+  modules: Array<{ path?: string; dependencies?: { internal?: string[]; external?: string[] } }>,
+  srcDir: string,
+  modulePath: string
+): { internal: Set<string>; external: Set<string>; files: Set<string> } {
+  const internal = new Set<string>();
+  const external = new Set<string>();
+  const files = new Set<string>();
+  
+  for (const moduleEntry of modules) {
+    if (!moduleEntry?.path) continue;
+    const relPath = normalizeLegacyFilePath(moduleEntry.path);
+    if (relPath) {
+      files.add(relPath);
+    }
+    
+    const deps = moduleEntry.dependencies || {};
+    const internalDeps = Array.isArray(deps.internal) ? deps.internal : [];
+    const externalDeps = Array.isArray(deps.external) ? deps.external : [];
+    const filePath = relPath ? path.join(srcDir, relPath) : '';
+    
+    for (const dep of internalDeps) {
+      categorizeImport(dep, filePath, srcDir, { internal, external });
+    }
+    
+    for (const dep of externalDeps) {
+      categorizeImport(dep, filePath, srcDir, { internal, external });
+    }
+  }
+  
+  const modulePrefix = modulePath ? `${modulePath}/` : '';
+  for (const dep of Array.from(internal)) {
+    if (dep === modulePath || (modulePrefix && dep.startsWith(modulePrefix))) {
+      internal.delete(dep);
+    }
+  }
+  
+  return { internal, external, files };
+}
+
 /**
  * Load and parse a CONTEXT.yaml manifest
  */
@@ -363,26 +450,42 @@ function reconcileModule(modulePath: string, srcDir: string): ReconciliationResu
   const actualFiles = getActualFiles(modulePath, srcDir);
   const actualRoutes = getActualRoutes(modulePath, srcDir);
   
-  // Get manifest state (handle missing/empty arrays)
-  const manifestInternalRaw = manifest.dependencies?.internal || [];
-  const manifestExternalRaw = manifest.dependencies?.external || [];
+  const legacyModules = Array.isArray((manifest as any).modules) ? (manifest as any).modules : null;
+  const useLegacyManifest = Boolean(legacyModules && (!manifest.dependencies || !manifest.files));
   
-  // Handle YAML parsing quirk: empty array might be parsed as string "[]"
-  const manifestInternal = new Set(
-    Array.isArray(manifestInternalRaw) ? manifestInternalRaw : []
-  );
-  const manifestExternal = new Set(
-    Array.isArray(manifestExternalRaw) ? manifestExternalRaw : []
-  );
-  const manifestFiles = new Set(
-    (manifest.files || []).map(f => typeof f === 'object' ? f.path : f)
-  );
+  let manifestInternal = new Set<string>();
+  let manifestExternal = new Set<string>();
+  let manifestFiles = new Set<string>();
+  let manifestRoutes = new Set<string>();
   
-  // Get manifest routes
-  const manifestRoutesRaw = manifest.routes?.consumes || [];
-  const manifestRoutes = new Set(
-    Array.isArray(manifestRoutesRaw) ? manifestRoutesRaw : []
-  );
+  if (useLegacyManifest) {
+    const legacyState = buildLegacyManifestState(legacyModules, srcDir, modulePath);
+    manifestInternal = legacyState.internal;
+    manifestExternal = legacyState.external;
+    manifestFiles = legacyState.files;
+    manifestRoutes = new Set();
+  } else {
+    // Get manifest state (handle missing/empty arrays)
+    const manifestInternalRaw = manifest.dependencies?.internal || [];
+    const manifestExternalRaw = manifest.dependencies?.external || [];
+    
+    // Handle YAML parsing quirk: empty array might be parsed as string "[]"
+    manifestInternal = new Set(
+      Array.isArray(manifestInternalRaw) ? manifestInternalRaw : []
+    );
+    manifestExternal = new Set(
+      Array.isArray(manifestExternalRaw) ? manifestExternalRaw : []
+    );
+    manifestFiles = new Set(
+      (manifest.files || []).map(f => typeof f === 'object' ? f.path : f)
+    );
+    
+    // Get manifest routes
+    const manifestRoutesRaw = manifest.routes?.consumes || [];
+    manifestRoutes = new Set(
+      Array.isArray(manifestRoutesRaw) ? manifestRoutesRaw : []
+    );
+  }
   
   // RECONCILIATION: Compare ledger vs cash
   
@@ -497,23 +600,43 @@ function findAllModules(srcDir: string): string[] {
  * Generate fix for a module (update manifest to match code)
  */
 function generateFix(result: ReconciliationResult, srcDir: string): string {
-  const manifestPath = result.manifestPath;
+  const { manifestPath } = result;
   const manifest = loadManifest(manifestPath);
   
   if (!manifest) return '';
   
+  const legacyModules = Array.isArray((manifest as any).modules) ? (manifest as any).modules : null;
+  const useLegacyManifest = Boolean(legacyModules && (!manifest.dependencies || !manifest.files));
+  
+  if (useLegacyManifest) {
+    return generateLegacyFix(result, srcDir, manifest);
+  }
+  
   // Update internal dependencies
-  const newInternal = new Set(manifest.dependencies?.internal || []);
+  if (!manifest.dependencies) {
+    manifest.dependencies = { internal: [], external: [] };
+  }
+  if (!manifest.dependencies.internal) {
+    manifest.dependencies.internal = [];
+  }
+  if (!manifest.dependencies.external) {
+    manifest.dependencies.external = [];
+  }
+  
+  const newInternal = new Set(manifest.dependencies.internal || []);
   result.discrepancies.phantom_internal.forEach(d => newInternal.delete(d));
   result.discrepancies.unrecorded_internal.forEach(d => newInternal.add(d));
   
   // Update external dependencies
-  const newExternal = new Set(manifest.dependencies?.external || []);
+  const newExternal = new Set(manifest.dependencies.external || []);
   result.discrepancies.phantom_external.forEach(d => newExternal.delete(d));
   result.discrepancies.unrecorded_external.forEach(d => newExternal.add(d));
   
   // Update files
-  const newFiles = (manifest.files || []).filter(f => 
+  const normalizedFiles = (manifest.files || []).map(f => 
+    typeof f === 'string' ? { path: f, exports: [] } : f
+  );
+  const newFiles = normalizedFiles.filter(f => 
     !result.discrepancies.missing_files.includes(f.path)
   );
   
@@ -526,6 +649,12 @@ function generateFix(result: ReconciliationResult, srcDir: string): string {
   if (!manifest.routes) {
     manifest.routes = { consumes: [], provides: [] };
   }
+  if (!manifest.routes.consumes) {
+    manifest.routes.consumes = [];
+  }
+  if (!manifest.routes.provides) {
+    manifest.routes.provides = [];
+  }
   const newRoutes = new Set(manifest.routes.consumes || []);
   result.discrepancies.phantom_routes.forEach(r => newRoutes.delete(r));
   result.discrepancies.unrecorded_routes.forEach(r => newRoutes.add(r));
@@ -534,7 +663,59 @@ function generateFix(result: ReconciliationResult, srcDir: string): string {
   manifest.dependencies.external = Array.from(newExternal).sort();
   manifest.files = newFiles.sort((a, b) => a.path.localeCompare(b.path));
   manifest.routes.consumes = Array.from(newRoutes).sort();
+  
+  if (!manifest.meta) {
+    manifest.meta = { module: result.module, hash: '' };
+  } else if (!manifest.meta.module) {
+    manifest.meta.module = result.module;
+  }
   manifest.meta.hash = generateHash(JSON.stringify(manifest));
+  
+  return yaml.stringify(manifest);
+}
+
+function generateLegacyFix(result: ReconciliationResult, srcDir: string, manifest: any): string {
+  const modulePath = result.module;
+  const actualFiles = Array.from(getActualFiles(modulePath, srcDir));
+  const moduleEntries = Array.isArray(manifest.modules) ? manifest.modules : [];
+  const moduleEntryMap = new Map<string, any>();
+  
+  for (const entry of moduleEntries) {
+    if (!entry?.path) continue;
+    moduleEntryMap.set(normalizeLegacyFilePath(entry.path), entry);
+  }
+  
+  const updatedModules: any[] = [];
+  
+  for (const file of actualFiles) {
+    const fullPath = path.join(srcDir, file);
+    const imports = parseFileImportSpecifiers(fullPath);
+    const dependencies = {
+      internal: Array.from(imports.internal).sort(),
+      external: Array.from(imports.external).sort()
+    };
+    
+    const existing = moduleEntryMap.get(file);
+    if (existing) {
+      updatedModules.push({
+        ...existing,
+        path: existing.path || toLegacyFilePath(file),
+        dependencies
+      });
+    } else {
+      updatedModules.push({
+        path: toLegacyFilePath(file),
+        type: 'module',
+        dependencies
+      });
+    }
+  }
+  
+  manifest.modules = updatedModules.sort((a, b) => {
+    const left = a.path || '';
+    const right = b.path || '';
+    return left.localeCompare(right);
+  });
   
   return yaml.stringify(manifest);
 }
@@ -543,8 +724,8 @@ function generateHash(content: string): string {
   let hash = 0;
   for (let i = 0; i < content.length; i++) {
     const char = content.charCodeAt(i);
-    hash = ((hash << 5) - hash) + char;
-    hash = hash & hash;
+    hash = (hash << 5) - hash + char;
+    hash |= 0;
   }
   return Math.abs(hash).toString(16).padStart(16, '0');
 }

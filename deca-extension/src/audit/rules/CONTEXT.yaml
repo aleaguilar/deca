@@ -1,125 +1,129 @@
-# DECA Context Manifest (v0.5.3 Enhanced)
-# Generated: 2025-12-31T03:25:30.045Z
-# Scope: directory
-# Coverage: 7 files in src/audit/rules/
-#
-# Each file declares:
-#   - exports: what it provides (functions, components, hooks, types)
-#   - dependencies: what it uses (imports)
-#   - endpoints: API routes it defines
-#   - database: tables/RPCs it accesses
-#   - env_vars: environment variables it uses
-#   - external_apis: third-party APIs it calls
-
 directory:
   path: src/audit/rules/
   type: directory
   scope: directory
-
 modules:
-  - path: "src/audit/rules/database-security.ts"
+  - path: src/audit/rules/database-security.ts
     type: module
     exports:
-      constants: ["databaseSecurityRules"]
+      constants:
+        - databaseSecurityRules
     dependencies:
-      internal: 
-        - "../types"
-      external: []
+      internal:
+        - ../types
+      external:
+        - "@prisma/client"
     env_vars:
-      - { name: "DB_PASSWORD", required: true }
-      - { name: "DATABASE_URL", required: true }
-      - { name: "DB_USER", required: true }
-      - { name: "DB_HOST", required: true }
-      - { name: "DB_PORT", required: true }
-      - { name: "DB_NAME", required: true }
-      - { name: "NODE_ENV", required: true }
-
-  - path: "src/audit/rules/index.ts"
+      - name: DB_PASSWORD
+        required: true
+      - name: DATABASE_URL
+        required: true
+      - name: DB_USER
+        required: true
+      - name: DB_HOST
+        required: true
+      - name: DB_PORT
+        required: true
+      - name: DB_NAME
+        required: true
+      - name: NODE_ENV
+        required: true
+  - path: src/audit/rules/index.ts
     type: module
     exports:
       functions:
-        - name: "getRuleById"
-        - name: "getRulesByName"
-      constants: ["allRules", "rulesByCategory"]
+        - name: getRuleById
+        - name: getRulesByName
+      constants:
+        - allRules
+        - rulesByCategory
     dependencies:
-      internal: 
-        - "../types"
-        - "./database-security"
-        - "./modularization"
-        - "./owasp-patterns"
-        - "./security-enhanced"
-        - "./security-headers"
-        - "./sql-injection"
+      internal:
+        - ../types
+        - ./database-security
+        - ./modularization
+        - ./owasp-patterns
+        - ./security-enhanced
+        - ./security-headers
+        - ./sql-injection
       external: []
-
-  - path: "src/audit/rules/modularization.ts"
+  - path: src/audit/rules/modularization.ts
     type: module
     exports:
-      constants: ["modularizationRules"]
+      constants:
+        - modularizationRules
     dependencies:
-      internal: 
-        - "../../constants"
-        - "../types"
+      internal:
+        - ../../constants
+        - ../types
       external: []
-
-  - path: "src/audit/rules/owasp-patterns.ts"
+  - path: src/audit/rules/owasp-patterns.ts
     type: module
     exports:
-      constants: ["owaspRules"]
+      constants:
+        - owaspRules
     dependencies:
-      internal: 
-        - "../types"
-      external: []
+      internal:
+        - ../types
+      external:
+        - dompurify
     env_vars:
-      - { name: "API_KEY", required: true }
-      - { name: "NODE_ENV", required: true }
-
-  - path: "src/audit/rules/security-enhanced.ts"
+      - name: API_KEY
+        required: true
+      - name: NODE_ENV
+        required: true
+  - path: src/audit/rules/security-enhanced.ts
     type: module
     exports:
-      constants: ["enhancedSecurityRules"]
+      constants:
+        - enhancedSecurityRules
     dependencies:
-      internal: 
-        - "../types"
-      external: []
+      internal:
+        - ../types
+      external:
+        - crypto
     env_vars:
-      - { name: "API_KEY", required: true }
-      - { name: "DB_PASSWORD", required: true }
-
-  - path: "src/audit/rules/security-headers.ts"
+      - name: API_KEY
+        required: true
+      - name: DB_PASSWORD
+        required: true
+  - path: src/audit/rules/security-headers.ts
     type: module
     exports:
-      constants: ["securityHeaderRules"]
+      constants:
+        - securityHeaderRules
     dependencies:
-      internal: 
-        - "../types"
-      external: []
+      internal:
+        - ../types
+      external:
+        - express-rate-limit
+        - helmet
     env_vars:
-      - { name: "ALLOWED_ORIGINS", required: true }
-      - { name: "NODE_ENV", required: true }
-
-  - path: "src/audit/rules/sql-injection.ts"
+      - name: ALLOWED_ORIGINS
+        required: true
+      - name: NODE_ENV
+        required: true
+  - path: src/audit/rules/sql-injection.ts
     type: module
     exports:
-      constants: ["sqlInjectionRules"]
+      constants:
+        - sqlInjectionRules
     dependencies:
-      internal: 
-        - "../types"
+      internal:
+        - ../types
       external: []
-
 permissions:
   allowed_to_modify:
-    - "src/audit/rules/database-security.ts"
-    - "src/audit/rules/index.ts"
-    - "src/audit/rules/modularization.ts"
-    - "src/audit/rules/owasp-patterns.ts"
-    - "src/audit/rules/security-enhanced.ts"
-    - "src/audit/rules/security-headers.ts"
-    - "src/audit/rules/sql-injection.ts"
+    - src/audit/rules/database-security.ts
+    - src/audit/rules/index.ts
+    - src/audit/rules/modularization.ts
+    - src/audit/rules/owasp-patterns.ts
+    - src/audit/rules/security-enhanced.ts
+    - src/audit/rules/security-headers.ts
+    - src/audit/rules/sql-injection.ts
   requires_approval:
-    - "new external imports"
-    - "new files in directory"
-
+    - new external imports
+    - new files in directory
 constraints:
   max_files: 20
   forbidden_imports: []

@@ -1,340 +1,330 @@
-# DECA Context Manifest (v0.5.3 Enhanced)
-# Generated: 2025-12-31T03:25:30.045Z
-# Scope: directory
-# Coverage: 16 files in src/cli/commands/
-#
-# Each file declares:
-#   - exports: what it provides (functions, components, hooks, types)
-#   - dependencies: what it uses (imports)
-#   - endpoints: API routes it defines
-#   - database: tables/RPCs it accesses
-#   - env_vars: environment variables it uses
-#   - external_apis: third-party APIs it calls
-
 directory:
   path: src/cli/commands/
   type: directory
   scope: directory
-
 modules:
-  - path: "src/cli/commands/audit.ts"
+  - path: src/cli/commands/audit.ts
     type: module
     exports:
       functions:
-        - name: "runAudit"
+        - name: runAudit
           async: true
-        - name: "runAuditRules"
+        - name: runAuditRules
           async: true
     dependencies:
-      internal: 
-        - "../../audit"
-        - "../../audit/AuditReport"
-        - "../utils"
-      external: 
-        - "path"
-
-  - path: "src/cli/commands/ci.ts"
+      internal:
+        - ../../audit
+        - ../utils
+      external:
+        - path
+  - path: src/cli/commands/ci.ts
     type: module
     exports:
       functions:
-        - name: "generateCIWorkflow"
-        - name: "runCI"
+        - name: generateCIWorkflow
+        - name: runCI
           async: true
     dependencies:
-      internal: 
-        - "../../DecaEngine"
-        - "../utils"
-      external: 
-        - "fs"
-        - "path"
-
-  - path: "src/cli/commands/hooks.ts"
-    type: module
-    exports:
-      functions:
-        - name: "installGitHooks"
-        - name: "runHooks"
-          async: true
-    dependencies:
-      internal: 
-        - "../utils"
-      external: 
-        - "fs"
-        - "path"
-
-  - path: "src/cli/commands/impact.ts"
-    type: module
-    exports:
-      functions:
-        - name: "runWorkflowCommand"
-          async: true
-        - name: "runFieldImpact"
-          async: true
-        - name: "runImpact"
-          async: true
-    dependencies:
-      internal: 
-        - "../utils"
-      external: 
-        - "child_process"
-        - "fs"
-        - "path"
-
-  - path: "src/cli/commands/index.ts"
+      internal:
+        - ../../DecaEngine
+        - ../../engine/ledger
+        - ../io/work-item-store
+        - ../utils
+      external:
+        - fs
+        - path
+  - path: src/cli/commands/framework.ts
     type: module
     dependencies:
-      internal: 
-        - "./audit"
-        - "./ci"
-        - "./hooks"
-        - "./impact"
-        - "./init"
-        - "./install"
-        - "./log"
-        - "./new"
-        - "./recipe"
-        - "./session"
-        - "./status"
-        - "./task"
-        - "./tools"
-        - "./uninstall"
-        - "./update"
+      internal:
+        - ../../engine/ledger
+        - ../io/work-item-store
+        - ../utils
       external: []
-
-  - path: "src/cli/commands/init.ts"
+  - path: src/cli/commands/hooks.ts
     type: module
     exports:
       functions:
-        - name: "runInit"
+        - name: installGitHooks
+        - name: runHooks
           async: true
     dependencies:
-      internal: 
-        - "../../DecaEngine"
-        - "../io/config"
-        - "../utils"
-        - "./ci"
-        - "./hooks"
-      external: 
-        - "child_process"
-        - "fs"
-        - "path"
-
-  - path: "src/cli/commands/install.ts"
+      internal:
+        - ../utils
+      external:
+        - fs
+        - path
+  - path: src/cli/commands/impact.ts
     type: module
     exports:
       functions:
-        - name: "runInstall"
+        - name: runWorkflowCommand
           async: true
-        - name: "runUpdate"
+        - name: runFieldImpact
+          async: true
+        - name: runImpact
           async: true
     dependencies:
-      internal: 
-        - "../../DecaEngine"
-        - "../utils"
+      internal:
+        - ../utils
+      external:
+        - child_process
+        - fs
+        - path
+  - path: src/cli/commands/index.ts
+    type: module
+    dependencies:
+      internal: []
       external: []
-
-  - path: "src/cli/commands/log.ts"
+  - path: src/cli/commands/init.ts
     type: module
     exports:
       functions:
-        - name: "runLogShow"
-          async: true
-        - name: "runLogInit"
-          async: true
-        - name: "runLogDecision"
-          async: true
-        - name: "runLogDebt"
-          async: true
-        - name: "runLogFill"
-          async: true
-        - name: "runLogCommand"
+        - name: runInit
           async: true
     dependencies:
-      internal: 
-        - "../../DevLog"
-        - "../../types"
-        - "../../utils/git"
-        - "../io/session-store"
-        - "../utils"
-      external: 
-        - "fs"
-        - "path"
-
-  - path: "src/cli/commands/new.ts"
+      internal:
+        - ../../DecaEngine
+        - ../io/config
+        - ../utils
+        - ./ci
+        - ./hooks
+      external:
+        - child_process
+        - fs
+        - path
+  - path: src/cli/commands/install.ts
     type: module
     exports:
       functions:
-        - name: "runNew"
+        - name: runInstall
+          async: true
+        - name: runUpdate
           async: true
     dependencies:
-      internal: 
-        - "../../DecaEngine"
-        - "../utils"
-      external: 
-        - "child_process"
-        - "fs"
-        - "path"
+      internal:
+        - ../../DecaEngine
+        - ../utils
+      external: []
+  - path: src/cli/commands/ledger.ts
+    type: module
+    dependencies:
+      internal:
+        - ../../engine/ledger
+        - ../io/session-store
+        - ../io/work-item-store
+        - ../utils
+      external:
+        - path
+  - path: src/cli/commands/log.ts
+    type: module
+    exports:
+      functions:
+        - name: runLogShow
+          async: true
+        - name: runLogInit
+          async: true
+        - name: runLogDecision
+          async: true
+        - name: runLogDebt
+          async: true
+        - name: runLogFill
+          async: true
+        - name: runLogCommand
+          async: true
+    dependencies:
+      internal:
+        - ../../DevLog
+        - ../../types
+        - ../../utils/git
+        - ../io/session-store
+        - ../utils
+      external:
+        - fs
+        - path
+  - path: src/cli/commands/new.ts
+    type: module
+    exports:
+      functions:
+        - name: runNew
+          async: true
+    dependencies:
+      internal:
+        - ../../DecaEngine
+        - ../utils
+      external:
+        - child_process
+        - cors
+        - express
+        - express-rate-limit
+        - fs
+        - helmet
+        - path
     env_vars:
-      - { name: "PORT", required: true }
-      - { name: "ALLOWED_ORIGINS", required: true }
-
-  - path: "src/cli/commands/recipe.ts"
+      - name: PORT
+        required: true
+      - name: ALLOWED_ORIGINS
+        required: true
+  - path: src/cli/commands/recipe.ts
     type: module
     exports:
       functions:
-        - name: "runRecipe"
+        - name: runRecipe
           async: true
-        - name: "runRecipeCommand"
+        - name: runRecipeCommand
           async: true
     dependencies:
-      internal: 
-        - "../recipes"
-        - "../utils"
-        - "./audit"
-        - "./install"
-        - "./log"
-        - "./session"
-        - "./status"
-        - "./tools"
+      internal:
+        - ../recipes
+        - ../utils
+        - ./audit
+        - ./install
+        - ./log
+        - ./session
+        - ./status
+        - ./tools
       external: []
-
-  - path: "src/cli/commands/session.ts"
+  - path: src/cli/commands/session.ts
     type: module
     exports:
       functions:
-        - name: "runStart"
+        - name: runStart
           async: true
-        - name: "runEnd"
+        - name: runEnd
           async: true
-        - name: "runSandboxReview"
+        - name: runSandboxReview
           async: true
-        - name: "runSandboxMerge"
+        - name: runSandboxMerge
           async: true
-        - name: "runSandboxDiscard"
+        - name: runSandboxDiscard
           async: true
       types:
-        - { name: "StartOptions", kind: "interface" }
+        - name: StartOptions
+          kind: interface
     dependencies:
-      internal: 
-        - "../../DecaEngine"
-        - "../io/config"
-        - "../io/session-store"
-        - "../update-checker"
-        - "../utils"
-      external: 
-        - "fs"
-        - "path"
-
-  - path: "src/cli/commands/status.ts"
+      internal:
+        - ../../DecaEngine
+        - ../io/config
+        - ../io/session-store
+        - ../update-checker
+        - ../utils
+      external:
+        - fs
+        - path
+  - path: src/cli/commands/status.ts
     type: module
     exports:
       functions:
-        - name: "runReconcile"
+        - name: runReconcile
           async: true
-        - name: "runStatus"
+        - name: runStatus
           async: true
     dependencies:
-      internal: 
-        - "../../DecaEngine"
-        - "../help"
-        - "../utils"
-      external: 
-        - "fs"
-        - "path"
-
-  - path: "src/cli/commands/task.ts"
+      internal:
+        - ../../DecaEngine
+        - ../help
+        - ../utils
+      external:
+        - fs
+        - path
+  - path: src/cli/commands/system-map.ts
+    type: module
+    dependencies:
+      internal:
+        - ../../audit
+        - ../recipes
+        - ../utils
+      external:
+        - fs
+        - path
+  - path: src/cli/commands/task.ts
     type: module
     exports:
       functions:
-        - name: "getSessionTag"
-        - name: "runTaskAdd"
+        - name: getSessionTag
+        - name: runTaskAdd
           async: true
-        - name: "runTaskList"
+        - name: runTaskList
           async: true
-        - name: "runTaskNext"
+        - name: runTaskNext
           async: true
-        - name: "runTaskStatus"
+        - name: runTaskStatus
           async: true
-        - name: "runTaskCommand"
+        - name: runTaskCommand
           async: true
     dependencies:
-      internal: 
-        - "../io/config"
-        - "../io/session-store"
-        - "../utils"
-      external: 
-        - "child_process"
-
-  - path: "src/cli/commands/tools.ts"
+      internal:
+        - ../io/config
+        - ../io/session-store
+        - ../utils
+      external:
+        - child_process
+  - path: src/cli/commands/tools.ts
     type: module
     exports:
       functions:
-        - name: "runToolsCheck"
+        - name: runToolsCheck
           async: true
-        - name: "runFullAnalysis"
+        - name: runFullAnalysis
           async: true
-        - name: "runTaskmasterCheck"
+        - name: runTaskmasterCheck
           async: true
     dependencies:
-      internal: 
-        - "../../DecaEngine"
-        - "../io/taskmaster"
-        - "../utils"
-      external: 
-        - "child_process"
-
-  - path: "src/cli/commands/uninstall.ts"
+      internal:
+        - ../../DecaEngine
+        - ../io/taskmaster
+        - ../utils
+      external:
+        - child_process
+  - path: src/cli/commands/uninstall.ts
     type: module
     exports:
       functions:
-        - name: "runUninstall"
+        - name: runUninstall
           async: true
     dependencies:
-      internal: 
-        - "../../utils/errors"
-        - "../utils"
-      external: 
-        - "fs"
-        - "path"
-
-  - path: "src/cli/commands/update.ts"
+      internal:
+        - ../../utils/errors
+        - ../utils
+      external:
+        - fs
+        - path
+  - path: src/cli/commands/update.ts
     type: module
     exports:
       functions:
-        - name: "runUpdateCheck"
+        - name: runUpdateCheck
           async: true
-        - name: "runUpdateInstall"
+        - name: runUpdateInstall
           async: true
-        - name: "runUpdateCommand"
+        - name: runUpdateCommand
           async: true
     dependencies:
-      internal: 
-        - "../update-checker"
-        - "../utils"
+      internal:
+        - ../update-checker
+        - ../utils
       external: []
-
 permissions:
   allowed_to_modify:
-    - "src/cli/commands/audit.ts"
-    - "src/cli/commands/ci.ts"
-    - "src/cli/commands/hooks.ts"
-    - "src/cli/commands/impact.ts"
-    - "src/cli/commands/index.ts"
-    - "src/cli/commands/init.ts"
-    - "src/cli/commands/install.ts"
-    - "src/cli/commands/log.ts"
-    - "src/cli/commands/new.ts"
-    - "src/cli/commands/recipe.ts"
-    - "src/cli/commands/session.ts"
-    - "src/cli/commands/status.ts"
-    - "src/cli/commands/task.ts"
-    - "src/cli/commands/tools.ts"
-    - "src/cli/commands/uninstall.ts"
-    - "src/cli/commands/update.ts"
+    - src/cli/commands/audit.ts
+    - src/cli/commands/ci.ts
+    - src/cli/commands/hooks.ts
+    - src/cli/commands/impact.ts
+    - src/cli/commands/index.ts
+    - src/cli/commands/init.ts
+    - src/cli/commands/install.ts
+    - src/cli/commands/log.ts
+    - src/cli/commands/new.ts
+    - src/cli/commands/recipe.ts
+    - src/cli/commands/session.ts
+    - src/cli/commands/status.ts
+    - src/cli/commands/task.ts
+    - src/cli/commands/tools.ts
+    - src/cli/commands/uninstall.ts
+    - src/cli/commands/update.ts
   requires_approval:
-    - "new external imports"
-    - "new files in directory"
-
+    - new external imports
+    - new files in directory
 constraints:
   max_files: 20
   forbidden_imports: []

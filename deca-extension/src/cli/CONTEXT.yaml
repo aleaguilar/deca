@@ -1,19 +1,107 @@
-# DECA Module Manifest
-# CLI - Command Line Interface Module (Refactored)
-
-module:
-  name: cli
-  path: src/cli
-  type: cli
-  description: Modular command-line interface for DECA operations
-
-notes:
-  refactored: "2025-01-01"
-  from: "cli.ts (2377 lines)"
-  to: "cli/ directory (19 files)"
-  structure:
-    - index.ts: Main entry point and command registry
-    - utils.ts: Shared utilities (colors, logging)
-    - help.ts: Help text and banner display
-    - commands/: Individual command implementations
-    - io/: I/O utilities (config, project detection)
+directory:
+  path: src/cli/
+  type: directory
+  scope: directory
+modules:
+  - path: src/cli/help.ts
+    type: module
+    exports:
+      functions:
+        - name: printBanner
+        - name: printChecklist
+        - name: printHelp
+        - name: runChecklist
+    dependencies:
+      internal:
+        - ./utils
+      external:
+        - child_process
+        - fs
+        - path
+  - path: src/cli/index.ts
+    type: module
+    dependencies:
+      internal:
+        - ../types
+        - ./commands
+        - ./help
+        - ./io/config
+        - ./io/project
+        - ./update-checker
+        - ./utils
+      external:
+        - path
+  - path: src/cli/recipes.ts
+    type: module
+    exports:
+      functions:
+        - name: getBuiltInRecipes
+        - name: getAllRecipes
+        - name: resolveRecipe
+        - name: listRecipeNames
+        - name: parseCommandString
+        - name: executeRecipe
+          async: true
+        - name: printRecipes
+      types:
+        - name: RecipeConfig
+          kind: interface
+        - name: RecipeExecutionResult
+          kind: interface
+        - name: StepResult
+          kind: interface
+        - name: CommandRunner
+          kind: type
+    dependencies:
+      internal:
+        - ./io/config
+        - ./utils
+      external: []
+  - path: src/cli/update-checker.ts
+    type: module
+    exports:
+      functions:
+        - name: getCurrentVersion
+        - name: checkForUpdates
+          async: true
+        - name: runUpdate
+        - name: formatUpdateNotification
+        - name: printUpdateNotificationIfAvailable
+          async: true
+    dependencies:
+      internal:
+        - ../utils/errors
+      external:
+        - child_process
+        - fs
+        - https
+        - path
+  - path: src/cli/utils.ts
+    type: module
+    exports:
+      functions:
+        - name: log
+        - name: logSuccess
+        - name: logError
+        - name: logWarning
+        - name: logInfo
+      constants:
+        - colors
+        - priorityColors
+        - severityColors
+    dependencies:
+      internal: []
+      external: []
+permissions:
+  allowed_to_modify:
+    - src/cli/help.ts
+    - src/cli/index.ts
+    - src/cli/recipes.ts
+    - src/cli/update-checker.ts
+    - src/cli/utils.ts
+  requires_approval:
+    - new external imports
+    - new files in directory
+constraints:
+  max_files: 20
+  forbidden_imports: []

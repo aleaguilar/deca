@@ -1,111 +1,94 @@
-# DECA Context Manifest (v0.5.3 Enhanced)
-# Generated: 2025-12-31T03:25:30.045Z
-# Scope: directory
-# Coverage: 4 files in src/utils/
-#
-# Each file declares:
-#   - exports: what it provides (functions, components, hooks, types)
-#   - dependencies: what it uses (imports)
-#   - endpoints: API routes it defines
-#   - database: tables/RPCs it accesses
-#   - env_vars: environment variables it uses
-#   - external_apis: third-party APIs it calls
-
 directory:
   path: src/utils/
   type: directory
   scope: directory
-
 modules:
-  - path: "src/utils/crypto.ts"
+  - path: src/utils/crypto.ts
     type: utility
     exports:
       functions:
-        - name: "hashContent"
-        - name: "hashFile"
-        - name: "createHmacSignature"
-        - name: "generateSessionId"
-        - name: "timingSafeEqual"
+        - name: hashContent
+        - name: hashFile
+        - name: createHmacSignature
+        - name: generateSessionId
+        - name: timingSafeEqual
     dependencies:
       internal: []
-      external: 
-        - "crypto"
-        - "fs"
-
-  - path: "src/utils/errors.ts"
+      external:
+        - crypto
+        - fs
+  - path: src/utils/errors.ts
     type: utility
     exports:
       functions:
-        - name: "isDebugEnabled"
-        - name: "logDebug"
-        - name: "logInfo"
-        - name: "logWarn"
-        - name: "logError"
-        - name: "safeJsonParse"
-        - name: "safeReadJsonFile"
-        - name: "safeTry"
-        - name: "safeTryAsync"
+        - name: isDebugEnabled
+        - name: logDebug
+        - name: logInfo
+        - name: logWarn
+        - name: logError
+        - name: safeJsonParse
+        - name: safeReadJsonFile
+        - name: safeTry
+        - name: safeTryAsync
           async: true
-        - name: "createError"
-        - name: "wrapError"
+        - name: createError
+        - name: wrapError
       types:
-        - { name: "LogLevel", kind: "type" }
-        - { name: "DecaError", kind: "class" }
-      constants: ["ErrorCodes"]
+        - name: LogLevel
+          kind: type
+        - name: DecaError
+          kind: class
+      constants:
+        - ErrorCodes
     dependencies:
       internal: []
-      external: 
-        - "fs"
+      external:
+        - fs
     env_vars:
-      - { name: "DECA_DEBUG", required: true }
-
-  - path: "src/utils/git.ts"
+      - name: DECA_DEBUG
+        required: true
+  - path: src/utils/git.ts
     type: utility
     exports:
       functions:
-        - name: "isGitAvailable"
-        - name: "getGitBranch"
-        - name: "getGitCommit"
-        - name: "getGitCommitFull"
-        - name: "getGitCommitForSigning"
-        - name: "getFileChangeCount"
-        - name: "getChangedFiles"
-        - name: "getFileDiff"
-        - name: "createWorktree"
-        - name: "removeWorktree"
-        - name: "deleteBranch"
-        - name: "mergeBranch"
-        - name: "getCommitsSince"
-        - name: "getCommitFiles"
-        - name: "getLastCommitDate"
+        - name: isGitAvailable
+        - name: getGitBranch
+        - name: getGitCommit
+        - name: getGitCommitFull
+        - name: getGitCommitForSigning
+        - name: getFileChangeCount
+        - name: getChangedFiles
+        - name: getFileDiff
+        - name: createWorktree
+        - name: removeWorktree
+        - name: deleteBranch
+        - name: mergeBranch
+        - name: getCommitsSince
+        - name: getCommitFiles
+        - name: getLastCommitDate
       types:
-        - { name: "GitCommitInfo", kind: "interface" }
+        - name: GitCommitInfo
+          kind: interface
     dependencies:
       internal: []
-      external: 
-        - "child_process"
-        - "fs"
-        - "path"
-
-  - path: "src/utils/index.ts"
+      external:
+        - child_process
+        - fs
+        - path
+  - path: src/utils/index.ts
     type: utility
     dependencies:
-      internal: 
-        - "./crypto"
-        - "./errors"
-        - "./git"
+      internal: []
       external: []
-
 permissions:
   allowed_to_modify:
-    - "src/utils/crypto.ts"
-    - "src/utils/errors.ts"
-    - "src/utils/git.ts"
-    - "src/utils/index.ts"
+    - src/utils/crypto.ts
+    - src/utils/errors.ts
+    - src/utils/git.ts
+    - src/utils/index.ts
   requires_approval:
-    - "new external imports"
-    - "new files in directory"
-
+    - new external imports
+    - new files in directory
 constraints:
   max_files: 20
   forbidden_imports: []

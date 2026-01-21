@@ -1,16 +1,79 @@
-# DECA Module Manifest
-# Engine - Core verification engine modules (Refactored v0.7.1)
-
-module:
-  name: engine
-  path: src/engine
-  type: core
-  description: Domain modules extracted from DecaEngine for better organization
-
-notes:
-  refactored: "2025-01-01"
-  approach: "Incremental extraction with delegation pattern"
-  structure:
-    - index.ts: Facade re-exporting DecaEngine + domain modules
-    - config.ts: Configuration loading, merging, glob matching
-    - imports.ts: Import resolution, dependency graph building
+directory:
+  path: src/engine/
+  type: directory
+  scope: directory
+modules:
+  - path: src/engine/config.ts
+    type: module
+    exports:
+      functions:
+        - name: loadConfig
+        - name: mergeConfig
+        - name: matchGlob
+    dependencies:
+      internal:
+        - ../types
+      external:
+        - fs
+        - path
+  - path: src/engine/imports.ts
+    type: module
+    exports:
+      functions:
+        - name: resolveImport
+        - name: resolveFilePath
+        - name: buildImportedByGraph
+        - name: whatImports
+        - name: importedByToObject
+        - name: getResolutionAttempts
+    dependencies:
+      internal:
+        - ../types
+      external:
+        - fs
+        - path
+  - path: src/engine/index.ts
+    type: module
+    dependencies:
+      internal: []
+      external: []
+  - path: src/engine/ledger.ts
+    type: module
+    exports:
+      functions:
+        - name: getLedgerRoot
+        - name: getWorkItemsRoot
+        - name: getWorkItemDir
+        - name: getLedgerPath
+        - name: getEvidenceDir
+        - name: createWorkItemLedger
+        - name: writeLedger
+        - name: readLedger
+        - name: updateLedger
+        - name: validateLedger
+        - name: deferWorkItem
+      types:
+        - name: CreateWorkItemOptions
+          kind: interface
+        - name: LedgerValidationResult
+          kind: interface
+        - name: LedgerValidationMode
+          kind: type
+    dependencies:
+      internal:
+        - ../types
+      external:
+        - fs
+        - path
+permissions:
+  allowed_to_modify:
+    - src/engine/config.ts
+    - src/engine/imports.ts
+    - src/engine/index.ts
+    - src/engine/ledger.ts
+  requires_approval:
+    - new external imports
+    - new files in directory
+constraints:
+  max_files: 20
+  forbidden_imports: []

@@ -1,194 +1,254 @@
-# DECA Context Manifest (v0.5.3 Enhanced)
-# Generated: 2025-12-31T03:25:30.045Z
-# Scope: directory
-# Coverage: 9 files in src/types/
-#
-# Each file declares:
-#   - exports: what it provides (functions, components, hooks, types)
-#   - dependencies: what it uses (imports)
-#   - endpoints: API routes it defines
-#   - database: tables/RPCs it accesses
-#   - env_vars: environment variables it uses
-#   - external_apis: third-party APIs it calls
-
 directory:
   path: src/types/
   type: directory
   scope: directory
-
 modules:
-  - path: "src/types/baseline.ts"
+  - path: src/types/baseline.ts
     type: module
     exports:
       types:
-        - { name: "BaselineModuleDetail", kind: "interface" }
-        - { name: "BaselineData", kind: "interface" }
+        - name: BaselineModuleDetail
+          kind: interface
+        - name: BaselineData
+          kind: interface
     dependencies:
-      internal: 
-        - "./config"
+      internal:
+        - ./config
       external: []
-
-  - path: "src/types/config.ts"
+  - path: src/types/config.ts
     type: module
     exports:
       types:
-        - { name: "SecurityLevel", kind: "type" }
-        - { name: "ImportExtractionMethod", kind: "type" }
-        - { name: "SandboxMethod", kind: "type" }
-        - { name: "FrameworkPattern", kind: "interface" }
-        - { name: "HotFileRiskConfig", kind: "interface" }
-        - { name: "OwnershipDeclaration", kind: "interface" }
-        - { name: "OrphanDetectionConfig", kind: "interface" }
-        - { name: "DatabaseTrackingConfig", kind: "interface" }
-        - { name: "ExternalApiPattern", kind: "interface" }
-        - { name: "ExternalApiTrackingConfig", kind: "interface" }
-        - { name: "SandboxConfig", kind: "interface" }
-        - { name: "RecipeConfig", kind: "interface" }
-        - { name: "TaskmasterConfig", kind: "interface" }
-        - { name: "DecaConfig", kind: "interface" }
-      constants: ["FRAMEWORK_PATTERNS", "DEFAULT_ORPHAN_DETECTION", "DEFAULT_HOT_FILE_RISK", "DEFAULT_DATABASE_TRACKING", "DEFAULT_EXTERNAL_API_TRACKING", "DEFAULT_SANDBOX", "DEFAULT_TASKMASTER", "BUILTIN_RECIPES", "DEFAULT_CONFIG", "AUTO_DETECT_ROOTS", "DECA_VERSION", "BASELINE_VERSION_CURRENT", "BASELINE_VERSION_MIN_SUPPORTED", "DEVLOG_VERSION"]
+        - name: SecurityLevel
+          kind: type
+        - name: ImportExtractionMethod
+          kind: type
+        - name: SandboxMethod
+          kind: type
+        - name: FrameworkPattern
+          kind: interface
+        - name: HotFileRiskConfig
+          kind: interface
+        - name: OwnershipDeclaration
+          kind: interface
+        - name: OrphanDetectionConfig
+          kind: interface
+        - name: DatabaseTrackingConfig
+          kind: interface
+        - name: ExternalApiPattern
+          kind: interface
+        - name: ExternalApiTrackingConfig
+          kind: interface
+        - name: SandboxConfig
+          kind: interface
+        - name: RecipeConfig
+          kind: interface
+        - name: TaskmasterConfig
+          kind: interface
+        - name: DecaConfig
+          kind: interface
+      constants:
+        - FRAMEWORK_PATTERNS
+        - DEFAULT_ORPHAN_DETECTION
+        - DEFAULT_HOT_FILE_RISK
+        - DEFAULT_DATABASE_TRACKING
+        - DEFAULT_EXTERNAL_API_TRACKING
+        - DEFAULT_SANDBOX
+        - DEFAULT_TASKMASTER
+        - BUILTIN_RECIPES
+        - DEFAULT_CONFIG
+        - AUTO_DETECT_ROOTS
+        - DECA_VERSION
+        - BASELINE_VERSION_CURRENT
+        - BASELINE_VERSION_MIN_SUPPORTED
+        - DEVLOG_VERSION
     dependencies:
       internal: []
       external: []
-
-  - path: "src/types/devlog.ts"
+  - path: src/types/devlog.ts
     type: module
     exports:
       types:
-        - { name: "SessionCategory", kind: "type" }
-        - { name: "DevLogPRD", kind: "interface" }
-        - { name: "DevLogTask", kind: "interface" }
-        - { name: "DevLogSession", kind: "interface" }
-        - { name: "DevLogDecision", kind: "interface" }
-        - { name: "DevLogDebt", kind: "interface" }
-        - { name: "DevLogRoadmapItem", kind: "interface" }
-        - { name: "DevLogModuleState", kind: "interface" }
-        - { name: "DevLog", kind: "interface" }
-        - { name: "DevLogSessionOptions", kind: "interface" }
-        - { name: "DevLogContext", kind: "interface" }
+        - name: SessionCategory
+          kind: type
+        - name: DevLogPRD
+          kind: interface
+        - name: DevLogTask
+          kind: interface
+        - name: DevLogSession
+          kind: interface
+        - name: DevLogDecision
+          kind: interface
+        - name: DevLogDebt
+          kind: interface
+        - name: DevLogRoadmapItem
+          kind: interface
+        - name: DevLogModuleState
+          kind: interface
+        - name: DevLog
+          kind: interface
+        - name: DevLogSessionOptions
+          kind: interface
+        - name: DevLogContext
+          kind: interface
     dependencies:
       internal: []
       external: []
-
-  - path: "src/types/index.ts"
+  - path: src/types/index.ts
     type: module
     dependencies:
-      internal: 
-        - "./baseline"
-        - "./config"
-        - "./devlog"
-        - "./manifest"
-        - "./module"
-        - "./reconcile"
-        - "./session"
-        - "./workflow"
+      internal:
+        - ./types
       external: []
-
-  - path: "src/types/manifest.ts"
+  - path: src/types/ledger.ts
     type: module
-    exports:
-      types:
-        - { name: "ParsedManifest", kind: "interface" }
-        - { name: "ManifestCoverage", kind: "interface" }
-    dependencies:
-      internal: 
-        - "./module"
-      external: []
-
-  - path: "src/types/module.ts"
-    type: module
-    exports:
-      types:
-        - { name: "ManifestScope", kind: "type" }
-        - { name: "ExportedFunction", kind: "interface" }
-        - { name: "ExportedComponent", kind: "interface" }
-        - { name: "ExportedHook", kind: "interface" }
-        - { name: "ExportedType", kind: "interface" }
-        - { name: "EndpointInfo", kind: "interface" }
-        - { name: "ModuleExports", kind: "interface" }
-        - { name: "ModuleDatabaseUsage", kind: "interface" }
-        - { name: "EnvVarUsage", kind: "interface" }
-        - { name: "DatabaseOperations", kind: "interface" }
-        - { name: "ExternalApiCall", kind: "interface" }
-        - { name: "ModuleInfo", kind: "interface" }
     dependencies:
       internal: []
       external: []
-
-  - path: "src/types/reconcile.ts"
+  - path: src/types/manifest.ts
+    type: module
+    exports:
+      types:
+        - name: ParsedManifest
+          kind: interface
+        - name: ManifestCoverage
+          kind: interface
+    dependencies:
+      internal:
+        - ./module
+      external: []
+  - path: src/types/module.ts
+    type: module
+    exports:
+      types:
+        - name: ManifestScope
+          kind: type
+        - name: ExportedFunction
+          kind: interface
+        - name: ExportedComponent
+          kind: interface
+        - name: ExportedHook
+          kind: interface
+        - name: ExportedType
+          kind: interface
+        - name: EndpointInfo
+          kind: interface
+        - name: ModuleExports
+          kind: interface
+        - name: ModuleDatabaseUsage
+          kind: interface
+        - name: EnvVarUsage
+          kind: interface
+        - name: DatabaseOperations
+          kind: interface
+        - name: ExternalApiCall
+          kind: interface
+        - name: ModuleInfo
+          kind: interface
+    dependencies:
+      internal: []
+      external: []
+  - path: src/types/reconcile.ts
     type: module
     exports:
       functions:
-        - name: "getMismatchSeverity"
+        - name: getMismatchSeverity
       types:
-        - { name: "MismatchType", kind: "type" }
-        - { name: "MismatchSeverity", kind: "type" }
-        - { name: "ReconcileOptions", kind: "interface" }
-        - { name: "ReconcileResult", kind: "interface" }
-        - { name: "VerifyResult", kind: "interface" }
-      constants: ["MISMATCH_LABELS"]
+        - name: MismatchType
+          kind: type
+        - name: MismatchSeverity
+          kind: type
+        - name: ReconcileOptions
+          kind: interface
+        - name: ReconcileResult
+          kind: interface
+        - name: VerifyResult
+          kind: interface
+      constants:
+        - MISMATCH_LABELS
     dependencies:
-      internal: 
-        - "./config"
+      internal:
+        - ./config
       external: []
-
-  - path: "src/types/session.ts"
+  - path: src/types/session.ts
     type: module
     exports:
       types:
-        - { name: "SessionInfo", kind: "interface" }
-        - { name: "SessionSnapshot", kind: "interface" }
-        - { name: "SessionEndResult", kind: "interface" }
-        - { name: "SandboxState", kind: "interface" }
-        - { name: "SandboxDiff", kind: "interface" }
-        - { name: "AuditLogEntry", kind: "interface" }
-        - { name: "StatusInfo", kind: "interface" }
-        - { name: "WorkflowData", kind: "interface" }
+        - name: SessionInfo
+          kind: interface
+        - name: SessionSnapshot
+          kind: interface
+        - name: SessionEndResult
+          kind: interface
+        - name: SandboxState
+          kind: interface
+        - name: SandboxDiff
+          kind: interface
+        - name: AuditLogEntry
+          kind: interface
+        - name: StatusInfo
+          kind: interface
+        - name: WorkflowData
+          kind: interface
     dependencies:
       internal: []
       external: []
-
-  - path: "src/types/workflow.ts"
+  - path: src/types/workflow.ts
     type: module
     exports:
       types:
-        - { name: "WorkflowLayer", kind: "type" }
-        - { name: "FieldReference", kind: "interface" }
-        - { name: "ReturnShape", kind: "interface" }
-        - { name: "StepDataContract", kind: "interface" }
-        - { name: "WorkflowStep", kind: "interface" }
-        - { name: "WorkflowTrigger", kind: "interface" }
-        - { name: "WorkflowResult", kind: "interface" }
-        - { name: "WorkflowDefinition", kind: "interface" }
-        - { name: "FieldLineage", kind: "interface" }
-        - { name: "ImpactAnalysis", kind: "interface" }
-        - { name: "WorkflowGraphNode", kind: "interface" }
-        - { name: "WorkflowGraphEdge", kind: "interface" }
-        - { name: "WorkflowGraph", kind: "interface" }
-        - { name: "WorkflowManifest", kind: "interface" }
-        - { name: "ParsedManifestWithWorkflows", kind: "interface" }
-        - { name: "WorkflowGenerateOptions", kind: "interface" }
-        - { name: "WorkflowOutput", kind: "interface" }
+        - name: WorkflowLayer
+          kind: type
+        - name: FieldReference
+          kind: interface
+        - name: ReturnShape
+          kind: interface
+        - name: StepDataContract
+          kind: interface
+        - name: WorkflowStep
+          kind: interface
+        - name: WorkflowTrigger
+          kind: interface
+        - name: WorkflowResult
+          kind: interface
+        - name: WorkflowDefinition
+          kind: interface
+        - name: FieldLineage
+          kind: interface
+        - name: ImpactAnalysis
+          kind: interface
+        - name: WorkflowGraphNode
+          kind: interface
+        - name: WorkflowGraphEdge
+          kind: interface
+        - name: WorkflowGraph
+          kind: interface
+        - name: WorkflowManifest
+          kind: interface
+        - name: ParsedManifestWithWorkflows
+          kind: interface
+        - name: WorkflowGenerateOptions
+          kind: interface
+        - name: WorkflowOutput
+          kind: interface
     dependencies:
-      internal: 
-        - "./manifest"
+      internal:
+        - ./manifest
       external: []
-
 permissions:
   allowed_to_modify:
-    - "src/types/baseline.ts"
-    - "src/types/config.ts"
-    - "src/types/devlog.ts"
-    - "src/types/index.ts"
-    - "src/types/manifest.ts"
-    - "src/types/module.ts"
-    - "src/types/reconcile.ts"
-    - "src/types/session.ts"
-    - "src/types/workflow.ts"
+    - src/types/baseline.ts
+    - src/types/config.ts
+    - src/types/devlog.ts
+    - src/types/index.ts
+    - src/types/manifest.ts
+    - src/types/module.ts
+    - src/types/reconcile.ts
+    - src/types/session.ts
+    - src/types/workflow.ts
   requires_approval:
-    - "new external imports"
-    - "new files in directory"
-
+    - new external imports
+    - new files in directory
 constraints:
   max_files: 20
   forbidden_imports: []

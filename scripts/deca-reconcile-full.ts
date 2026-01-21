@@ -162,8 +162,8 @@ function hashString(str: string): string {
   let hash = 0;
   for (let i = 0; i < str.length; i++) {
     const char = str.charCodeAt(i);
-    hash = ((hash << 5) - hash) + char;
-    hash = hash & hash;
+    hash = (hash << 5) - hash + char;
+    hash |= 0;
   }
   return Math.abs(hash).toString(16).substring(0, 8);
 }
@@ -209,9 +209,10 @@ function reconcileJournalsWithLedger(
   
   for (const jp of currentJournalPaths) {
     const journal = loadJournal(jp);
-    if (journal?.meta?.module) {
-      currentModules.add(journal.meta.module);
-    }
+    if (!journal) continue;
+    const fallbackModule = path.relative(srcDir, path.dirname(jp)).replace(/\\/g, '/');
+    const moduleName = journal.meta?.module ?? fallbackModule;
+    currentModules.add(moduleName);
   }
   
   // Get ledger modules
@@ -261,8 +262,8 @@ function reconcileJournalsWithLedger(
   }
   
   // Compare violations against baseline
-  const baselineViolationIds = new Set(
-    (ledger.baseline?.violations || []).map((v: any) => v.id)
+  const baselineViolationIds = new Set<string>(
+    (ledger.baseline?.violations || []).map((v: any) => String(v.id))
   );
   const currentViolations = detectCurrentViolations(srcDir);
   const currentViolationIds = new Set(currentViolations.map(v => v.split(':')[0]));

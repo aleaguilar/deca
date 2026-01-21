@@ -1,0 +1,238 @@
+# ═══════════════════════════════════════════════════════════════════════════
+# CODEBASE_CONTEXT.YAML - The General Ledger
+# ═══════════════════════════════════════════════════════════════════════════
+#
+# This is the master ledger for the DECA (Double-Entry Coding Architecture).
+#
+# Accounting Analogy:
+#   - Individual CONTEXT.yaml files = Journals (per department/module)
+#   - This codebase_context.yaml    = General Ledger (company-wide)
+#   - Code changes                  = Transactions
+#   - Reconciliation                = Audit
+#
+# Rules:
+#   1. All journals must reconcile with this ledger
+#   2. Baseline violations can ONLY IMPROVE, never regress
+#   3. Cross-module rules are enforced on every commit
+#
+# Generated: 2026-01-21T05:01:05.110Z
+# ═══════════════════════════════════════════════════════════════════════════
+
+meta:
+  version: "1.0"
+  generated: 2026-01-21T05:01:05.110Z
+  architecture: unknown
+  pattern: mixed
+  framework: unknown
+  srcRoot: src
+modules:
+  - name: ""
+    path: ""
+    type: module
+    journalPath: CONTEXT.yaml
+    files: []
+    dependenciesOut: &a1 []
+    dependenciesIn: []
+    externalDeps: []
+    exports: []
+    hash: ""
+  - name: audit
+    path: audit
+    type: module
+    journalPath: audit/CONTEXT.yaml
+    files: []
+    dependenciesOut: &a2 []
+    dependenciesIn: []
+    externalDeps: []
+    exports: []
+    hash: ""
+  - name: audit/rules
+    path: audit/rules
+    type: module
+    journalPath: audit/rules/CONTEXT.yaml
+    files: []
+    dependenciesOut: &a3 []
+    dependenciesIn: []
+    externalDeps: []
+    exports: []
+    hash: ""
+  - name: cli
+    path: cli
+    type: module
+    journalPath: cli/CONTEXT.yaml
+    files: []
+    dependenciesOut: &a4 []
+    dependenciesIn: []
+    externalDeps: []
+    exports: []
+    hash: ""
+  - name: cli/commands
+    path: cli/commands
+    type: module
+    journalPath: cli/commands/CONTEXT.yaml
+    files: []
+    dependenciesOut: &a5 []
+    dependenciesIn: []
+    externalDeps: []
+    exports: []
+    hash: ""
+  - name: cli/io
+    path: cli/io
+    type: module
+    journalPath: cli/io/CONTEXT.yaml
+    files: []
+    dependenciesOut: &a6 []
+    dependenciesIn: []
+    externalDeps: []
+    exports: []
+    hash: ""
+  - name: engine
+    path: engine
+    type: module
+    journalPath: engine/CONTEXT.yaml
+    files: []
+    dependenciesOut: &a7 []
+    dependenciesIn: []
+    externalDeps: []
+    exports: []
+    hash: ""
+  - name: extension
+    path: extension
+    type: module
+    journalPath: extension/CONTEXT.yaml
+    files: []
+    dependenciesOut: &a8 []
+    dependenciesIn: []
+    externalDeps: []
+    exports: []
+    hash: ""
+  - name: tools
+    path: tools
+    type: module
+    journalPath: tools/CONTEXT.yaml
+    files: []
+    dependenciesOut: &a9 []
+    dependenciesIn: []
+    externalDeps: []
+    exports: []
+    hash: ""
+  - name: types
+    path: types
+    type: module
+    journalPath: types/CONTEXT.yaml
+    files: []
+    dependenciesOut: &a10 []
+    dependenciesIn: []
+    externalDeps: []
+    exports: []
+    hash: ""
+  - name: utils
+    path: utils
+    type: module
+    journalPath: utils/CONTEXT.yaml
+    files: []
+    dependenciesOut: &a11 []
+    dependenciesIn: []
+    externalDeps: []
+    exports: []
+    hash: ""
+crossModuleRules: []
+dependencyGraph:
+  "": *a1
+  audit: *a2
+  audit/rules: *a3
+  cli: *a4
+  cli/commands: *a5
+  cli/io: *a6
+  engine: *a7
+  extension: *a8
+  tools: *a9
+  types: *a10
+  utils: *a11
+baseline:
+  generatedAt: 2026-01-21T05:01:05.111Z
+  totalModules: 11
+  totalFiles: 0
+  totalViolations: 19
+  violations:
+    - id: ORP-50f55f12
+      type: orphan
+      description: "Orphan file (not imported by anything): __tests__/DecaEngine.test.ts"
+      location: __tests__/DecaEngine.test.ts
+    - id: ORP-20d49b7d
+      type: orphan
+      description: "Orphan file (not imported by anything): __tests__/__mocks__/vscode.ts"
+      location: __tests__/__mocks__/vscode.ts
+    - id: ORP-69ab2913
+      type: orphan
+      description: "Orphan file (not imported by anything): __tests__/backward-compatibility.test.ts"
+      location: __tests__/backward-compatibility.test.ts
+    - id: ORP-27141783
+      type: orphan
+      description: "Orphan file (not imported by anything): __tests__/broken-imports.test.ts"
+      location: __tests__/broken-imports.test.ts
+    - id: ORP-32897d6a
+      type: orphan
+      description: "Orphan file (not imported by anything): __tests__/database-tracking.test.ts"
+      location: __tests__/database-tracking.test.ts
+    - id: ORP-23f5fb3c
+      type: orphan
+      description: "Orphan file (not imported by anything): __tests__/enhanced-reconcile.test.ts"
+      location: __tests__/enhanced-reconcile.test.ts
+    - id: ORP-12cd8367
+      type: orphan
+      description: "Orphan file (not imported by anything): __tests__/external-api-tracking.test.ts"
+      location: __tests__/external-api-tracking.test.ts
+    - id: ORP-171ffec4
+      type: orphan
+      description: "Orphan file (not imported by anything): __tests__/hot-files.test.ts"
+      location: __tests__/hot-files.test.ts
+    - id: ORP-57713ae3
+      type: orphan
+      description: "Orphan file (not imported by anything): __tests__/installation-scenarios.test.ts"
+      location: __tests__/installation-scenarios.test.ts
+    - id: ORP-385fbaa1
+      type: orphan
+      description: "Orphan file (not imported by anything): __tests__/integration.test.ts"
+      location: __tests__/integration.test.ts
+    - id: ORP-43097a2c
+      type: orphan
+      description: "Orphan file (not imported by anything): __tests__/multifile-manifest.test.ts"
+      location: __tests__/multifile-manifest.test.ts
+    - id: ORP-3a416e73
+      type: orphan
+      description: "Orphan file (not imported by anything): __tests__/orphan-detection.test.ts"
+      location: __tests__/orphan-detection.test.ts
+    - id: ORP-3e9d1b23
+      type: orphan
+      description: "Orphan file (not imported by anything): __tests__/reverse-dependency.test.ts"
+      location: __tests__/reverse-dependency.test.ts
+    - id: ORP-3a0ca5f6
+      type: orphan
+      description: "Orphan file (not imported by anything): __tests__/sandbox-mode.test.ts"
+      location: __tests__/sandbox-mode.test.ts
+    - id: ORP-2ee797bb
+      type: orphan
+      description: "Orphan file (not imported by anything): __tests__/security-regression.test.ts"
+      location: __tests__/security-regression.test.ts
+    - id: ORP-0b189ab3
+      type: orphan
+      description: "Orphan file (not imported by anything): __tests__/security.test.ts"
+      location: __tests__/security.test.ts
+    - id: ORP-78010bbd
+      type: orphan
+      description: "Orphan file (not imported by anything): __tests__/stale-manifests.test.ts"
+      location: __tests__/stale-manifests.test.ts
+    - id: ORP-2385cfba
+      type: orphan
+      description: "Orphan file (not imported by anything): __tests__/types.test.ts"
+      location: __tests__/types.test.ts
+    - id: ORP-153b87c0
+      type: orphan
+      description: "Orphan file (not imported by anything): extension.ts"
+      location: extension.ts
+  canOnlyImprove: true
+verification:
+  lastRun: null
+  status: unknown
+  journalsInSync: false

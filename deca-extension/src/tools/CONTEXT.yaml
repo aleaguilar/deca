@@ -1,19 +1,147 @@
-module:
-  name: tools
-  description: External analysis tool integrations (dependency-cruiser, madge, knip, ts-prune)
-  path: src/tools
-  type: library
-  dependencies:
-    - types
-    - constants
-    - utils/errors
-  exports:
-    - index.ts         # Main ToolIntegration class and re-exports
-    - types.ts         # Tool output types
-    - runner.ts        # Tool detection and installation
-    - depcruiser.ts    # dependency-cruiser integration
-    - madge.ts         # madge integration
-    - knip.ts          # knip integration  
-    - ts-prune.ts      # ts-prune integration
-    - ts-visitor.ts    # TypeScript AST visitor
-
+directory:
+  path: src/tools/
+  type: directory
+  scope: directory
+modules:
+  - path: src/tools/depcruiser.ts
+    type: module
+    exports:
+      functions:
+        - name: runDependencyCruiser
+        - name: extractFromDepCruiser
+        - name: extractViolations
+        - name: extractOrphans
+    dependencies:
+      internal:
+        - ../constants
+        - ../types
+        - ../utils/errors
+        - ./types
+      external:
+        - child_process
+        - fs
+        - path
+  - path: src/tools/index.ts
+    type: module
+    exports:
+      types:
+        - name: ToolIntegration
+          kind: class
+    dependencies:
+      internal:
+        - ../types
+        - ./depcruiser
+        - ./knip
+        - ./madge
+        - ./runner
+        - ./ts-prune
+        - ./ts-visitor
+        - ./types
+      external:
+        - fs
+        - path
+  - path: src/tools/knip.ts
+    type: module
+    exports:
+      functions:
+        - name: runKnip
+        - name: getUnusedExports
+        - name: getUnusedFiles
+        - name: getUnusedDependencies
+    dependencies:
+      internal:
+        - ../utils/errors
+        - ./types
+      external:
+        - child_process
+  - path: src/tools/madge.ts
+    type: module
+    exports:
+      functions:
+        - name: runMadgeCircular
+        - name: runMadgeOrphans
+        - name: runMadgeDepends
+    dependencies:
+      internal:
+        - ../utils/errors
+      external:
+        - child_process
+  - path: src/tools/runner.ts
+    type: module
+    exports:
+      functions:
+        - name: detectAvailableTools
+        - name: isToolAvailable
+        - name: installMissingTools
+        - name: checkToolsInstalled
+      types:
+        - name: SupportedTool
+          kind: type
+      constants:
+        - SUPPORTED_TOOLS
+        - TOOL_PACKAGES
+    dependencies:
+      internal: []
+      external:
+        - child_process
+  - path: src/tools/ts-prune.ts
+    type: module
+    exports:
+      functions:
+        - name: runTsPrune
+        - name: parseTsPruneOutput
+        - name: groupByFile
+    dependencies:
+      internal:
+        - ./types
+      external:
+        - child_process
+  - path: src/tools/ts-visitor.ts
+    type: module
+    exports:
+      functions:
+        - name: extractExportsWithTS
+    dependencies:
+      internal:
+        - ../types
+      external:
+        - fs
+        - typescript
+  - path: src/tools/types.ts
+    type: module
+    exports:
+      types:
+        - name: DepCruiserModule
+          kind: interface
+        - name: DepCruiserOutput
+          kind: interface
+        - name: MadgeOutput
+          kind: interface
+        - name: KnipIssue
+          kind: interface
+        - name: KnipOutput
+          kind: interface
+        - name: TsPruneOutput
+          kind: interface
+        - name: AnalysisResult
+          kind: interface
+    dependencies:
+      internal:
+        - ../types
+      external: []
+permissions:
+  allowed_to_modify:
+    - src/tools/depcruiser.ts
+    - src/tools/index.ts
+    - src/tools/knip.ts
+    - src/tools/madge.ts
+    - src/tools/runner.ts
+    - src/tools/ts-prune.ts
+    - src/tools/ts-visitor.ts
+    - src/tools/types.ts
+  requires_approval:
+    - new external imports
+    - new files in directory
+constraints:
+  max_files: 20
+  forbidden_imports: []

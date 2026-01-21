@@ -1,15 +1,83 @@
-module:
-  name: extension
-  description: VS Code Extension for DECA integration
-  path: src/extension
-  type: extension
-  dependencies:
-    - DecaEngine
-    - vscode
-  exports:
-    - index.ts          # Main entry point with activate/deactivate
-    - sidebar.ts        # DecaSidebarProvider class
-    - commands.ts       # Command registration
-    - panels.ts         # HTML panel templates
-    - migrations.ts     # Migration detection and diagnostics
-
+directory:
+  path: src/extension/
+  type: directory
+  scope: directory
+modules:
+  - path: src/extension/commands.ts
+    type: module
+    exports:
+      functions:
+        - name: registerCommands
+    dependencies:
+      internal:
+        - ../DecaEngine
+        - ./migrations
+        - ./panels
+        - ./sidebar
+      external:
+        - vscode
+  - path: src/extension/index.ts
+    type: module
+    exports:
+      functions:
+        - name: activate
+        - name: deactivate
+    dependencies:
+      internal:
+        - ../DecaEngine
+        - ./commands
+        - ./migrations
+        - ./sidebar
+      external:
+        - vscode
+  - path: src/extension/migrations.ts
+    type: module
+    exports:
+      functions:
+        - name: isMigrationFile
+        - name: containsMigrationKeywords
+        - name: extractTableFromContent
+        - name: updateMigrationDiagnostics
+        - name: clearMigrationDiagnostics
+        - name: clearAllMigrationDiagnostics
+        - name: getMigrationDiagnosticsCollection
+        - name: registerMigrationWatchers
+    dependencies:
+      internal: []
+      external:
+        - vscode
+  - path: src/extension/panels.ts
+    type: module
+    exports:
+      functions:
+        - name: generateWorkflowHtml
+      types:
+        - name: WorkflowData
+          kind: interface
+    dependencies:
+      internal: []
+      external: []
+  - path: src/extension/sidebar.ts
+    type: module
+    exports:
+      types:
+        - name: DecaSidebarProvider
+          kind: class
+    dependencies:
+      internal:
+        - ../DecaEngine
+      external:
+        - vscode
+permissions:
+  allowed_to_modify:
+    - src/extension/commands.ts
+    - src/extension/index.ts
+    - src/extension/migrations.ts
+    - src/extension/panels.ts
+    - src/extension/sidebar.ts
+  requires_approval:
+    - new external imports
+    - new files in directory
+constraints:
+  max_files: 20
+  forbidden_imports: []

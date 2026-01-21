@@ -1,110 +1,95 @@
-# DECA Context Manifest (v0.5.3 Enhanced)
-# Generated: 2025-12-31T03:25:30.045Z
-# Scope: directory
-# Coverage: 5 files in src/cli/io/
-#
-# Each file declares:
-#   - exports: what it provides (functions, components, hooks, types)
-#   - dependencies: what it uses (imports)
-#   - endpoints: API routes it defines
-#   - database: tables/RPCs it accesses
-#   - env_vars: environment variables it uses
-#   - external_apis: third-party APIs it calls
-
 directory:
   path: src/cli/io/
   type: directory
   scope: directory
-
 modules:
-  - path: "src/cli/io/config.ts"
+  - path: src/cli/io/config.ts
     type: module
     exports:
       functions:
-        - name: "loadConfigWithDefaults"
-        - name: "updateConfig"
-        - name: "isTaskmasterEnabled"
-        - name: "taskmasterConfigsExist"
-        - name: "setupTaskmaster"
-        - name: "getTaskmasterTasks"
+        - name: loadConfigWithDefaults
+        - name: updateConfig
+        - name: isTaskmasterEnabled
+        - name: taskmasterConfigsExist
+        - name: setupTaskmaster
+        - name: getTaskmasterTasks
     dependencies:
-      internal: 
-        - "../../types/config"
-        - "../../utils/errors"
-      external: 
-        - "fs"
-        - "path"
-
-  - path: "src/cli/io/index.ts"
+      internal:
+        - ../../types/config
+        - ../../utils/errors
+      external:
+        - fs
+        - path
+  - path: src/cli/io/index.ts
     type: module
     dependencies:
-      internal: 
-        - "./config"
-        - "./project"
-        - "./session-store"
-        - "./taskmaster"
+      internal: []
       external: []
-
-  - path: "src/cli/io/project.ts"
+  - path: src/cli/io/project.ts
     type: module
     exports:
       functions:
-        - name: "findProjectRoot"
+        - name: findProjectRoot
     dependencies:
       internal: []
-      external: 
-        - "fs"
-        - "path"
-
-  - path: "src/cli/io/session-store.ts"
+      external:
+        - fs
+        - path
+  - path: src/cli/io/session-store.ts
     type: module
     exports:
       functions:
-        - name: "generateSessionId"
-        - name: "getCurrentSession"
-        - name: "saveCurrentSession"
-        - name: "clearCurrentSession"
-        - name: "getSessionHistory"
-        - name: "getLastSession"
+        - name: generateSessionId
+        - name: getCurrentSession
+        - name: saveCurrentSession
+        - name: clearCurrentSession
+        - name: getSessionHistory
+        - name: getLastSession
       types:
-        - { name: "SessionContext", kind: "interface" }
+        - name: SessionContext
+          kind: interface
     dependencies:
       internal: []
-      external: 
-        - "crypto"
-        - "fs"
-        - "path"
-
-  - path: "src/cli/io/taskmaster.ts"
+      external:
+        - crypto
+        - fs
+        - path
+  - path: src/cli/io/taskmaster.ts
     type: module
     exports:
       functions:
-        - name: "detectTaskmasterVersion"
-        - name: "isTaskmasterOutdated"
-        - name: "getTaskmasterStatus"
-        - name: "isTaskmasterAvailable"
+        - name: detectTaskmasterVersion
+        - name: isTaskmasterOutdated
+        - name: getTaskmasterStatus
+        - name: isTaskmasterAvailable
       types:
-        - { name: "TaskmasterStatus", kind: "interface" }
+        - name: TaskmasterStatus
+          kind: interface
     dependencies:
-      internal: 
-        - "../../utils/errors"
-        - "./config"
-      external: 
-        - "child_process"
-        - "fs"
-        - "path"
-
+      internal:
+        - ../../utils/errors
+        - ./config
+      external:
+        - child_process
+        - fs
+        - path
+  - path: src/cli/io/work-item-store.ts
+    type: module
+    dependencies:
+      internal: []
+      external:
+        - fs
+        - path
 permissions:
   allowed_to_modify:
-    - "src/cli/io/config.ts"
-    - "src/cli/io/index.ts"
-    - "src/cli/io/project.ts"
-    - "src/cli/io/session-store.ts"
-    - "src/cli/io/taskmaster.ts"
+    - src/cli/io/config.ts
+    - src/cli/io/index.ts
+    - src/cli/io/project.ts
+    - src/cli/io/session-store.ts
+    - src/cli/io/taskmaster.ts
   requires_approval:
-    - "new external imports"
-    - "new files in directory"
-
+    - new external imports
+    - new files in directory
 constraints:
   max_files: 20
   forbidden_imports: []
