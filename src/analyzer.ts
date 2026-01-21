@@ -12,8 +12,20 @@
 
 import * as fs from 'fs';
 import * as path from 'path';
-import * as parser from '@typescript-eslint/parser';
 import { AST_NODE_TYPES, TSESTree } from '@typescript-eslint/types';
+
+const parser = require('@typescript-eslint/parser') as {
+  parse: (
+    code: string,
+    options: {
+      sourceType: 'module';
+      ecmaVersion: 'latest' | number;
+      ecmaFeatures: { jsx: boolean };
+      range: boolean;
+      loc: boolean;
+    }
+  ) => TSESTree.Program;
+};
 
 export interface PageManifest {
   page: string;
@@ -270,6 +282,17 @@ export class CodebaseAnalyzer {
       externalPackages: [],
       internalImports: [],
       exports: [],
+      permissions: {
+        allowedToModify: [],
+        allowedToRead: [],
+        forbidden: [],
+        allowedNewImports: [],
+      },
+      constraints: {
+        maxNewFiles: 0,
+        requireHumanReview: [],
+        forbiddenImports: [],
+      },
       issues: [],
     };
 
@@ -324,16 +347,16 @@ export class CodebaseAnalyzer {
     for (const node of ast.body) {
       if (node.type !== AST_NODE_TYPES.ImportDeclaration) continue;
       
-      const source = node.source.value as string;
-      const specifiers = node.specifiers;
+      const { source, specifiers } = node;
+      const importSource = source.value as string;
       
       // External package
-      if (!source.startsWith('.') && !source.startsWith('@/') && !source.startsWith('~/')) {
-        manifest.externalPackages.push(source);
+      if (!importSource.startsWith('.') && !importSource.startsWith('@/') && !importSource.startsWith('~/')) {
+        manifest.externalPackages.push(importSource);
         continue;
       }
 
-      const resolved = this.resolveImport(source, filePath);
+      const resolved = this.resolveImport(importSource, filePath);
       if (!resolved) continue;
 
       const relativeResolved = path.relative(this.config.rootDir, resolved);
@@ -366,9 +389,7 @@ export class CodebaseAnalyzer {
       case AST_NODE_TYPES.ImportDefaultSpecifier:
         return spec.local.name;
       case AST_NODE_TYPES.ImportSpecifier:
-        return spec.imported.type === AST_NODE_TYPES.Identifier 
-          ? spec.imported.name 
-          : spec.imported.value;
+        return spec.imported.name;
       case AST_NODE_TYPES.ImportNamespaceSpecifier:
         return `* as ${spec.local.name}`;
       default:
@@ -383,27 +404,44 @@ export class CodebaseAnalyzer {
     
     for (const match of fromMatches) {
       const tableName = match[1];
-      if (!manifest.databaseTables.includes(tableName)) {
-        manifest.databaseTables.push(tableName);
-      }
+      this.recordTableUsage(manifest, tableName, 'select');
     }
 
     // Also check for raw SQL references if using postgres.js or similar
     for (const table of this.knownTables) {
       // Look for table name in SQL-like contexts
-      const sqlPatterns = [
-        new RegExp(`FROM\\s+["'\`]?${table}["'\`]?`, 'gi'),
-        new RegExp(`INTO\\s+["'\`]?${table}["'\`]?`, 'gi'),
-        new RegExp(`UPDATE\\s+["'\`]?${table}["'\`]?`, 'gi'),
-        new RegExp(`JOIN\\s+["'\`]?${table}["'\`]?`, 'gi'),
+      const sqlPatterns: Array<{
+        regex: RegExp;
+        operation: DatabaseTableUsage['operations'][number];
+      }> = [
+        { regex: new RegExp(`FROM\\s+["'\`]?${table}["'\`]?`, 'gi'), operation: 'select' },
+        { regex: new RegExp(`INTO\\s+["'\`]?${table}["'\`]?`, 'gi'), operation: 'insert' },
+        { regex: new RegExp(`UPDATE\\s+["'\`]?${table}["'\`]?`, 'gi'), operation: 'update' },
+        { regex: new RegExp(`JOIN\\s+["'\`]?${table}["'\`]?`, 'gi'), operation: 'select' },
       ];
       
       for (const pattern of sqlPatterns) {
-        if (pattern.test(content) && !manifest.databaseTables.includes(table)) {
-          manifest.databaseTables.push(table);
+        if (pattern.regex.test(content)) {
+          this.recordTableUsage(manifest, table, pattern.operation);
         }
       }
     }
+  }
+
+  private recordTableUsage(
+    manifest: PageManifest,
+    tableName: string,
+    operation: DatabaseTableUsage['operations'][number]
+  ): void {
+    const existing = manifest.databaseTables.find(table => table.name === tableName);
+    if (existing) {
+      if (!existing.operations.includes(operation)) {
+        existing.operations.push(operation);
+      }
+      return;
+    }
+
+    manifest.databaseTables.push({ name: tableName, operations: [operation] });
   }
 
   private analyzeEdgeFunctionCalls(content: string, manifest: PageManifest): void {

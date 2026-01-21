@@ -170,6 +170,7 @@ export class AIContextExtractor {
   private async buildContext(manifest: PageManifest): Promise<AIContext> {
     const files: AIContextFile[] = [];
     const rootDir = this.config.analyzerConfig.rootDir || process.cwd();
+    const tableNames = this.getDatabaseTableNames(manifest.databaseTables);
     
     // Add the main page file
     const pageFullPath = path.join(rootDir, manifest.page);
@@ -200,20 +201,20 @@ export class AIContextExtractor {
     }
     
     // Add relevant type definitions
-    const typeFiles = await this.extractRelevantTypes(manifest);
+    const typeFiles = await this.extractRelevantTypes(manifest, tableNames);
     files.push(...typeFiles);
     
     // Extract database schema for relevant tables
-    const dbSchema = await this.extractDatabaseSchema(manifest.databaseTables);
+    const dbSchema = await this.extractDatabaseSchema(tableNames);
     
     // Extract edge function context
     const edgeFunctions = await this.extractEdgeFunctionContext(manifest.edgeFunctions);
     
     // Build summary
-    const summary = this.buildSummary(manifest, files);
+    const summary = this.buildSummary(manifest, files, tableNames);
     
     // Build instructions
-    const instructions = this.buildInstructions(manifest);
+    const instructions = this.buildInstructions(manifest, tableNames);
     
     return {
       generatedAt: new Date().toISOString(),
@@ -259,14 +260,17 @@ export class AIContextExtractor {
     };
   }
 
-  private async extractRelevantTypes(manifest: PageManifest): Promise<AIContextFile[]> {
+  private async extractRelevantTypes(
+    manifest: PageManifest,
+    tableNames: string[]
+  ): Promise<AIContextFile[]> {
     if (!this.config.includeTypes) return [];
     
     const files: AIContextFile[] = [];
     const rootDir = this.config.analyzerConfig.rootDir || process.cwd();
     
     // If using Supabase, extract relevant table types
-    if (this.config.supabaseTypesPath && manifest.databaseTables.length > 0) {
+    if (this.config.supabaseTypesPath && tableNames.length > 0) {
       const typesPath = path.join(rootDir, this.config.supabaseTypesPath);
       
       if (fs.existsSync(typesPath)) {
@@ -275,7 +279,7 @@ export class AIContextExtractor {
         // Extract only the types for tables used by this page
         let extractedTypes = '// Extracted database types for this page\n\n';
         
-        for (const table of manifest.databaseTables) {
+        for (const table of tableNames) {
           // Find the type definition for this table
           const tableRegex = new RegExp(
             `["']?${table}["']?\\s*:\\s*\\{[^}]*Row\\s*:\\s*\\{([^}]+)\\}`,
@@ -374,7 +378,11 @@ export class AIContextExtractor {
     return contexts;
   }
 
-  private buildSummary(manifest: PageManifest, files: AIContextFile[]): string {
+  private buildSummary(
+    manifest: PageManifest,
+    files: AIContextFile[],
+    tableNames: string[]
+  ): string {
     const lines = [
       `Page: ${manifest.route}`,
       `File: ${manifest.page}`,
@@ -383,7 +391,7 @@ export class AIContextExtractor {
       `  - ${manifest.components.length} components`,
       `  - ${manifest.hooks.length} hooks`,
       `  - ${manifest.utils.length} utilities`,
-      `  - ${manifest.databaseTables.length} database tables: ${manifest.databaseTables.join(', ') || 'none'}`,
+      `  - ${tableNames.length} database tables: ${tableNames.join(', ') || 'none'}`,
       `  - ${manifest.edgeFunctions.length} edge functions: ${manifest.edgeFunctions.join(', ') || 'none'}`,
       '',
       `Total files in context: ${files.length}`,
@@ -400,15 +408,19 @@ export class AIContextExtractor {
     return lines.join('\n');
   }
 
-  private buildInstructions(manifest: PageManifest): string[] {
+  private buildInstructions(manifest: PageManifest, tableNames: string[]): string[] {
     return [
       `You are working on the ${manifest.route} page.`,
       `ONLY modify files listed in this context. Do not create new files without explicit permission.`,
-      `Database tables available: ${manifest.databaseTables.join(', ') || 'none'}`,
+      `Database tables available: ${tableNames.join(', ') || 'none'}`,
       `Edge functions available: ${manifest.edgeFunctions.join(', ') || 'none'}`,
       `If you need to import something not in this context, ASK FIRST.`,
       `After making changes, the manifest must be regenerated to stay in sync.`
     ];
+  }
+
+  private getDatabaseTableNames(tables: PageManifest['databaseTables']): string[] {
+    return tables.map(table => table.name);
   }
 
   private pascalCase(str: string): string {

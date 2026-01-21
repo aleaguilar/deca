@@ -97,7 +97,10 @@ function parseFileImports(filePath: string, srcDir: string): { internal: Set<str
   
   const content = fs.readFileSync(filePath, 'utf-8');
   const importRegex = /import\s+(?:{[^}]+}|\*\s+as\s+\w+|\w+)\s+from\s+['"]([^'"]+)['"]/g;
+  const exportStarRegex = /export\s+(?:type\s+)?\*\s+(?:as\s+\w+\s+)?from\s+['"]([^'"]+)['"]/g;
+  const exportNamedRegex = /export\s+(?:type\s+)?{[^}]+}\s+from\s+['"]([^'"]+)['"]/g;
   const requireRegex = /require\s*\(\s*['"]([^'"]+)['"]\s*\)/g;
+  const dynamicImportRegex = /import\s*\(\s*['"]([^'"]+)['"]\s*\)/g;
   
   let match;
   
@@ -105,7 +108,19 @@ function parseFileImports(filePath: string, srcDir: string): { internal: Set<str
     categorizeImport(match[1], filePath, srcDir, result);
   }
   
+  while ((match = exportStarRegex.exec(content)) !== null) {
+    categorizeImport(match[1], filePath, srcDir, result);
+  }
+  
+  while ((match = exportNamedRegex.exec(content)) !== null) {
+    categorizeImport(match[1], filePath, srcDir, result);
+  }
+  
   while ((match = requireRegex.exec(content)) !== null) {
+    categorizeImport(match[1], filePath, srcDir, result);
+  }
+  
+  while ((match = dynamicImportRegex.exec(content)) !== null) {
     categorizeImport(match[1], filePath, srcDir, result);
   }
   
@@ -122,7 +137,10 @@ function parseFileImportSpecifiers(filePath: string): { internal: Set<string>; e
   
   const content = fs.readFileSync(filePath, 'utf-8');
   const importRegex = /import\s+(?:{[^}]+}|\*\s+as\s+\w+|\w+)\s+from\s+['"]([^'"]+)['"]/g;
+  const exportStarRegex = /export\s+(?:type\s+)?\*\s+(?:as\s+\w+\s+)?from\s+['"]([^'"]+)['"]/g;
+  const exportNamedRegex = /export\s+(?:type\s+)?{[^}]+}\s+from\s+['"]([^'"]+)['"]/g;
   const requireRegex = /require\s*\(\s*['"]([^'"]+)['"]\s*\)/g;
+  const dynamicImportRegex = /import\s*\(\s*['"]([^'"]+)['"]\s*\)/g;
   
   let match;
   
@@ -142,7 +160,19 @@ function parseFileImportSpecifiers(filePath: string): { internal: Set<string>; e
     recordSpecifier(match[1]);
   }
   
+  while ((match = exportStarRegex.exec(content)) !== null) {
+    recordSpecifier(match[1]);
+  }
+  
+  while ((match = exportNamedRegex.exec(content)) !== null) {
+    recordSpecifier(match[1]);
+  }
+  
   while ((match = requireRegex.exec(content)) !== null) {
+    recordSpecifier(match[1]);
+  }
+  
+  while ((match = dynamicImportRegex.exec(content)) !== null) {
     recordSpecifier(match[1]);
   }
   
@@ -576,7 +606,7 @@ function findAllModules(srcDir: string): string[] {
     const items = fs.readdirSync(dir);
     
     // Check if this directory has a CONTEXT.yaml
-    if (items.includes('CONTEXT.yaml') && relativePath) {
+    if (items.includes('CONTEXT.yaml')) {
       modules.push(relativePath);
     }
     
@@ -777,6 +807,7 @@ async function main() {
   for (const modulePath of modules) {
     const result = reconcileModule(modulePath, srcDir);
     results.push(result);
+    const moduleLabel = modulePath || '.';
     
     const discCount = 
       result.discrepancies.phantom_internal.length +
@@ -791,9 +822,9 @@ async function main() {
     totalDiscrepancies += discCount;
     
     if (result.balanced) {
-      log(`\n✅ ${modulePath}: BALANCED`, GREEN);
+      log(`\n✅ ${moduleLabel}: BALANCED`, GREEN);
     } else {
-      log(`\n❌ ${modulePath}: UNBALANCED (${discCount} discrepancies)`, RED);
+      log(`\n❌ ${moduleLabel}: UNBALANCED (${discCount} discrepancies)`, RED);
       
       if (result.discrepancies.phantom_internal.length > 0) {
         log(`   📖 Phantom internal deps (in manifest, not in code):`, YELLOW);

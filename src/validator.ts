@@ -169,16 +169,27 @@ export class ManifestValidator {
     summary: ValidationSummary
   ): void {
     const currentComponents = new Set(current.components.map(c => c.path));
-    const existingComponents = new Set(existing.dependencies?.components?.map((c: any) => c.path) || []);
+    const existingComponents = new Set<string>(
+      (existing.dependencies?.components || [])
+        .map((c: { path?: string }) => c.path)
+        .filter((path: unknown): path is string => typeof path === 'string' && path.length > 0)
+    );
 
     const currentHooks = new Set(current.hooks.map(h => h.path));
-    const existingHooks = new Set(existing.dependencies?.hooks?.map((h: any) => h.path) || []);
+    const existingHooks = new Set<string>(
+      (existing.dependencies?.hooks || [])
+        .map((h: { path?: string }) => h.path)
+        .filter((path: unknown): path is string => typeof path === 'string' && path.length > 0)
+    );
 
-    const currentTables = new Set(current.databaseTables);
-    const existingTables = new Set(existing.backend?.databaseTables || []);
+    const currentTables = new Set(current.databaseTables.map(table => table.name));
+    const existingTables = new Set<string>(this.normalizeTableNames(existing.backend?.databaseTables || []));
 
     const currentEdgeFunctions = new Set(current.edgeFunctions);
-    const existingEdgeFunctions = new Set(existing.backend?.edgeFunctions || []);
+    const existingEdgeFunctions = new Set<string>(
+      (existing.backend?.edgeFunctions || [])
+        .filter((func: unknown): func is string => typeof func === 'string')
+    );
 
     let isStale = false;
 
@@ -330,6 +341,19 @@ export class ManifestValidator {
       console.log('  3. Remove any orphaned files or add them to .gitignore');
     }
     console.log('='.repeat(60) + '\n');
+  }
+
+  private normalizeTableNames(tables: unknown[]): string[] {
+    return tables
+      .map((table) => {
+        if (typeof table === 'string') return table;
+        if (table && typeof table === 'object' && 'name' in table) {
+          const { name } = table as { name?: unknown };
+          return typeof name === 'string' ? name : null;
+        }
+        return null;
+      })
+      .filter((name): name is string => Boolean(name));
   }
 }
 

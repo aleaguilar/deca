@@ -165,9 +165,9 @@ export class ManifestGenerator {
       
       // Tables
       for (const table of manifest.databaseTables) {
-        allTables.add(table);
-        if (!tableUsage[table]) tableUsage[table] = [];
-        tableUsage[table].push(manifest.page);
+        allTables.add(table.name);
+        if (!tableUsage[table.name]) tableUsage[table.name] = [];
+        tableUsage[table.name].push(manifest.page);
       }
       
       // Edge Functions

@@ -106,6 +106,133 @@ export interface EvidenceLedger {
 }
 
 // -----------------------------------------------------------------------------
+// Standardized findings model (CLI/CI)
+// -----------------------------------------------------------------------------
+
+export enum Severity {
+  info = 'info',
+  warn = 'warn',
+  error = 'error',
+}
+
+export enum Confidence {
+  low = 'low',
+  medium = 'medium',
+  high = 'high',
+}
+
+export type FindingSource = 'depcruise' | 'knip' | 'madge' | 'manifest' | 'doctor';
+
+export interface FindingLocation {
+  line?: number;
+  column?: number;
+}
+
+export interface FindingReference {
+  type: 'command' | 'path' | 'url';
+  value: string;
+}
+
+export interface Finding {
+  id: string;
+  source: FindingSource;
+  severity: Severity;
+  confidence: Confidence;
+  summary: string;
+  message: string;
+  rootCause?: string;
+  suggestion?: string;
+  verifyHint?: string;
+  file?: string;
+  location?: FindingLocation;
+  references?: FindingReference[];
+  raw?: unknown;
+}
+
+export interface Report {
+  summary: { total: number; bySeverity: Record<Severity, number> };
+  items: Finding[];
+}
+
+export const severityRank: Record<Severity, number> = {
+  [Severity.error]: 0,
+  [Severity.warn]: 1,
+  [Severity.info]: 2,
+};
+
+export const confidenceRank: Record<Confidence, number> = {
+  [Confidence.high]: 0,
+  [Confidence.medium]: 1,
+  [Confidence.low]: 2,
+};
+
+export const normalizeSeverity = (input: string): Severity => {
+  const normalized = String(input ?? '').trim().toLowerCase();
+
+  switch (normalized) {
+    case 'error':
+    case 'err':
+    case 'fatal':
+    case 'critical':
+    case 'fail':
+      return Severity.error;
+    case 'warn':
+    case 'warning':
+      return Severity.warn;
+    case 'info':
+    case 'information':
+    case 'note':
+    case 'hint':
+      return Severity.info;
+    default:
+      return Severity.warn;
+  }
+};
+
+export const computeSummary = (items: Finding[]): Report['summary'] => {
+  const bySeverity: Record<Severity, number> = {
+    [Severity.info]: 0,
+    [Severity.warn]: 0,
+    [Severity.error]: 0,
+  };
+
+  for (const item of items) {
+    bySeverity[item.severity] += 1;
+  }
+
+  return {
+    total: items.length,
+    bySeverity,
+  };
+};
+
+export const sortAndPrioritize = (items: Finding[]): Finding[] => {
+  return items.slice().sort((a, b) => {
+    const severityDiff = severityRank[a.severity] - severityRank[b.severity];
+    if (severityDiff !== 0) {
+      return severityDiff;
+    }
+
+    const confidenceDiff = confidenceRank[a.confidence] - confidenceRank[b.confidence];
+    if (confidenceDiff !== 0) {
+      return confidenceDiff;
+    }
+
+    const fileDiff = (a.file || '').localeCompare(b.file || '');
+    if (fileDiff !== 0) {
+      return fileDiff;
+    }
+
+    const summaryDiff = a.summary.localeCompare(b.summary);
+    if (summaryDiff !== 0) {
+      return summaryDiff;
+    }
+
+    return a.id.localeCompare(b.id);
+  });
+};
+
+// -----------------------------------------------------------------------------
 // AI Review (minimal schema)
 // -----------------------------------------------------------------------------
 
