@@ -25,30 +25,53 @@ export function installGitHooks(workspacePath: string): void {
   const preCommitPath = path.join(hooksDir, 'pre-commit');
   const preCommitContent = `#!/bin/sh
 # DECA Pre-commit Hook
-# Verifies that all claims match reality before allowing commit
+# v0.9: Mirrors CI gates locally for fast feedback.
+# CI remains the hard gate; this is the local mirror.
 
-echo "🔍 DECA: Verifying claims..."
+echo "🔍 DECA: Running local gates..."
 
-# Run DECA reconcile
+# Require a selected work item (forces commit association)
+WORK_ITEM_FILE=".deca/ledger/current-work-item.json"
+if [ ! -f "$WORK_ITEM_FILE" ]; then
+  echo ""
+  echo "❌ DECA: No current work item selected."
+  echo "   Run: deca ledger init ...   (or)   deca ledger select <workItemId>"
+  echo ""
+  exit 1
+fi
+
+# Run DECA reconcile (strict)
 if command -v deca >/dev/null 2>&1; then
-  deca reconcile
+  deca reconcile --strict
 else
-  npx deca-cli reconcile
+  npx --yes @deca-dev/cli deca reconcile --strict
 fi
 
 # Check exit code
 if [ $? -ne 0 ]; then
   echo ""
-  echo "❌ DECA: Reconciliation failed!"
+  echo "❌ DECA: Reconciliation failed."
   echo "   Fix the mismatches above before committing."
-  echo ""
-  echo "   To skip this check (not recommended):"
-  echo "   git commit --no-verify"
   echo ""
   exit 1
 fi
 
-echo "✅ DECA: All claims verified!"
+# Ledger gate (merge mode)
+if command -v deca >/dev/null 2>&1; then
+  deca ledger validate --mode merge
+else
+  npx --yes @deca-dev/cli deca ledger validate --mode merge
+fi
+
+if [ $? -ne 0 ]; then
+  echo ""
+  echo "❌ DECA: Evidence ledger is not valid for merge gate."
+  echo "   Fill required steps/evidence (or mark deferrals) before committing."
+  echo ""
+  exit 1
+fi
+
+echo "✅ DECA: Local gates passed!"
 `;
 
   fs.writeFileSync(preCommitPath, preCommitContent);
@@ -58,21 +81,41 @@ echo "✅ DECA: All claims verified!"
   const commitMsgPath = path.join(hooksDir, 'commit-msg');
   const commitMsgContent = `#!/bin/sh
 # DECA Commit-msg Hook
-# Adds session ID to commit message if session is active
+# v0.9: Ensures commits are bound to BOTH:
+# - session id
+# - work item id
 
-SESSION_FILE=".deca_session.json"
+SESSION_FILE=".deca/session/current.json"
+WORK_ITEM_FILE=".deca/ledger/current-work-item.json"
 
-if [ -f "$SESSION_FILE" ]; then
-  SESSION_ID=$(grep -o '"id": *"[^"]*"' "$SESSION_FILE" | head -1 | cut -d'"' -f4)
-  
-  if [ -n "$SESSION_ID" ]; then
-    # Check if commit message already has session ID
-    if ! grep -q "session:" "$1"; then
-      # Append session ID to commit message
-      echo "" >> "$1"
-      echo "DECA session: $SESSION_ID" >> "$1"
-    fi
-  fi
+if [ ! -f "$SESSION_FILE" ]; then
+  echo "❌ DECA: No active session. Run: deca start"
+  exit 1
+fi
+if [ ! -f "$WORK_ITEM_FILE" ]; then
+  echo "❌ DECA: No current work item selected. Run: deca ledger init ... (or) deca ledger select <id>"
+  exit 1
+fi
+
+SESSION_ID=$(grep -o '"sessionId": *"[^"]*"' "$SESSION_FILE" | head -1 | cut -d'"' -f4)
+WORK_ITEM_ID=$(grep -o '"workItemId": *"[^"]*"' "$WORK_ITEM_FILE" | head -1 | cut -d'"' -f4)
+
+if [ -z "$SESSION_ID" ]; then
+  echo "❌ DECA: Could not read sessionId from $SESSION_FILE"
+  exit 1
+fi
+if [ -z "$WORK_ITEM_ID" ]; then
+  echo "❌ DECA: Could not read workItemId from $WORK_ITEM_FILE"
+  exit 1
+fi
+
+# Append binding if not present
+if ! grep -q "DECA session:" "$1"; then
+  echo "" >> "$1"
+  echo "DECA session: $SESSION_ID" >> "$1"
+fi
+if ! grep -q "DECA work-item:" "$1"; then
+  echo "DECA work-item: $WORK_ITEM_ID" >> "$1"
 fi
 `;
 

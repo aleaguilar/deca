@@ -30,3 +30,5 @@ export * from './workflow';
 // Development log types
 export * from './devlog';
 
+// Evidence ledger types (v0.9.0)
+export * from './ledger';

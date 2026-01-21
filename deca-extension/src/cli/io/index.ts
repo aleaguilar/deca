@@ -29,3 +29,9 @@ export {
   type TaskmasterStatus
 } from './taskmaster';
 
+export {
+  getCurrentWorkItem,
+  setCurrentWorkItem,
+  clearCurrentWorkItem,
+  type CurrentWorkItemContext
+} from './work-item-store';

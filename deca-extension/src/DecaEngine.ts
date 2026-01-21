@@ -1060,26 +1060,66 @@ export class DecaEngine {
     try {
       const content = fs.readFileSync(filePath, 'utf-8');
       const warnings: string[] = [];
-      
-      // eval() usage
-      if (/\beval\s*\(/.test(content)) {
-        warnings.push(`eval() usage detected - may bypass import checks`);
-      }
-      
-      // new Function()
-      if (/new\s+Function\s*\(/.test(content)) {
-        warnings.push(`Function constructor detected - may execute arbitrary code`);
-      }
-      
-      // Dynamic require with variable (not string literal)
-      if (/require\s*\(\s*[^'"`\s]/.test(content)) {
-        warnings.push(`Dynamic require() with variable detected`);
-      }
-      
-      // Dynamic import with variable (not string literal)  
-      if (/import\s*\(\s*[^'"`\s]/.test(content)) {
-        warnings.push(`Dynamic import() with variable detected`);
-      }
+
+      // Use TypeScript AST to avoid false positives from comments/snippets/regex literals.
+      // (Regex scanning would match our OWN detection patterns and template examples.)
+      const scriptKind = filePath.endsWith('.tsx') ? ts.ScriptKind.TSX :
+                         filePath.endsWith('.jsx') ? ts.ScriptKind.JSX :
+                         filePath.endsWith('.ts') ? ts.ScriptKind.TS : ts.ScriptKind.JS;
+
+      const sourceFile = ts.createSourceFile(
+        filePath,
+        content,
+        ts.ScriptTarget.Latest,
+        true,
+        scriptKind
+      );
+
+      let hasEval = false;
+      let hasFunctionCtor = false;
+      let hasDynamicRequire = false;
+      let hasDynamicImport = false;
+
+      const visit = (node: ts.Node): void => {
+        if (ts.isCallExpression(node)) {
+          // eval(...)
+          if (ts.isIdentifier(node.expression) && node.expression.text === 'eval') {
+            hasEval = true;
+          }
+
+          // require(<non-string>)
+          if (ts.isIdentifier(node.expression) && node.expression.text === 'require') {
+            const arg = node.arguments[0];
+            if (arg && !ts.isStringLiteral(arg)) {
+              hasDynamicRequire = true;
+            }
+          }
+
+          // import(<non-string>)
+          if (node.expression.kind === ts.SyntaxKind.ImportKeyword) {
+            const arg = node.arguments[0];
+            if (arg && !ts.isStringLiteral(arg)) {
+              hasDynamicImport = true;
+            }
+          }
+        }
+
+        // new Function(...)
+        if (ts.isNewExpression(node)) {
+          if (ts.isIdentifier(node.expression) && node.expression.text === 'Function') {
+            hasFunctionCtor = true;
+          }
+        }
+
+        ts.forEachChild(node, visit);
+      };
+
+      visit(sourceFile);
+
+      if (hasEval) warnings.push(`eval() usage detected - may bypass import checks`);
+      if (hasFunctionCtor) warnings.push(`Function constructor detected - may execute arbitrary code`);
+      if (hasDynamicRequire) warnings.push(`Dynamic require() with variable detected`);
+      if (hasDynamicImport) warnings.push(`Dynamic import() with variable detected`);
       
       return warnings;
     } catch {
@@ -2203,6 +2243,23 @@ export class DecaEngine {
     
     // Install git hooks
     await this.installGitHooks(workspacePath);
+
+    // If a session snapshot exists, refresh its manifest hashes to avoid
+    // flagging install-generated manifest regeneration as "tampering".
+    // (Install is an intentional, DECA-managed regeneration operation.)
+    const sessionSnapshotPath = path.join(workspacePath, '.deca_session.json');
+    if (fs.existsSync(sessionSnapshotPath)) {
+      try {
+        const snap = safeReadJsonFile<SessionSnapshot>(sessionSnapshotPath, {} as SessionSnapshot);
+        const updated: SessionSnapshot = {
+          ...snap,
+          manifestHashes,
+        };
+        fs.writeFileSync(sessionSnapshotPath, JSON.stringify(updated, null, 2));
+      } catch {
+        // ignore
+      }
+    }
   }
 
   // --------------------------------------------------------------------------
@@ -2571,9 +2628,8 @@ constraints:
     files: ModuleInfo[]
   ): Promise<void> {
     const contextPath = path.join(workspacePath, dirPath, 'CONTEXT.yaml');
-    
-    // Don't overwrite existing manifests
-    if (fs.existsSync(contextPath)) return;
+    // v0.9: Generated manifests are the single source of truth.
+    // Always regenerate on install/update to avoid drift.
     
     // Build per-file module entries with full metadata
     const moduleEntries: string[] = [];
@@ -2591,48 +2647,69 @@ constraints:
     type: ${file.type}`;
       
       // Add exports section (v0.5.3)
-      if (file.exportDetails) {
-        const ed = file.exportDetails;
-        const hasExports = ed.functions.length > 0 || ed.components.length > 0 || 
-                          ed.hooks.length > 0 || ed.types.length > 0 || ed.constants.length > 0;
-        
+      // Always include raw exports to avoid drift (e.g., "default" export).
+      {
+        const ed = file.exportDetails ?? { functions: [], components: [], hooks: [], types: [], constants: [], raw: [] };
+
+        const declared = new Set<string>();
+        for (const fn of ed.functions) declared.add(fn.name);
+        for (const c of ed.components) declared.add(c.name);
+        for (const h of ed.hooks) declared.add(h.name);
+        for (const t of ed.types) declared.add(t.name);
+        for (const c of ed.constants) declared.add(c);
+
+        const extraConstants =
+          (file.exports ?? [])
+            .filter((e) => !declared.has(e))
+            .filter((e, i, arr) => arr.indexOf(e) === i);
+
+        const constants = [...ed.constants, ...extraConstants]
+          .filter((c, i, arr) => arr.indexOf(c) === i);
+
+        const hasExports =
+          ed.functions.length > 0 ||
+          ed.components.length > 0 ||
+          ed.hooks.length > 0 ||
+          ed.types.length > 0 ||
+          constants.length > 0;
+
         if (hasExports) {
           entry += `\n    exports:`;
-          
+
           if (ed.functions.length > 0) {
             entry += `\n      functions:`;
             for (const fn of ed.functions) {
               entry += `\n        - name: "${fn.name}"`;
-              if (fn.async) entry += `\n          async: true`;
+              if ((fn as any).async) entry += `\n          async: true`;
             }
           }
-          
+
           if (ed.components.length > 0) {
             entry += `\n      components:`;
             for (const comp of ed.components) {
               entry += `\n        - name: "${comp.name}"`;
-              if (comp.props && comp.props.length > 0) {
-                entry += `\n          props: [${comp.props.map(p => `"${p}"`).join(', ')}]`;
+              if ((comp as any).props && (comp as any).props.length > 0) {
+                entry += `\n          props: [${(comp as any).props.map((p: string) => `"${p}"`).join(', ')}]`;
               }
             }
           }
-          
+
           if (ed.hooks.length > 0) {
             entry += `\n      hooks:`;
             for (const hook of ed.hooks) {
               entry += `\n        - name: "${hook.name}"`;
             }
           }
-          
+
           if (ed.types.length > 0) {
             entry += `\n      types:`;
             for (const type of ed.types) {
               entry += `\n        - { name: "${type.name}", kind: "${type.kind}" }`;
             }
           }
-          
-          if (ed.constants.length > 0) {
-            entry += `\n      constants: [${ed.constants.map(c => `"${c}"`).join(', ')}]`;
+
+          if (constants.length > 0) {
+            entry += `\n      constants: [${constants.map((c) => `"${c}"`).join(', ')}]`;
           }
         }
       }
@@ -2737,8 +2814,18 @@ constraints:
     const moduleDir = path.dirname(path.join(workspacePath, module.path));
     const contextPath = path.join(moduleDir, 'CONTEXT.yaml');
     
-    // Don't overwrite existing
-    if (fs.existsSync(contextPath)) return;
+    // v0.9: Prefer generated manifests as the single source of truth.
+    // If an enhanced manifest exists, keep it; otherwise regenerate/migrate.
+    if (fs.existsSync(contextPath)) {
+      try {
+        const existing = fs.readFileSync(contextPath, 'utf-8');
+        if (existing.includes('# DECA Context Manifest (v0.5.3 Enhanced)')) {
+          return;
+        }
+      } catch {
+        // continue and overwrite
+      }
+    }
     
     const internalImports = module.imports.filter(i => i.startsWith('.') || i.startsWith('@/') || i.startsWith('~/'));
     const externalImports = module.imports.filter(i => !i.startsWith('.') && !i.startsWith('@/') && !i.startsWith('~/'));

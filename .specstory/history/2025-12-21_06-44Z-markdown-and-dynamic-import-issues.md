@@ -156,7 +156,7 @@ Lint paths:
 Lint results
 
 
-No lint errors found
+**No lint errors found**
 </details>
 </tool-use>
 
@@ -178,14 +178,14 @@ Both issues are resolved.</details></think>
 Both issues have been fixed:
 
 **1. Markdown file** (`.specstory/history/2025-12-13_16-48Z-deca-enforcement-workflow-setup.md`):
-- Added `text` language label to the fenced code block (fixes MD040/MD046)
-- Changed emphasis from asterisks (`*...*`) to underscores (`_..._`) (fixes MD049)
+   - Added `text` language label to the fenced code block (fixes MD040/MD046)
+   - Changed emphasis from asterisks (`*...*`) to underscores (`_..._`) (fixes MD049)
 
 **2. TypeScript file** (`v2 Test/fdm-toolkit/ui/SystemMatrix/hooks/useMatrixData.ts`):
-- Removed the accidental space in the template literal: `@/..${ path}` → `@/..${path}`
-- Added error logging to the previously empty catch block: now logs the import error with the path context using `console.debug()`, so import failures are visible while still falling through to the fetch attempt
+   - Removed the accidental space in the template literal: `@/..${ path}` → `@/..${path}`
+   - Added error logging to the previously empty catch block: now logs the import error with the path context using `console.debug()`, so import failures are visible while still falling through to the fetch attempt
 
-_Context improved by Giga AI - used DECA workspace rules._
+*Context improved by Giga AI - used DECA workspace rules.*
 
 ---
 

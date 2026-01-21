@@ -39,7 +39,10 @@ import {
   runTaskCommand,
   runUpdateCommand,
   runTaskmasterCheck,
-  runRecipeCommand
+  runRecipeCommand,
+  runLedgerCommand,
+  runFrameworkCommand,
+  runSystemMap
 } from './commands';
 
 // Import update checker for deca start notification
@@ -166,6 +169,11 @@ async function main(): Promise<void> {
     case 'start': {
       // --direct bypasses sandbox (for quick trusted changes)
       const useSandbox = !opts.direct;
+      
+      // v0.9: Fail-fast gate.
+      // Start must not proceed if DECA cannot reconcile in strict mode.
+      await runReconcile(workspacePath, true);
+      
       await runStart(workspacePath, {
         description: opts.description,
         sandbox: useSandbox,
@@ -196,6 +204,8 @@ async function main(): Promise<void> {
       log('Note: sandbox is now the default mode. Use "deca start" directly.', colors.dim);
       switch (subCommand) {
         case 'start':
+          // v0.9: Fail-fast gate for legacy entry too.
+          await runReconcile(workspacePath, true);
           await runStart(workspacePath, {
             description: opts.description,
             sandbox: true,
@@ -317,6 +327,27 @@ async function main(): Promise<void> {
       const recipeName = args[1];
       const continueOnError = args.includes('--continue-on-error');
       await runRecipeCommand(workspacePath, recipeName, { continueOnError });
+      break;
+    }
+
+    // ========== Evidence Ledger (v0.9.0) ==========
+    case 'ledger': {
+      const subCommand = args[1] || 'help';
+      await runLedgerCommand(workspacePath, subCommand, args.slice(2));
+      break;
+    }
+
+    // ========== Framework Runner (v0.9.0) ==========
+    case 'framework': {
+      const subCommand = args[1] || 'help';
+      await runFrameworkCommand(workspacePath, subCommand, args.slice(2));
+      break;
+    }
+
+    // ========== System Map (DECA repo only) ==========
+    case 'system-map':
+    case 'map': {
+      await runSystemMap(workspacePath, args.slice(1));
       break;
     }
     

@@ -239,6 +239,9 @@ export const DEFAULT_CONFIG: DecaConfig = {
     '**/node_modules/**', '**/.*/**', '**/examples/**', '**/templates/**', '**/docs/**'
   ],
   manifestLocation: 'colocated',
+  // Prefer AST-based import extraction by default to avoid false positives from
+  // comments/template strings (regex can match "import ..." inside snippets).
+  importExtraction: 'ast',
   orphanDetection: DEFAULT_ORPHAN_DETECTION,
   hotFileThreshold: 5,
   maxManifestAge: 24,

@@ -24,6 +24,7 @@ Along with each `CONTEXT.yaml` file, there should be a `DEV_LOG.yaml` file to tr
 *   The agent parses the PRD with Taskmaster (if enabled).
 *   Tasks are created and executed.
 *   A coding session can be categorized as a new feature, upgrade, debug, or plan.
+*   The DEV_LOG should be previewable via HTML for human readability, with clear timestamps.
 
 ### Proposed File Structure
 
@@ -41,6 +42,66 @@ src/
 ```
 
 ## CODING STANDARDS
+
+When requesting modifications from the AI assistant, the following is a good template to use:
+
+1.  Clearly state the issues and the desired behavior.
+2.  Describe the workflow step-by-step.
+3.  Specify any dependencies or integrations (e.g., CJ dropshipping, Shopify API).
+4.  Provide refactoring constraints:
+    *   Delete dead/unused code
+    *   Isolate the refactor from the rest of the app
+    *   Use existing shared components (don't reinvent)
+    *   Trace dependencies before modifying shared components
+
+Example:
+
+```
+It seems there are a lot of issues and code that doesn't follow a logical order here. How this should work is:
+
+1) When search runs, the search is filtered by 1000+ in stock, which means, all variants must have stock
+
+2) Periodically, CJ sends inventory snapshots via webhooks, that should update these
+
+3) When no updates have been received, the stock level of each variant should be checked as a cron job
+
+4) When a variant is out of stock, then deactivate it from Shopify
+
+What I want you is to consider refactor this, deleting dead code, unused functions, etc. Also, completely ISOLATE this refactor from the rest of the app, only using shared components or code, but:
+
+1) Do not build anything from scratch if it exists
+2) If you're modifying any component, trace its dependencies to anticipate regressions from other parts of the app
+```
+
+### Good Refactoring Request Template
+
+A well-structured refactoring request should include:
+
+1.  Clear workflow explanation of how the system SHOULD work, step by step (e.g., "When search runs → webhooks update → cron checks → deactivation happens").
+2.  Explicit refactor goals like "delete dead code, unused functions".
+3.  Isolation requirements — "completely ISOLATE this refactor from the rest of the app, only using shared components".
+4.  Constraints to prevent over-engineering: "Do not build anything from scratch if it exists" and "If modifying any component, trace its dependencies to anticipate regressions from other parts of the app".
+
+This structure gives the AI clear boundaries, a mental model of the target state, and guardrails against scope creep.
+
+### What Makes This a Great Refactoring Prompt
+
+| Element             | Example from your prompt                                                     | Why it works                                                |
+| ------------------- | ---------------------------------------------------------------------------- | ----------------------------------------------------------- |
+| **Target workflow** | 1) Search filtered by stock → 2) Webhooks update → 3) Cron fallback → 4) Deactivate | Gives AI a mental model of the desired state                |
+| **Explicit scope**  | "Delete dead code, unused functions"                                         | Clear, actionable goals                                     |
+| **Isolation boundary** | "Completely ISOLATE from the rest of the app"                                | Prevents scope creep                                        |
+| **Reuse constraint**  | "Don't build from scratch if it exists"                                     | Stops AI from over-engineering                              |
+| **Regression awareness** | "Trace dependencies to anticipate regressions"                               | Forces impact analysis first                                |
+
+### The Anti-Patterns It Prevents
+
+*   ❌ AI refactoring unrelated code "while it's at it"
+*   ❌ Creating new abstractions instead of using existing ones
+*   ❌ Breaking dependent code without realizing it
+*   ❌ Adding features that weren't requested
+
+This prompt structure aligns perfectly with DECA's philosophy: **declare intent, verify impact, isolate changes**.
 
 ## WORKFLOW & RELEASE RULES
 
@@ -514,3 +575,218 @@ To resolve this, run the following command to clean up the stale worktree refere
 ```bash
 git worktree prune
 ```
+
+## 🧪 DECA Testing & Adoption Review Guide
+
+### Phase 1: Automated Tests
+
+Run the full test suite to verify core functionality:
+
+```bash
+cd deca-extension
+
+# Run all tests
+npm test
+
+# Run with coverage report
+npm run test:coverage
+
+# Run specific test suites
+npm test -- --testPathPattern="DecaEngine"
+npm test -- --testPathPattern="integration"
+npm test -- --testPathPattern="security"
+```
+
+**Tests Available (18 test files):**
+| Test File | What It Verifies |
+|-----------|------------------|
+| `DecaEngine.test.ts` | Core verification engine |
+| `integration.test.ts` | End-to-end workflows |
+| `installation-scenarios.test.ts` | Init/install flows |
+| `sandbox-mode.test.ts` | Sandbox session management |
+| `orphan-detection.test.ts` | Dead code detection |
+| `hot-files.test.ts` | High-coupling file detection |
+| `security.test.ts` | Security audit rules |
+| `security-regression.test.ts` | Regression prevention |
+| `database-tracking.test.ts` | DB query pattern detection |
+| `external-api-tracking.test.ts` | API call tracking |
+| `broken-imports.test.ts` | Import validation |
+| `stale-manifests.test.ts` | Manifest freshness |
+| `backward-compatibility.test.ts` | Version compatibility |
+
+---
+
+### Phase 2: Manual CLI Testing Checklist
+
+**Pre-flight: Build & Version Check**
+```bash
+cd deca-extension
+npm run compile                    # Build TypeScript
+npx ts-node src/cli/index.ts --version
+npx ts-node src/cli/index.ts --help
+```
+
+#### 2.1 Project Setup Commands
+
+| # | Command | Expected Result |
+|---|---------|-----------------|
+| 1 | `deca status` | Shows "DECA not installed" or current status |
+| 2 | `deca init` | Creates DECA_BASELINE.json, CONTEXT.yaml, hooks |
+| 3 | `deca init --taskmaster` | Also creates .taskmaster/config.json, .mcp.json |
+| 4 | `deca install` | Regenerates all manifests and baseline |
+| 5 | `deca uninstall` | Removes DECA files (preserves user .cursorrules) |
+
+#### 2.2 Session Commands
+
+| # | Command | Expected Result |
+|---|---------|-----------------|
+| 6 | `deca start` | Creates session ID, shows pending tasks (if enabled) |
+| 7 | `deca start --direct` | Skips sandbox mode |
+| 8 | `deca status` | Shows active session info |
+| 9 | `deca reconcile` | Verifies manifests match code |
+| 10 | `deca reconcile --strict` | Warnings become errors |
+| 11 | `deca end` | Closes session, logs to DEV_LOG |
+
+#### 2.3 Sandbox Commands (if using sandbox)
+
+| # | Command | Expected Result |
+|---|---------|-----------------|
+| 12 | `deca review` | Shows diff of sandbox changes |
+| 13 | `deca merge` | Applies sandbox to main branch |
+| 14 | `deca discard` | Discards sandbox changes |
+
+#### 2.4 Analysis & Audit
+
+| # | Command | Expected Result |
+|---|---------|-----------------|
+| 15 | `deca tools` | Lists installed analysis tools |
+| 16 | `deca tools --install` | Installs missing tools |
+| 17 | `deca audit` | Runs security & quality audit |
+| 18 | `deca audit rules` | Lists all audit rules |
+| 19 | `deca audit --category security` | Security rules only |
+| 20 | `deca analyze` | Full analysis (deps, circular, unused) |
+
+#### 2.5 Workflow & Impact
+
+| # | Command | Expected Result |
+|---|---------|-----------------|
+| 21 | `deca workflow discover` | Discovers DB-backed workflows |
+| 22 | `deca workflow tables` | Lists detected tables |
+| 23 | `deca impact users.email` | Shows field impact analysis |
+
+#### 2.6 DEV_LOG
+
+| # | Command | Expected Result |
+|---|---------|-----------------|
+| 24 | `deca log show src` | Shows module development log |
+| 25 | `deca log show --all` | Shows all logs |
+| 26 | `deca log init src --name "Test"` | Creates DEV_LOG.yaml |
+
+---
+
+## User Guide for DECA
+
+### Introduction
+
+DECA (Double-Entry Coding Architecture) is a system designed to bring accounting principles to AI-assisted software development. It ensures that all code changes are tracked and verified, providing a reliable and auditable development process.
+
+### Getting Started with DECA
+
+This guide provides comprehensive instructions for new users to understand, install, and effectively utilize DECA in their projects.
+
+#### Installation
+
+1.  **Prerequisites:**
+
+    *   Node.js (version 20 or higher)
+    *   npm (Node Package Manager) or yarn
+    *   Git
+
+2.  **Installation Steps:**
+
+    *   Open your project's root directory in the terminal.
+    *   Run the following command to install DECA:
+
+        ```bash
+        npm install -g deca-cli
+        ```
+
+    *   Verify the installation by checking the DECA version:
+
+        ```bash
+        deca --version
+        ```
+
+#### Setting Up DECA in a New Project
+
+1.  **Initialize DECA:**
+
+    *   Navigate to your project's root directory.
+    *   Run the `deca init` command:
+
+        ```bash
+        deca init
+        ```
+
+    *   This command creates the following files:
+
+        *   `DECA_BASELINE.json`: Contains the initial state of the project.
+        *   `CONTEXT.yaml`: Stores the project's module manifest.
+        *   `.git/hooks/pre-commit`: A Git hook to automatically run DECA reconciliation before each commit.
+
+2.  **(Optional) Enable Taskmaster Integration:**
+
+    *   If you use Taskmaster for task management, run:
+
+        ```bash
+        deca init --taskmaster
+        ```
+
+    *   This also creates:
+
+        *   `.taskmaster/config.json`: Taskmaster configuration file.
+        *   `.mcp.json`: Taskmaster project file.
+
+3.  **Install Git Hooks:**
+
+    *   To enable automatic reconciliation before commits, run:
+
+        ```bash
+        deca hooks
+        ```
+
+4.  **Install Analysis Tools:**
+
+    *   To install any necessary analysis tools, run:
+
+        ```bash
+        deca tools --install
+        ```
+
+#### Daily Workflow
+
+Follow these steps for your daily coding activities:
+
+1.  **Start a DECA Session:**
+
+    *   Before starting any coding work, initiate a DECA session:
+
+        ```bash
+        deca start --description "Describe the work being done"
+        ```
+
+    *   This command does the following:
+
+        *   Closes any existing session.
+        *   Runs a reconciliation check to ensure the current state is valid.
+        *   Creates a unique session ID (e.g., `20241230_1430_A7B2`).
+        *   Displays pending tasks from Taskmaster (if enabled).
+
+2.  **Coding:**
+
+    *   Perform your coding tasks as usual.
+    *   DECA will automatically reconcile changes on file save (if the VS Code extension is installed) or before each commit (via Git hooks).
+
+3.  **Commit Changes:**
+
+    *   Add your changes to Git:

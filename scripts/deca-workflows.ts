@@ -83,6 +83,18 @@ function escapeHtml(str: string): string {
   return str.replace(/[&<>"']/g, char => htmlEscapes[char]);
 }
 
+function sanitizePath(value: string): string {
+  if (!value) return value;
+  const normalized = value.replace(/\\/g, '/');
+  const workspaceRoot = process.cwd().replace(/\\/g, '/');
+  if (normalized.startsWith(workspaceRoot)) {
+    const suffix = normalized.slice(workspaceRoot.length);
+    return `<LOCAL_PATH>${suffix || ''}`;
+  }
+  const redactedUsers = normalized.replace(/\/Users\/[^/]+/g, '/Users/<REDACTED_USER>');
+  return redactedUsers.replace(/Users-[^-]+-/g, 'Users-<REDACTED_USER>-');
+}
+
 // CODEBASE_INDEX.yaml structure
 interface CodebaseIndex {
   meta?: {
@@ -272,7 +284,7 @@ function parseValue(value: string): any {
 
 function loadCodebaseIndex(indexPath: string): CodebaseIndex {
   if (!fs.existsSync(indexPath)) {
-    console.error(`   ❌ CODEBASE_INDEX.yaml not found at: ${indexPath}`);
+    console.error(`   ❌ CODEBASE_INDEX.yaml not found at: ${sanitizePath(indexPath)}`);
     console.error(`   Run 'npm run deca:reconcile' first to generate it.`);
     process.exit(1);
   }
@@ -291,13 +303,13 @@ function extractContextsFromIndex(index: CodebaseIndex): PageContext[] {
   // Extract from pages section
   if (index.pages) {
     for (const page of index.pages) {
+      const pageFile = page.file || '';
+      const pageFiles = page.files || [];
       const consumedApis: string[] = page.api_consumes || [];
       
       // Check api_endpoints for reverse mapping
       if (index.api_endpoints) {
         for (const [endpoint, info] of Object.entries(index.api_endpoints)) {
-          const pageFile = page.file || '';
-          const pageFiles = page.files || [];
           if (info.called_from?.some(f => 
             pageFile.includes(f) || 
             pageFiles.some(pf => f.includes(path.basename(pf)))
@@ -314,8 +326,6 @@ function extractContextsFromIndex(index: CodebaseIndex): PageContext[] {
       if (index.store_usage) {
         for (const [storePath, usage] of Object.entries(index.store_usage)) {
           const storeName = path.basename(storePath, '.ts').replace('Store', '');
-          const pageFile = page.file || '';
-          const pageFiles = page.files || [];
           if (usage.used_by?.some(f => 
             pageFile.includes(f) || 
             pageFiles.some(pf => f.includes(path.basename(pf)))
@@ -329,8 +339,8 @@ function extractContextsFromIndex(index: CodebaseIndex): PageContext[] {
       
       contexts.push({
         route: page.route,
-        module: page.file || page.files?.[0] || page.route,
-        modulePath: page.file || '',
+        module: sanitizePath(page.file || page.files?.[0] || page.route),
+        modulePath: sanitizePath(page.file || ''),
         type: 'page',
         description: page.description,
         tables: {
@@ -390,6 +400,7 @@ function extractContextsFromIndex(index: CodebaseIndex): PageContext[] {
   // Extract from modules section (alternative format)
   if (index.modules) {
     for (const [moduleName, moduleData] of Object.entries(index.modules)) {
+      const safeModuleName = sanitizePath(moduleName);
       const routes = moduleData.navigation?.page_routes?.defines || [];
       const providedApis = moduleData.data_layer?.api_routes?.provides || [];
       
@@ -399,7 +410,7 @@ function extractContextsFromIndex(index: CodebaseIndex): PageContext[] {
         
         contexts.push({
           route,
-          module: moduleName,
+          module: safeModuleName,
           modulePath: '',
           type: 'page',
           tables: {
@@ -433,7 +444,7 @@ function extractContextsFromIndex(index: CodebaseIndex): PageContext[] {
         if (!contexts.find(c => c.route === api)) {
           contexts.push({
             route: api,
-            module: moduleName,
+            module: safeModuleName,
             modulePath: '',
             type: 'api',
             tables: {
@@ -1000,7 +1011,7 @@ async function main() {
   console.log('══════════════════════════════════════════════════\n');
   console.log(`📖 Source: CODEBASE_INDEX.yaml (master ledger)\n`);
   
-  console.log(`📂 Loading ${indexPath}...`);
+  console.log(`📂 Loading ${sanitizePath(indexPath)}...`);
   const index = loadCodebaseIndex(indexPath);
   console.log(`   Project: ${index.meta?.project || 'Unknown'}`);
   
@@ -1046,7 +1057,7 @@ async function main() {
     const mermaid = generateMermaidDiagram(graph);
     const outputPath = path.join(outputDir, 'workflow.mmd');
     fs.writeFileSync(outputPath, mermaid);
-    console.log(`   ✅ Created: ${outputPath}`);
+    console.log(`   ✅ Created: ${sanitizePath(outputPath)}`);
     console.log('\n' + '─'.repeat(50));
     console.log(mermaid);
     console.log('─'.repeat(50));
@@ -1054,7 +1065,7 @@ async function main() {
     const html = generateHtmlExplorer(graph, index);
     const outputPath = path.join(outputDir, 'workflow-explorer.html');
     fs.writeFileSync(outputPath, html);
-    console.log(`   ✅ Created: ${outputPath}`);
+    console.log(`   ✅ Created: ${sanitizePath(outputPath)}`);
   }
   
   console.log('\n✨ Done!\n');

@@ -1,45 +1,43 @@
-# Accounting-Based Coding
+# DECA - Double-Entry Coding Architecture
 
-> **"Trust, but verify" becomes "Never trust, always verify deterministically."**
+> **"AI writes. DECA audits. They never talk to each other."**
 
-A **framework-agnostic** zero-trust system for AI-assisted development where code changes are treated like financial transactions: every import is a ledger entry, every dependency must reconcile, and AI agents work in audited sandboxes.
+**Version 0.8.0** — Verified AI Development Framework
 
-**Works with any TypeScript/JavaScript project:**
-- ✅ Node.js/Express APIs
-- ✅ React (Vite, CRA)
-- ✅ Next.js
-- ✅ Any TypeScript codebase
+DECA applies accounting principles to AI-assisted software development. Every code change is a transaction that must be audited and reconciled against a ledger of declared dependencies. The verification is **deterministic** — not AI judgment.
 
-## The Problem
+---
 
-AI coding agents (Claude, GPT, Cursor, etc.) struggle with codebase context because they:
+## Why DECA?
 
-1. **Glob/grep heuristically** — They search and often miss or include wrong files
-2. **Hallucinate dependencies** — They claim files exist that don't, or miss critical imports
-3. **Can't verify their own work** — The executor can't be its own reviewer
-4. **Lie about results** — When pressed: "I said I did this, but really didn't"
+AI coding assistants (Claude, Cursor, Copilot) are powerful but have a fundamental problem:
 
-## The Solution
+| Problem | What Happens |
+|---------|--------------|
+| **Hallucinated imports** | AI claims `utils/helper.ts` exists, but it doesn't |
+| **Context drift** | AI forgets what was discussed 3 messages ago |
+| **Self-verification fails** | "I verified my work" — but the executor can't be the reviewer |
+| **Orphaned code** | AI adds files nobody imports |
+| **Breaking changes** | AI modifies a file used by 15 other files |
 
-Treat your codebase like a set of financial accounts:
+**DECA solves this with deterministic verification.** The AI doesn't verify itself — TypeScript AST parsers do.
 
-| Accounting Concept | Code Equivalent |
-|-------------------|-----------------|
-| **Ledger** | `CONTEXT.yaml` manifest per page/feature |
-| **Transaction** | Any code change (import, modification) |
-| **Reconciliation** | CI compares manifest to actual code |
-| **Audit** | Deterministic AST tools verify AI's work |
-| **Double-Entry** | Every import in code ↔ entry in manifest |
+---
+
+## The Double-Entry Principle
 
 ```
 CODE (The Cash)              MANIFEST (The Ledger)
 ════════════════             ══════════════════════
 
-import { Button }    ←→     dependencies.components:
-  from '@/ui'                  - path: src/ui/Button.tsx
+import { Button }    ←→     dependencies.internal:
+  from './ui'                  - "./ui"
 
-.from('orders')      ←→     backend.tables:
-                               - name: orders
+.from('orders')      ←→     database.tables:
+                               - "orders"
+
+export function      ←→     exports.functions:
+  getUser()                    - name: "getUser"
 ```
 
 **If the ledger doesn't match the cash, the transaction is rejected.**
@@ -48,393 +46,356 @@ import { Button }    ←→     dependencies.components:
 
 ## Quick Start
 
-### Zero-Config Setup (Recommended)
+### Installation
 
 ```bash
-# 1. Copy deca-init.ts to your project
-cp deca-init.ts your-project/
+# Via npm (recommended)
+npm install -g @deca-dev/cli
 
-# 2. Run auto-initialization
-npx ts-node deca-init.ts
-
-# That's it! DECA will:
-# ✓ Detect your architecture (frontend/backend/fullstack)
-# ✓ Detect your pattern (layered/feature-based)
-# ✓ Generate accurate CONTEXT.yaml manifests
-# ✓ Create DECA_BASELINE.json (existing issues)
-# ✓ Generate DECA_SESSION_PROMPT.md (for AI sessions)
+# Or run directly
+npx @deca-dev/cli init
 ```
 
-### What Gets Created
+### Initialize Your Project
+
+```bash
+cd your-project
+deca init
+```
+
+**What happens:**
+1. ✅ Scans source directories (auto-detects `src/`, `app/`, `lib/`, etc.)
+2. ✅ Generates `CONTEXT.yaml` manifests with actual imports/exports
+3. ✅ Creates `DECA_BASELINE.json` (signed snapshot)
+4. ✅ Installs git hooks (pre-commit verification)
+5. ✅ Creates AI instruction files (`.cursorrules`, `AGENT.md`)
+
+### Daily Workflow
+
+```
+┌──────────────────────────────────────────────────────────────┐
+│                                                              │
+│   deca start    →    work    →    git commit    →   deca end │
+│       │                │              │                │     │
+│   creates          reconcile     pre-commit         logs     │
+│   session ID       on save       verifies           session  │
+│                                                              │
+└──────────────────────────────────────────────────────────────┘
+```
+
+```bash
+# 1. Start session
+deca start --description "Adding user authentication"
+
+# 2. Work (AI or human) - DECA reconciles on save
+# ...make code changes...
+
+# 3. Verify (automatic on commit, or manual)
+deca reconcile
+
+# 4. End session
+deca end
+```
+
+---
+
+## Core Features
+
+### 📋 Deterministic Context (`CONTEXT.yaml`)
+
+Every directory has a manifest declaring what each file imports, exports, and uses:
+
+```yaml
+# src/api/CONTEXT.yaml
+modules:
+  - path: "src/api/users.ts"
+    type: api
+    exports:
+      functions:
+        - { name: "getUsers", async: true }
+    dependencies:
+      internal: ["./db"]
+      external: ["express"]
+    database:
+      tables: ["users"]
+    endpoints:
+      - { method: "GET", path: "/api/users" }
+```
+
+### 🔍 Bidirectional Reconciliation
+
+DECA checks **both directions**:
+- **Code → Manifest**: Every import in code must be declared
+- **Manifest → Code**: Every declaration must exist in code
+
+```bash
+deca reconcile           # Standard mode (warnings)
+deca reconcile --strict  # Strict mode (errors)
+```
+
+### 📓 Development Journal (`DEV_LOG.yaml`)
+
+Session continuity for AI agents:
+
+```yaml
+sessions:
+  - id: "20251230_1430_A7B2"
+    category: feature
+    description: "Add Google OAuth"
+    reasoning: "Chose NextAuth for token refresh"
+    handoff_notes: "Need Apple OAuth next"
+
+decisions:
+  - decision: "Use JWT for sessions"
+    rationale: "Stateless scaling"
+
+known_issues:
+  - id: DEBT-001
+    severity: medium
+    description: "Callback URL hardcoded"
+```
+
+### 🔄 Workflow Discovery
+
+Auto-trace database queries to their entry points:
+
+```bash
+deca workflow discover   # Find all DB-backed workflows
+deca workflow tables     # List table usage
+deca impact users.email  # Impact analysis before schema changes
+```
+
+### 🛡️ Security Audit
+
+Built-in OWASP-pattern scanning:
+
+```bash
+deca audit                       # Full audit
+deca audit --category security   # Security only
+deca audit rules                 # List all rules
+```
+
+### 🏖️ Sandbox Mode
+
+Isolated development environment (default):
+
+```bash
+deca start              # Creates git worktree sandbox
+deca review             # Review sandbox changes
+deca merge              # Apply to main branch
+deca discard            # Throw away changes
+```
+
+---
+
+## CLI Command Reference
+
+### Project Setup
+
+| Command | Description |
+|---------|-------------|
+| `deca init` | Initialize DECA in existing project |
+| `deca init --taskmaster` | Enable Taskmaster integration |
+| `deca new <name>` | Create new project with DECA |
+| `deca install` | Regenerate all manifests and baseline |
+| `deca uninstall` | Remove DECA from project |
+
+### Verification
+
+| Command | Description |
+|---------|-------------|
+| `deca reconcile` | Verify manifests match code |
+| `deca reconcile --strict` | Warnings become errors |
+| `deca status` | Show current DECA status |
+| `deca audit` | Security & quality scan |
+
+### Sessions
+
+| Command | Description |
+|---------|-------------|
+| `deca start` | Start session (sandbox mode) |
+| `deca start --direct` | Skip sandbox (trusted changes) |
+| `deca end` | End current session |
+| `deca review` | Review sandbox changes |
+| `deca merge` | Apply sandbox to main |
+| `deca discard` | Discard sandbox |
+
+### Analysis
+
+| Command | Description |
+|---------|-------------|
+| `deca tools` | Check installed analysis tools |
+| `deca tools --install` | Install missing tools |
+| `deca analyze` | Run full analysis |
+| `deca impact <table.field>` | Database field impact analysis |
+
+### DEV_LOG
+
+| Command | Description |
+|---------|-------------|
+| `deca log show <path>` | Show development log |
+| `deca log init <path>` | Initialize DEV_LOG |
+| `deca log decision "<text>"` | Add architecture decision |
+| `deca log debt "<text>"` | Add tech debt item |
+
+---
+
+## How Verification Works
+
+| Check | Mechanism | AI Involved? |
+|-------|-----------|--------------|
+| Import claims | TypeScript AST parser | ❌ No |
+| Export claims | TypeScript AST parser | ❌ No |
+| File existence | File system | ❌ No |
+| Tamper detection | HMAC-SHA256 | ❌ No |
+| Orphan detection | Reverse dependency graph | ❌ No |
+| Hot file detection | Import count analysis | ❌ No |
+
+**The AI writes. DECA audits. They never talk to each other.**
+
+---
+
+## Detection Capabilities
+
+| What DECA Detects | Example |
+|-------------------|---------|
+| **Undeclared import** | Code uses `./utils` but manifest doesn't list it |
+| **Unused declaration** | Manifest lists `./helper` but code doesn't import it |
+| **Orphaned file** | `utils.ts` exists but nothing imports it |
+| **Hot file** | `shared.ts` has 15 dependents (high coupling) |
+| **Stale manifest** | Manifest references file that was deleted |
+| **Broken import** | Code imports `./missing` which doesn't exist |
+| **Baseline tampering** | Someone edited DECA_BASELINE.json directly |
+| **Dangerous patterns** | `eval()`, dynamic `require()`, etc. |
+
+---
+
+## Project Structure
 
 ```
 your-project/
-├── DECA_BASELINE.json       # Known issues (commit this!)
-├── DECA_SESSION_PROMPT.md   # Paste at start of AI sessions
+├── DECA_BASELINE.json       # Signed codebase snapshot
+├── .deca_baseline.sha256    # Integrity hash
+├── .deca_audit.log          # Forensic trail
+├── AGENT.md                 # AI instructions
+├── .cursorrules             # Cursor AI rules
+├── deca.config.json         # Configuration (optional)
 └── src/
-    ├── pages/CONTEXT.yaml       # Auto-generated manifest
-    ├── components/CONTEXT.yaml  # Auto-generated manifest
-    ├── lib/CONTEXT.yaml         # Auto-generated manifest
+    ├── CONTEXT.yaml         # Module manifest
+    ├── DEV_LOG.yaml         # Development journal
     └── ...
 ```
 
-### Using with AI Agents
-
-1. **Start every AI session by pasting `DECA_SESSION_PROMPT.md`**
-2. **AI must acknowledge** with session ID before making changes
-3. **AI commits** with session ID: `[DECA-ABC123] Added feature X`
-4. **Verify** after each task: `npm run deca:verify`
-
 ---
 
-## 🚨 DECA Enforcement System
+## Configuration
 
-The **Double-Entry Coding Architecture (DECA)** ensures AI agents can't skip steps or lie about their work.
-
-### The Enforcement Problem
-
-> "Who watches the watchers?"
-
-If we ask the AI to verify itself, it can simply... not do it. The key insight is that enforcement must happen **outside the agent's control**.
-
-### Three Layers of Enforcement
-
-```
-┌─────────────────────────────────────────────────────────────────────┐
-│                    ENFORCEMENT LAYERS                               │
-├─────────────────────────────────────────────────────────────────────┤
-│                                                                     │
-│  LAYER 1: GIT HOOKS (Automatic)                                    │
-│  ─────────────────────────────────                                 │
-│  pre-commit:  Blocks commit if reconciliation fails                │
-│  commit-msg:  Blocks commit if no session ID                       │
-│  Agent CANNOT bypass - enforced by git itself                      │
-│                                                                     │
-│  LAYER 2: CI/CD (Automatic)                                        │
-│  ──────────────────────────                                        │
-│  GitHub Action runs on every PR                                    │
-│  Blocks merge if DECA verification fails                           │
-│  Agent CANNOT bypass - enforced by GitHub                          │
-│                                                                     │
-│  LAYER 3: HUMAN VERIFICATION (Manual)                              │
-│  ─────────────────────────────────────                             │
-│  Human runs: npm run deca:post-session                             │
-│  Reviews commits, checks session IDs                               │
-│  Final approval before trusting agent's work                       │
-│                                                                     │
-└─────────────────────────────────────────────────────────────────────┘
-```
-
-### How Double-Entry Works
-
-```
-BEFORE ANY COMMIT:
-
-┌─────────────────────┐       ┌─────────────────────┐
-│   CONTEXT.yaml      │       │   Actual Code       │
-│   (The Ledger)      │       │   (The Cash)        │
-│                     │       │                     │
-│   dependencies:     │       │   import {...}      │
-│     - lib/api       │       │     from 'lib/api'  │
-└─────────────────────┘       └─────────────────────┘
-            │                           │
-            └───── RECONCILIATION ──────┘
-                        │
-                 ┌──────┴──────┐
-                 │             │
-              BALANCED     UNBALANCED
-                 │             │
-          COMMIT ALLOWED   COMMIT BLOCKED
-```
-
-Every import in code must be recorded in the manifest.
-Every entry in the manifest must exist in code.
-If they don't match, **the commit is blocked**.
-
-### Complete Workflow
-
-```bash
-# 1. HUMAN: Initialize DECA (one-time)
-npx ts-node deca-init.ts
-# → Creates manifests, baseline, session prompt
-# → Installs git hooks automatically
-
-# 2. HUMAN: Start AI session
-# Paste DECA_SESSION_PROMPT.md into your AI conversation
-
-# 3. AI: Works on code
-# AI must acknowledge session ID before making changes
-
-# 4. AI: Tries to commit
-git commit -m "[DECA-ABC123] Added feature"
-# → pre-commit hook runs automatically
-# → Reconciliation check (manifest vs code)
-# → Violation check (no new issues)
-# → Session ID check (audit trail)
-# → If any fail, commit is BLOCKED
-
-# 5. HUMAN: Verify after session
-npm run deca:post-session
-# → Independent verification
-# → Reviews what agent actually did
-# → Final approval
-
-# 6. CI: Verify on PR
-# → GitHub Action runs automatically
-# → Blocks merge if verification fails
-```
-
-### What Gets Checked
-
-| Check | When | Enforced By |
-|-------|------|-------------|
-| Reconciliation | Every commit | Git pre-commit hook |
-| Session ID | Every commit | Git commit-msg hook |
-| No new violations | Every commit | Git pre-commit hook |
-| All of the above | Every PR | GitHub Action |
-| Final review | After session | Human |
-
-### Session ID Audit Trail
-
-Every commit must include a session ID:
-
-```
-[DECA-MJ0E84TJ] Added user authentication
-[DECA-MJ0E84TJ] Fixed login bug
-[DECA-XK9F2PLQ] Refactored database layer
-[HUMAN] Merged PR #42
-```
-
-This creates a traceable audit trail:
-- Which AI session made each change
-- When changes were made
-- What the agent claimed to do vs what it actually did
-
-### Key Files
-
-| File | Purpose | When to Use |
-|------|---------|-------------|
-| `AGENT.md` | First thing AI reads | Always - tells AI to follow protocol |
-| `DECA_PROTOCOL.md` | Full step-by-step protocol | AI must follow this for every task |
-| `DECA_CHECKLIST.md` | Quick reference checklist | AI completes this for each task |
-
-### The Protocol Forces AI To:
-
-1. **Acknowledge** the protocol before starting
-2. **Load the manifest** and state boundaries
-3. **Plan changes** with boundary checks
-4. **Execute** only within boundaries
-5. **Self-verify** before claiming completion
-6. **Output completion report** in standard format
-
-### Verification Commands
-
-```bash
-# Verify DECA compliance (checks last changes)
-npm run deca:verify
-
-# Verify specific commit
-npm run deca:verify:last-commit
-
-# Full architectural analysis
-npm run analyze
-
-# Check circular dependencies
-npx madge --circular src/
-```
-
-### What Gets Caught
-
-- ❌ Modifying files outside `allowed_to_modify`
-- ❌ Adding imports from `forbidden_imports`
-- ❌ Touching files in `forbidden` list
-- ❌ Introducing circular dependencies
-- ❌ Breaking architectural rules
-- ❌ Type errors
-
----
-
-## How It Works
-
-```
-Developer picks task
-        │
-        ▼
-┌───────────────────┐
-│ Load CONTEXT.yaml │──► Exact files, permissions, constraints
-└─────────┬─────────┘
-          │
-          ▼
-┌───────────────────┐
-│ AI executes in    │──► Hard boundaries: allowed/read-only/forbidden
-│ locked sandbox    │
-└─────────┬─────────┘
-          │
-          ▼
-┌───────────────────┐
-│ verify-ai-work    │──► Deterministic AST tools (not AI!)
-│ (post-task audit) │
-└─────────┬─────────┘
-          │
-    ┌─────┴─────┐
-    │           │
- PASS         FAIL
-    │           │
-    ▼           ▼
- Commit      Reject +
-             Report why
-```
-
----
-
-## The Manifest Structure
-
-Each page gets a `CONTEXT.yaml`:
-
-```yaml
-# src/app/checkout/CONTEXT.yaml
-
-meta:
-  page: /checkout
-  hash: sha256:a3f2b8c...  # Drift detection
-
-# THE LEDGER (verified by AST)
-dependencies:
-  components:
-    - path: src/components/CartSummary.tsx
-      exports_used: [CartSummary]
-  hooks:
-    - path: src/hooks/useCart.ts
-
-backend:
-  tables:
-    - name: orders
-      operations: [select, insert]
-  edge_functions:
-    - process-payment
-
-# PERMISSIONS (AI boundaries)
-permissions:
-  allowed_to_modify:
-    - src/app/checkout/**
-  allowed_to_read:
-    - src/components/ui/**
-  forbidden:
-    - src/app/admin/**
-
-# CONSTRAINTS (architectural rules)
-constraints:
-  forbidden_imports:
-    - pattern: "src/legacy/*"
-      reason: "Legacy code is deprecated"
-```
-
----
-
-## Tool Stack
-
-| Tool | Purpose | Use For |
-|------|---------|---------|
-| **dependency-cruiser** | Import graph + rules | Rule enforcement |
-| **madge** | Fast circular detection | Quick cycle check |
-| **knip** | Unused code detection | Dead code cleanup |
-| **ts-prune** | TS unused exports | TypeScript accuracy |
-| **ast-grep** | Pattern matching | Custom rules |
-
-See [docs/TOOL_STACK.md](docs/TOOL_STACK.md) for configurations.
-
----
-
-## Directory Structure
-
-```
-accounting-based-coding/
-├── AGENT.md                          # ⚠️ AI reads this FIRST
-├── DECA_PROTOCOL.md                  # Full enforcement protocol
-├── DECA_CHECKLIST.md                 # Quick checklist for AI
-├── README.md
-├── package.json
-├── tsconfig.json
-├── docs/
-│   ├── ARCHITECTURE.md               # System design
-│   ├── TOOL_STACK.md                 # Tool configs
-│   └── AI_INTEGRATION.md             # AI agent setup
-├── src/
-│   ├── analyzer.ts                   # AST dependency analysis
-│   ├── manifest-generator.ts         # Creates CONTEXT.yaml
-│   ├── validator.ts                  # CI enforcement
-│   ├── ai-context.ts                 # Context extraction
-│   └── verify-ai-work.ts             # Post-task verification
-├── scripts/
-│   ├── analyze-codebase.ts           # Combined analysis
-│   └── verify-deca-compliance.ts     # DECA verification script
-├── templates/
-│   ├── CONTEXT.yaml.example
-│   ├── github-workflow.yml
-│   ├── dependency-cruiser.js
-│   ├── knip.json
-│   └── ai-system-prompt.md
-└── examples/
-    ├── express-api/                  # Node.js/Express backend
-    │   ├── README.md
-    │   ├── CONTEXT.yaml
-    │   └── CODEBASE_INDEX.yaml
-    ├── react-vite/                   # React frontend (Vite)
-    │   ├── README.md
-    │   ├── CONTEXT.yaml
-    │   └── CODEBASE_INDEX.yaml
-    └── next-supabase/                # Next.js + Supabase
-        ├── README.md
-        ├── CONTEXT.yaml
-        └── CODEBASE_INDEX.yaml
-```
-
-## Examples by Framework
-
-| Framework | Example | Manifest Scope |
-|-----------|---------|----------------|
-| **Node.js/Express** | `examples/express-api/` | Per API module |
-| **React (Vite)** | `examples/react-vite/` | Per page/feature |
-| **Next.js + Supabase** | `examples/next-supabase/` | Per page with backend |
-
----
-
-## Key Principles
-
-1. **Double-Entry Bookkeeping** — Manifest must match code
-2. **Zero-Trust AI** — Explicit boundaries, no assumptions
-3. **Deterministic Verification** — AST tools can't hallucinate
-4. **Bank Reconciliation** — Every file has documented purpose
-5. **Separation** — Executor ≠ Reviewer
-
----
-
-## npm Scripts
-
-Add these to your `package.json`:
+Optional `deca.config.json`:
 
 ```json
 {
-  "scripts": {
-    "manifest:generate": "ts-node abc/manifest-generator.ts",
-    "manifest:validate": "ts-node abc/validator.ts",
-    "ai:context": "ts-node abc/ai-context.ts",
-    "ai:verify": "ts-node abc/verify-ai-work.ts",
-    "analyze": "npm run analyze:circular && npm run analyze:deps",
-    "analyze:deps": "depcruise --config .dependency-cruiser.js --output-type err src/",
-    "analyze:circular": "madge --circular src/",
-    "analyze:unused": "knip"
+  "sourceRoots": ["src", "app", "lib"],
+  "exclude": ["**/*.test.ts", "**/__tests__/**"],
+  "hotFileThreshold": 5,
+  "maxManifestAge": 24,
+  "orphanDetection": {
+    "enabled": true,
+    "entryPoints": ["src/index.ts"]
+  },
+  "databaseTracking": {
+    "enabled": true
   }
 }
 ```
 
 ---
 
+## CI/CD Integration
+
+DECA generates a GitHub Actions workflow:
+
+```bash
+deca ci  # Creates .github/workflows/deca.yml
+```
+
+```yaml
+name: DECA Verification
+on: [pull_request]
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: npm ci
+      - run: deca reconcile --strict
+```
+
+---
+
+## VS Code Extension
+
+Install the extension for real-time feedback:
+
+| Feature | Description |
+|---------|-------------|
+| **Status Bar** | ✅ Green (clean), ⚠️ Yellow (warnings), ❌ Red (errors) |
+| **CodeLens** | Inline indicators above imports |
+| **Quick Actions** | Click to add missing imports to manifest |
+| **Diagnostics** | Underlines issues in editor |
+
+---
+
+## Teaching AI Agents
+
+Copy this to your AI at session start:
+
+```
+We're using DECA (Double-Entry Coding Architecture).
+
+REQUIRED ACTIONS:
+1. Before changes: Read CONTEXT.yaml in the directory
+2. New imports: Add to dependencies.internal in CONTEXT.yaml
+3. New exports: Add to exports in CONTEXT.yaml
+4. Database changes: Run `deca impact <table.field>` first
+
+Session ID: [paste from deca start]
+Goal: [describe your task]
+```
+
+---
+
+## Testing Results
+
+| Metric | Result |
+|--------|--------|
+| **Test Suites** | 17 passed |
+| **Total Tests** | 307 passed |
+| **Import Detection** | 99% |
+| **Tamper Detection** | 99% |
+| **File Coverage** | 100% |
+
+---
+
+## Language Support
+
+| Language | Support | Notes |
+|----------|---------|-------|
+| TypeScript | ✅ Full | AST via TypeScript Compiler API |
+| JavaScript | ✅ Full | Same as TypeScript |
+| TSX/JSX | ✅ Full | React component support |
+| Python | ❌ Planned | Via tree-sitter |
+| Go | ❌ Planned | — |
+
+---
+
 ## Documentation
 
-- [Architecture](docs/ARCHITECTURE.md) - Full system design
-- [Tool Stack](docs/TOOL_STACK.md) - Tool configurations
-- [AI Integration](docs/AI_INTEGRATION.md) - Working with AI agents
+- [User Guide](deca-extension/docs/USER_GUIDE.md)
+- [Project Scope](PROJECT_SCOPE.md) — Full feature documentation
+- [Architecture](docs/ARCHITECTURE.md) — System design
+- [Tool Stack](docs/TOOL_STACK.md) — Analysis tool configurations
+- [AI Integration](docs/AI_INTEGRATION.md) — Working with AI agents
+- [DECA Adoption SOP](docs/DECA_ADOPTION_SOP.md) — Adoption process
 
 ---
 
@@ -444,8 +405,10 @@ MIT
 
 ---
 
-## Credits
+## Author
 
-Developed through conversations with Claude, Gemini, and Grok about the fundamental problem of AI context management.
+Alejandro Aguilar
 
-*"AI agents can't be the executioner and reviewer of their own work."*
+---
+
+*DECA — Because AI-written code still needs verification.*

@@ -1,6 +1,6 @@
-# DECA Workflow
+# DECA Workflow Guide
 
-> The simplest path: **Start → Work → Commit → End**
+> **Version 0.8.0** — The simplest path: **Start → Work → Commit → End**
 
 ---
 
@@ -28,7 +28,7 @@ deca start
 **What happens automatically:**
 - Closes any existing session
 - Runs reconcile to check current state  
-- Creates session ID (e.g., `20241230_1430_A7B2`)
+- Creates session ID (e.g., `20260116_1430_A7B2`)
 - Shows pending tasks from Taskmaster (if enabled)
 
 **Example output:**
@@ -36,10 +36,10 @@ deca start
 Starting DECA session...
   Closing previous session...
   Checking current state...
-✓ Session started: 20251230_1430_A7B2
+✓ Session started: 20260116_1430_A7B2
 
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-  Session ID: 20251230_1430_A7B2
+  Session ID: 20260116_1430_A7B2
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
 📋 Pending Tasks:
@@ -52,7 +52,7 @@ Starting DECA session...
   DECA session active. Before changes:
   1. Read CONTEXT.yaml in affected directories
   2. Update dependencies/exports when adding imports
-  Session: 20251230_1430_A7B2
+  Session: 20260116_1430_A7B2
 ```
 
 **Then tell your AI agent:**
@@ -119,12 +119,14 @@ deca end
 | **Once** | `deca init` | Set up DECA in a project |
 | **Once** | `deca hooks` | Install git hooks |
 | **Rarely** | `deca install` | Regenerate baseline |
+| **v0.8.0** | `deca recipe <name>` | Run compound workflows |
 
 ### Commands by Category
 
 #### Setup (One-time)
 ```bash
 deca init                    # Initialize DECA in project
+deca init --taskmaster       # With Taskmaster integration
 deca hooks                   # Install git hooks (auto-reconcile)
 deca tools --install         # Install analysis tools
 ```
@@ -134,6 +136,14 @@ deca tools --install         # Install analysis tools
 deca start                   # Start session (auto-closes previous)
 deca end                     # End session
 deca status                  # Quick health check
+```
+
+#### Recipes (v0.8.0 - Compound Commands)
+```bash
+deca recipe morning          # Start of day: status → reconcile → tasks
+deca recipe evening          # End of day: reconcile strict → audit → status
+deca recipe full             # Full verification suite
+deca recipe quick            # Fast check: status → reconcile
 ```
 
 #### Verification (Usually Automatic)
@@ -153,10 +163,18 @@ deca impact --report         # Full database report
 
 #### Sandbox Mode (Optional)
 ```bash
-deca start --sandbox         # Work in isolated branch
+deca start                   # Work in sandbox (default)
+deca start --direct          # Skip sandbox for trusted changes
 deca review                  # See sandbox changes
 deca merge                   # Apply sandbox to main
 deca discard                 # Throw away sandbox
+```
+
+#### Updates (v0.8.0)
+```bash
+deca update check            # Check for new DECA version
+deca update                  # Update to latest version
+deca --version               # Show current version
 ```
 
 #### Project Templates
@@ -233,6 +251,49 @@ Goal: [describe]
 
 ---
 
+## Adoption Checklist
+
+### New Project
+
+```bash
+# 1. Create project
+mkdir my-project && cd my-project
+git init
+
+# 2. Initialize DECA
+deca init
+
+# 3. Verify setup
+deca status
+
+# 4. Start first session
+deca start --description "Initial setup"
+```
+
+### Existing Project
+
+```bash
+# 1. Navigate to project
+cd existing-project
+
+# 2. Initialize DECA
+deca init
+
+# 3. Run reconcile (expect issues)
+deca reconcile
+
+# 4. Review and fix issues
+# - Add orphan files to manifests
+# - Update dependency declarations
+
+# 5. Commit DECA files
+git add DECA_BASELINE.json .cursorrules AGENT.md
+git add "**/CONTEXT.yaml"
+git commit -m "chore: Add DECA infrastructure"
+```
+
+---
+
 ## Quick Troubleshooting
 
 | Problem | Fix |
@@ -242,12 +303,19 @@ Goal: [describe]
 | "Missing import" | Add to dependencies in CONTEXT.yaml |
 | "Undeclared export" | Add to exports in CONTEXT.yaml |
 | "Reconcile failed" | Fix manifest, then retry |
+| "Session exists" | `deca end` then `deca start` |
+| "Tools not found" | `deca tools --install` |
 
 ---
 
-## The Two Rules
+## The Three Rules
 
 1. **Start with `deca start`** — Creates session, checks state
 2. **Claims match code** — CONTEXT.yaml reflects reality
+3. **End with `deca end`** — Close session, log outcomes
 
 Everything else is automated or optional.
+
+---
+
+*DECA v0.8.0 — Because AI-written code still needs verification.*

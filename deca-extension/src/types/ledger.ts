@@ -1,0 +1,212 @@
+/**
+ * DECA Evidence Ledger Types (v0.9.0)
+ *
+ * This defines the machine-checkable "process ledger" for a work item.
+ * The goal is deterministic verification of workflow completion:
+ * "Did required steps run, and do their artifacts exist and match the binding?"
+ */
+
+export type LedgerWorkItemType = 'prd' | 'minor_fix';
+export type LedgerWorkItemStatus =
+  | 'draft'
+  | 'ready'
+  | 'running'
+  | 'blocked'
+  | 'ready_for_pr'
+  | 'pr_created'
+  | 'ci_pending'
+  | 'ci_blocked'
+  | 'merge_ready'
+  | 'merged'
+  | 'deploy_pending'
+  | 'deployed'
+  | 'deferred'
+  | 'done';
+
+export type LedgerStepStatus = 'pending' | 'running' | 'passed' | 'blocked' | 'skipped' | 'deferred';
+
+export interface LedgerRepoRef {
+  provider: 'github' | 'git' | 'unknown';
+  owner?: string;
+  name: string;
+}
+
+export interface LedgerBinding {
+  /** Optional git branch name */
+  branch?: string;
+  /** Optional commit SHA (CI binds strongly; local may not have one yet) */
+  commitSha?: string;
+  /**
+   * Optional hash representing the staged diff or other input set used to generate artifacts.
+   * Recommend sha256 of `git diff --cached` output in user projects.
+   */
+  stagedDiffHash?: string;
+}
+
+export interface LedgerTags {
+  feature: string[];
+  area: string[];
+  module: string[];
+}
+
+export interface LedgerWorkItem {
+  id: string; // e.g. WI-00042
+  type: LedgerWorkItemType;
+  status: LedgerWorkItemStatus;
+  title: string;
+  createdAt: string; // ISO
+  deferred: boolean;
+  deferReason?: string | null;
+  tags: LedgerTags;
+}
+
+export interface LedgerArtifactRef {
+  type: string; // e.g. "prd", "ai-review", "deploy-log"
+  path: string; // relative to workspace root
+  sha256?: string;
+}
+
+export interface LedgerStep {
+  id: string; // stable id: step-01-prd
+  name: string; // "PRD"
+  required: boolean;
+  status: LedgerStepStatus;
+  artifacts: LedgerArtifactRef[];
+  lastRunAt?: string | null;
+  notes?: string | null;
+}
+
+export interface LedgerClassification {
+  prdRequired: boolean;
+  reason: string[];
+  highRiskCategories: string[];
+}
+
+export interface LedgerRunHistoryEntry {
+  runId: string;
+  startedAt: string;
+  endedAt?: string;
+  result: 'success' | 'failed';
+  failedStepId?: string;
+}
+
+export interface EvidenceLedger {
+  schemaVersion: '0.9.0';
+  orgId?: string;
+  repo: LedgerRepoRef;
+  session: {
+    id: string;
+    startedAt: string;
+  };
+  workItem: LedgerWorkItem;
+  binding: LedgerBinding;
+  classification: LedgerClassification;
+  steps: LedgerStep[];
+  runHistory: LedgerRunHistoryEntry[];
+}
+
+// -----------------------------------------------------------------------------
+// AI Review (minimal schema)
+// -----------------------------------------------------------------------------
+
+export type ReviewToolName = 'cursor-bot' | 'coderabbit' | 'sourcery' | 'sentry' | 'unknown';
+export type ReviewResult = 'pass' | 'fail' | 'warn' | 'skipped';
+
+export interface AiReviewToolRun {
+  name: ReviewToolName;
+  runAt: string;
+  result: ReviewResult;
+  reportPath?: string;
+}
+
+export type AiReviewFindingSeverity = 'critical' | 'high' | 'medium' | 'low' | 'info';
+
+export interface AiReviewFinding {
+  id: string;
+  source: ReviewToolName;
+  severity: AiReviewFindingSeverity;
+  title: string;
+  file?: string;
+  line?: number;
+  status: 'open' | 'resolved' | 'accepted';
+  linear?: {
+    issueId: string;
+    status: string;
+    url?: string;
+  };
+}
+
+export interface AiReviewPolicy {
+  requiresAllResolved: boolean;
+  allowAcceptedRisk: boolean;
+}
+
+export interface AiReviewSummary {
+  openFindings: number;
+  criticalFindings: number;
+  blocking: boolean;
+}
+
+export interface AiReviewReport {
+  schemaVersion: '0.9.0';
+  binding: LedgerBinding;
+  tools: AiReviewToolRun[];
+  findings: AiReviewFinding[];
+  policy: AiReviewPolicy;
+  summary: AiReviewSummary;
+}
+
+// -----------------------------------------------------------------------------
+// Deploy log (minimal schema)
+// -----------------------------------------------------------------------------
+
+export type DeployResult = 'pass' | 'fail';
+
+export interface DeployTarget {
+  provider: 'hetzner' | 'aws' | 'gcp' | 'azure' | 'vercel' | 'unknown';
+  host?: string;
+  method: string; // e.g. ssh+docker-compose
+  composePath?: string;
+  service?: string;
+}
+
+export interface DeployAction {
+  type: string;
+  result: DeployResult;
+  detail?: string;
+}
+
+export interface DeployHealthCheck {
+  type: 'http' | 'tcp' | 'command' | 'unknown';
+  url?: string;
+  expectedStatus?: number;
+  result: DeployResult;
+  responseMs?: number;
+  detail?: string;
+}
+
+export interface DeployRollbackInfo {
+  available: boolean;
+  strategy?: string;
+  performed: boolean;
+  detail?: string;
+}
+
+export interface DeployLog {
+  schemaVersion: '0.9.0';
+  binding: {
+    repo?: string;
+    commitSha?: string;
+    environment: string;
+  };
+  target: DeployTarget;
+  timeline: {
+    startedAt: string;
+    endedAt: string;
+    result: DeployResult;
+  };
+  actions: DeployAction[];
+  healthChecks: DeployHealthCheck[];
+  rollback: DeployRollbackInfo;
+}
+

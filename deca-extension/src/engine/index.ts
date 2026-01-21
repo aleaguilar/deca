@@ -19,6 +19,7 @@ export * from '../types';
 // Re-export domain modules for direct usage
 export * as ConfigUtils from './config';
 export * as ImportUtils from './imports';
+export * as LedgerUtils from './ledger';
 
 // Re-export tool integration
 export { ToolIntegration, checkToolsInstalled } from '../ToolIntegration';

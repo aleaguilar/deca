@@ -6,6 +6,8 @@ import * as fs from 'fs';
 import * as path from 'path';
 import { DecaEngine } from '../../DecaEngine';
 import { colors, log, logSuccess, logError } from '../utils';
+import { getCurrentWorkItem } from '../io/work-item-store';
+import { readLedger, validateLedger } from '../../engine/ledger';
 
 /**
  * Generate GitHub Actions workflow file
@@ -48,7 +50,10 @@ jobs:
         run: npm ci
       
       - name: Install DECA CLI
-        run: npm install -g deca-cli
+        run: |
+          npm ci --prefix deca-extension
+          npm run --prefix deca-extension cli:build
+          npm install -g ./deca-extension
       
       - name: DECA Status
         run: deca status
@@ -56,16 +61,20 @@ jobs:
       - name: DECA Reconcile (Strict)
         id: reconcile
         run: deca reconcile --strict
+
+      - name: DECA Evidence Ledger (Merge Gate)
+        id: ledger
+        run: deca ledger validate --mode merge
       
       - name: Summary (Success)
-        if: always() && steps.reconcile.outcome == 'success'
+        if: always() && steps.reconcile.outcome == 'success' && steps.ledger.outcome == 'success'
         run: |
           echo "## DECA Verification Results" >> $GITHUB_STEP_SUMMARY
           echo "" >> $GITHUB_STEP_SUMMARY
-          echo "✅ All claims verified successfully" >> $GITHUB_STEP_SUMMARY
+          echo "✅ All gates verified successfully (reconcile + ledger)" >> $GITHUB_STEP_SUMMARY
 
       - name: Summary (Failure)
-        if: always() && steps.reconcile.outcome != 'success'
+        if: always() && (steps.reconcile.outcome != 'success' || steps.ledger.outcome != 'success')
         run: |
           echo "## DECA Verification Results" >> $GITHUB_STEP_SUMMARY
           echo "" >> $GITHUB_STEP_SUMMARY
@@ -91,6 +100,26 @@ export async function runCI(workspacePath: string): Promise<void> {
     logError('CI failed: Manifest mismatches detected');
     for (const m of reconcileResult.mismatches) {
       log(`  - ${m.type}: ${m.file} - ${m.details}`, colors.red);
+    }
+    process.exit(1);
+  }
+
+  // Ledger gate (merge-mode)
+  const current = getCurrentWorkItem(workspacePath);
+  if (!current) {
+    logError('CI failed: No current work item selected (missing .deca/ledger/current-work-item.json)');
+    process.exit(1);
+  }
+  const ledger = readLedger(workspacePath, current.workItemId);
+  if (!ledger) {
+    logError(`CI failed: Missing ledger for work item: ${current.workItemId}`);
+    process.exit(1);
+  }
+  const ledgerResult = validateLedger(workspacePath, ledger, 'merge');
+  if (!ledgerResult.valid) {
+    logError('CI failed: Evidence ledger invalid for merge gate');
+    for (const e of ledgerResult.errors) {
+      log(`  - ${e}`, colors.red);
     }
     process.exit(1);
   }

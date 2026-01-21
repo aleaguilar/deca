@@ -1,0 +1,80 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://deca.dev/schemas/ledger/0.9.0/ai-review.schema.json",
+  "title": "DECA AI Review Report (ai-review.json)",
+  "type": "object",
+  "required": ["schemaVersion", "binding", "tools", "findings", "policy", "summary"],
+  "properties": {
+    "schemaVersion": { "const": "0.9.0" },
+    "binding": {
+      "type": "object",
+      "properties": {
+        "branch": { "type": ["string", "null"] },
+        "commitSha": { "type": ["string", "null"] },
+        "stagedDiffHash": { "type": ["string", "null"] }
+      },
+      "additionalProperties": true
+    },
+    "tools": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["name", "runAt", "result"],
+        "properties": {
+          "name": { "type": "string" },
+          "runAt": { "type": "string" },
+          "result": { "type": "string" },
+          "reportPath": { "type": "string" }
+        },
+        "additionalProperties": true
+      }
+    },
+    "findings": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "source", "severity", "title", "status"],
+        "properties": {
+          "id": { "type": "string" },
+          "source": { "type": "string" },
+          "severity": { "type": "string" },
+          "title": { "type": "string" },
+          "file": { "type": "string" },
+          "line": { "type": "integer" },
+          "status": { "type": "string" },
+          "linear": {
+            "type": "object",
+            "required": ["issueId", "status"],
+            "properties": {
+              "issueId": { "type": "string" },
+              "status": { "type": "string" },
+              "url": { "type": "string" }
+            },
+            "additionalProperties": true
+          }
+        },
+        "additionalProperties": true
+      }
+    },
+    "policy": {
+      "type": "object",
+      "required": ["requiresAllResolved", "allowAcceptedRisk"],
+      "properties": {
+        "requiresAllResolved": { "type": "boolean" },
+        "allowAcceptedRisk": { "type": "boolean" }
+      },
+      "additionalProperties": true
+    },
+    "summary": {
+      "type": "object",
+      "required": ["openFindings", "criticalFindings", "blocking"],
+      "properties": {
+        "openFindings": { "type": "integer" },
+        "criticalFindings": { "type": "integer" },
+        "blocking": { "type": "boolean" }
+      },
+      "additionalProperties": true
+    }
+  },
+  "additionalProperties": true
+}

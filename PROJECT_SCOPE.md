@@ -1,9 +1,11 @@
 # DECA Project Scope
 
 > **Double-Entry Coding Architecture** — Verified AI Development Framework
+>
+> **"AI writes. DECA audits. They never talk to each other."**
 
-**Version:** 0.7.1  
-**Last Updated:** 2025-12-30  
+**Version:** 0.8.0  
+**Last Updated:** 2026-01-16  
 **Author:** Alejandro Aguilar
 
 ---
@@ -681,6 +683,24 @@ deca impact --report             # Full database impact report
 | `deca log init <path>` | Initialize DEV_LOG.yaml for a module. Creates fresh log with module info and empty session history. Options: `--name "Module Name"` |
 | `deca log decision "<decision>"` | Add an architecture decision record. Options: `--rationale "Why this was chosen"` |
 | `deca log debt "<issue>"` | Add a tech debt / known issue entry. Options: `--severity low\|medium\|high\|critical`, `--fix "Suggested fix"` |
+
+#### Recipe Commands (v0.8.0+)
+
+| Command | Description |
+|---------|-------------|
+| `deca recipe` | List all available recipes with descriptions. |
+| `deca recipe morning` | **Morning routine:** status → reconcile → pending tasks |
+| `deca recipe evening` | **End of day:** reconcile strict → audit → status |
+| `deca recipe full` | **Full verification:** reconcile → audit → tools check → status |
+| `deca recipe quick` | **Quick check:** status → reconcile (fast feedback) |
+
+#### Update Commands (v0.8.0+)
+
+| Command | Description |
+|---------|-------------|
+| `deca update` | Update DECA CLI to latest version |
+| `deca update check` | Check for available updates without installing |
+| `deca --version` | Show current DECA version |
 
 ---
 
@@ -1524,7 +1544,17 @@ modules:
 | 0.5.0 | 2025-01 | Hot files, orphans, reverse deps |
 | 0.5.3 | 2025-02 | Enhanced exports, tool integration |
 | 0.6.0 | 2025-06 | Sandbox by default, fix proposals |
-| **0.7.0** | **2025-12** | **DEV_LOG for session continuity** |
+| 0.7.0 | 2025-12 | DEV_LOG for session continuity |
+| **0.8.0** | **2026-01** | **Update system, 307 tests, modular CLI, recipes** |
+
+### What's New in v0.8.0
+
+- 🔄 **Update System** — `deca update check` and `deca update` for CLI updates
+- 🧪 **Comprehensive Testing** — 307 tests across 17 test suites (was 111)
+- 📦 **Modular CLI Architecture** — Refactored command structure for maintainability
+- 🛠️ **Recipes** — Compound commands for common workflows (`deca recipe morning`, `evening`, `full`, `quick`)
+- 🔧 **Bug Fixes** — Improved manifest generation accuracy
+- 📋 **Enhanced Status** — Better status reporting and diagnostics
 
 ---
 

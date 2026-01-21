@@ -36,3 +36,11 @@ export { runUpdateCommand, runUpdateCheck, runUpdateInstall } from './update';
 // Recipe commands
 export { runRecipeCommand, runRecipe } from './recipe';
 
+// Evidence ledger commands (v0.9.0)
+export { runLedgerCommand } from './ledger';
+
+// Framework runner (v0.9.0)
+export { runFrameworkCommand } from './framework';
+
+// System Map generator (DECA repo only)
+export { runSystemMap } from './system-map';

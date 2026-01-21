@@ -491,59 +491,625 @@ Let me verify the fix was applied:
 
 ---
 
-
+<think><details><summary>Thought Process</summary>
+The file still shows the original content. This is unusual - the write said it was successful but the content didn't change. Let me check the file system directly with a terminal command to see what's happening.</details></think>
 
 ---
 
-
+The file is showing stale content. Let me check the file system directly:
 
 ---
 
 <tool-use data-tool-type="shell" data-tool-name="run_terminal_cmd">
-<details><summary>Tool use: **run_terminal_cmd**</summary>
+<details><summary>Tool use: **run_terminal_cmd** • Run command: cat "/Users/alejandroaaguilarp/Library/Mobile Documents/com~apple~CloudDocs/Projects/accounting-based-coding/.github/workflows/security-audit.yml"</summary>
 
+```bash
+cat "/Users/alejandroaaguilarp/Library/Mobile Documents/com~apple~CloudDocs/Projects/accounting-based-coding/.github/workflows/security-audit.yml"
+```
+
+```
+# Security Audit Workflow
+# Runs DECA security audit on every push and PR
+# Fails if critical vulnerabilities are found
+
+name: Security Audit
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+    branches: [main, develop]
+  # Allow manual trigger
+  workflow_dispatch:
+
+jobs:
+  security-audit:
+    name: DECA Security Audit
+    runs-on: ubuntu-latest
+    
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+        
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+          cache-dependency-path: deca-extension/package-lock.json
+          
+      - name: Install dependencies
+        working-directory: deca-extension
+        run: npm ci
+        
+      - name: Run security regression tests
+        working-directory: deca-extension
+        run: npm test -- --testPathPattern="security-regression"
+        
+      - name: Run DECA audit
+        id: audit
+        working-directory: deca-extension
+        run: |
+          npx ts-node src/cli.ts audit --format json --output audit-report.json || true
+          
+          # Parse results
+          if [ -f audit-report.json ]; then
+            CRITICAL=$(cat audit-report.json | jq '.summary.critical // 0')
+            RISK_LEVEL=$(cat audit-report.json | jq -r '.summary.riskLevel // "UNKNOWN"')
+            
+            echo "critical=$CRITICAL" &gt;&gt; $GITHUB_OUTPUT
+            echo "risk_level=$RISK_LEVEL" &gt;&gt; $GITHUB_OUTPUT
+            
+            # Output summary
+            echo "### 🔒 DECA Security Audit Results" &gt;&gt; $GITHUB_STEP_SUMMARY
+            echo "" &gt;&gt; $GITHUB_STEP_SUMMARY
+            echo "| Metric | Value |" &gt;&gt; $GITHUB_STEP_SUMMARY
+            echo "|--------|-------|" &gt;&gt; $GITHUB_STEP_SUMMARY
+            echo "| Critical | $CRITICAL |" &gt;&gt; $GITHUB_STEP_SUMMARY
+            echo "| Risk Level | $RISK_LEVEL |" &gt;&gt; $GITHUB_STEP_SUMMARY
+          fi
+          
+      - name: Upload audit report
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: security-audit-report
+          path: deca-extension/audit-report.json
+          retention-days: 30
+          
+      - name: Fail on critical vulnerabilities
+        if: steps.audit.outputs.critical &gt; 0
+        run: |
+          echo "❌ Found ${{ steps.audit.outputs.critical }} critical vulnerability(s)"
+          echo "Risk Level: ${{ steps.audit.outputs.risk_level }}"
+          exit 1
+          
+      - name: Security check passed
+        if: steps.audit.outputs.critical == 0
+        run: |
+          echo "✅ No critical vulnerabilities found"
+          echo "Risk Level: ${{ steps.audit.outputs.risk_level }}"
+
+  dependency-audit:
+    name: Dependency Audit
+    runs-on: ubuntu-latest
+    
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+        
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          
+      - name: Audit npm dependencies
+        working-directory: deca-extension
+        run: |
+          echo "### 📦 Dependency Audit" &gt;&gt; $GITHUB_STEP_SUMMARY
+          echo "" &gt;&gt; $GITHUB_STEP_SUMMARY
+          
+          # Run npm audit and capture output
+          npm audit --audit-level=high 2&gt;&amp;1 | tee audit-output.txt || true
+          
+          # Check for high/critical vulnerabilities
+          if grep -q "high\|critical" audit-output.txt; then
+            echo "⚠️ High or critical vulnerabilities found in dependencies" &gt;&gt; $GITHUB_STEP_SUMMARY
+            cat audit-output.txt &gt;&gt; $GITHUB_STEP_SUMMARY
+          else
+            echo "✅ No high or critical vulnerabilities in dependencies" &gt;&gt; $GITHUB_STEP_SUMMARY
+          fi
+
+```
 </details>
 </tool-use>
 
 ---
 
-
+<think><details><summary>Thought Process</summary>
+The file on disk still shows the original content, which means the write tool didn't work as expected. This might be due to iCloud sync or the sandbox restrictions. Let me try writing directly via the terminal.</details></think>
 
 ---
 
-
+The write tool isn't persisting. Let me write the file directly via terminal:
 
 ---
 
 <tool-use data-tool-type="shell" data-tool-name="run_terminal_cmd">
-<details><summary>Tool use: **run_terminal_cmd**</summary>
+<details><summary>Tool use: **run_terminal_cmd** • Run command: cat > "/Users/alejandroaaguilarp/Library/Mobile Documents/com~apple~CloudDocs/Projects/accounting-based-coding/.github/workflows/security-audit.yml" << 'EOF'
+# Security Audit Workflow
+# Runs DECA security audit on every push and PR
+# Fails if critical vulnerabilities are found
 
+name: Security Audit
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+    branches: [main, develop]
+  # Allow manual trigger
+  workflow_dispatch:
+
+jobs:
+  security-audit:
+    name: DECA Security Audit
+    runs-on: ubuntu-latest
+    
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+        
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+          cache-dependency-path: deca-extension/package-lock.json
+          
+      - name: Install dependencies
+        working-directory: deca-extension
+        run: npm ci
+        
+      - name: Run security regression tests
+        working-directory: deca-extension
+        run: npm test -- --testPathPattern="security-regression"
+        
+      - name: Run DECA audit
+        id: audit
+        working-directory: deca-extension
+        run: |
+          # Run audit and capture exit code
+          AUDIT_EXIT=0
+          npx ts-node src/cli.ts audit --format json --output audit-report.json || AUDIT_EXIT=$?
+          
+          # Check if report was generated
+          if [ ! -f audit-report.json ]; then
+            echo "audit_failed=true" >> $GITHUB_OUTPUT
+            echo "critical=-1" >> $GITHUB_OUTPUT
+            echo "risk_level=AUDIT_FAILED" >> $GITHUB_OUTPUT
+            echo "### ❌ DECA Security Audit Failed" >> $GITHUB_STEP_SUMMARY
+            echo "" >> $GITHUB_STEP_SUMMARY
+            echo "Audit command failed to produce a report (exit code: $AUDIT_EXIT)" >> $GITHUB_STEP_SUMMARY
+            exit 0  # Don't fail here, handle in later step
+          fi
+          
+          # Parse results
+          CRITICAL=$(cat audit-report.json | jq '.summary.critical // 0')
+          RISK_LEVEL=$(cat audit-report.json | jq -r '.summary.riskLevel // "UNKNOWN"')
+          
+          echo "audit_failed=false" >> $GITHUB_OUTPUT
+          echo "critical=$CRITICAL" >> $GITHUB_OUTPUT
+          echo "risk_level=$RISK_LEVEL" >> $GITHUB_OUTPUT
+          
+          # Output summary
+          echo "### 🔒 DECA Security Audit Results" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "| Metric | Value |" >> $GITHUB_STEP_SUMMARY
+          echo "|--------|-------|" >> $GITHUB_STEP_SUMMARY
+          echo "| Critical | $CRITICAL |" >> $GITHUB_STEP_SUMMARY
+          echo "| Risk Level | $RISK_LEVEL |" >> $GITHUB_STEP_SUMMARY
+          
+      - name: Upload audit report
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: security-audit-report
+          path: deca-extension/audit-report.json
+          retention-days: 30
+          
+      - name: Fail on audit error
+        if: steps.audit.outputs.audit_failed == 'true'
+        run: |
+          echo "❌ Security audit failed to complete"
+          exit 1
+          
+      - name: Fail on critical vulnerabilities
+        if: steps.audit.outputs.audit_failed != 'true' && steps.audit.outputs.critical > 0
+        run: |
+          echo "❌ Found ${{ steps.audit.outputs.critical }} critical vulnerability(s)"
+          echo "Risk Level: ${{ steps.audit.outputs.risk_level }}"
+          exit 1
+          
+      - name: Security check passed
+        if: steps.audit.outputs.audit_failed != 'true' && steps.audit.outputs.critical == 0
+        run: |
+          echo "✅ No critical vulnerabilities found"
+          echo "Risk Level: ${{ steps.audit.outputs.risk_level }}"
+
+  dependency-audit:
+    name: Dependency Audit
+    runs-on: ubuntu-latest
+    
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+        
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          
+      - name: Audit npm dependencies
+        working-directory: deca-extension
+        run: |
+          echo "### 📦 Dependency Audit" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          
+          # Run npm audit and capture output
+          npm audit --audit-level=high 2>&1 | tee audit-output.txt || true
+          
+          # Check for high/critical vulnerabilities
+          if grep -q "high\|critical" audit-output.txt; then
+            echo "⚠️ High or critical vulnerabilities found in dependencies" >> $GITHUB_STEP_SUMMARY
+            cat audit-output.txt >> $GITHUB_STEP_SUMMARY
+          else
+            echo "✅ No high or critical vulnerabilities in dependencies" >> $GITHUB_STEP_SUMMARY
+          fi
+EOF</summary>
+
+```bash
+cat > "/Users/alejandroaaguilarp/Library/Mobile Documents/com~apple~CloudDocs/Projects/accounting-based-coding/.github/workflows/security-audit.yml" << 'EOF'
+# Security Audit Workflow
+# Runs DECA security audit on every push and PR
+# Fails if critical vulnerabilities are found
+
+name: Security Audit
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+    branches: [main, develop]
+  # Allow manual trigger
+  workflow_dispatch:
+
+jobs:
+  security-audit:
+    name: DECA Security Audit
+    runs-on: ubuntu-latest
+    
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+        
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+          cache-dependency-path: deca-extension/package-lock.json
+          
+      - name: Install dependencies
+        working-directory: deca-extension
+        run: npm ci
+        
+      - name: Run security regression tests
+        working-directory: deca-extension
+        run: npm test -- --testPathPattern="security-regression"
+        
+      - name: Run DECA audit
+        id: audit
+        working-directory: deca-extension
+        run: |
+          # Run audit and capture exit code
+          AUDIT_EXIT=0
+          npx ts-node src/cli.ts audit --format json --output audit-report.json || AUDIT_EXIT=$?
+          
+          # Check if report was generated
+          if [ ! -f audit-report.json ]; then
+            echo "audit_failed=true" >> $GITHUB_OUTPUT
+            echo "critical=-1" >> $GITHUB_OUTPUT
+            echo "risk_level=AUDIT_FAILED" >> $GITHUB_OUTPUT
+            echo "### ❌ DECA Security Audit Failed" >> $GITHUB_STEP_SUMMARY
+            echo "" >> $GITHUB_STEP_SUMMARY
+            echo "Audit command failed to produce a report (exit code: $AUDIT_EXIT)" >> $GITHUB_STEP_SUMMARY
+            exit 0  # Don't fail here, handle in later step
+          fi
+          
+          # Parse results
+          CRITICAL=$(cat audit-report.json | jq '.summary.critical // 0')
+          RISK_LEVEL=$(cat audit-report.json | jq -r '.summary.riskLevel // "UNKNOWN"')
+          
+          echo "audit_failed=false" >> $GITHUB_OUTPUT
+          echo "critical=$CRITICAL" >> $GITHUB_OUTPUT
+          echo "risk_level=$RISK_LEVEL" >> $GITHUB_OUTPUT
+          
+          # Output summary
+          echo "### 🔒 DECA Security Audit Results" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "| Metric | Value |" >> $GITHUB_STEP_SUMMARY
+          echo "|--------|-------|" >> $GITHUB_STEP_SUMMARY
+          echo "| Critical | $CRITICAL |" >> $GITHUB_STEP_SUMMARY
+          echo "| Risk Level | $RISK_LEVEL |" >> $GITHUB_STEP_SUMMARY
+          
+      - name: Upload audit report
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: security-audit-report
+          path: deca-extension/audit-report.json
+          retention-days: 30
+          
+      - name: Fail on audit error
+        if: steps.audit.outputs.audit_failed == 'true'
+        run: |
+          echo "❌ Security audit failed to complete"
+          exit 1
+          
+      - name: Fail on critical vulnerabilities
+        if: steps.audit.outputs.audit_failed != 'true' && steps.audit.outputs.critical > 0
+        run: |
+          echo "❌ Found ${{ steps.audit.outputs.critical }} critical vulnerability(s)"
+          echo "Risk Level: ${{ steps.audit.outputs.risk_level }}"
+          exit 1
+          
+      - name: Security check passed
+        if: steps.audit.outputs.audit_failed != 'true' && steps.audit.outputs.critical == 0
+        run: |
+          echo "✅ No critical vulnerabilities found"
+          echo "Risk Level: ${{ steps.audit.outputs.risk_level }}"
+
+  dependency-audit:
+    name: Dependency Audit
+    runs-on: ubuntu-latest
+    
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+        
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          
+      - name: Audit npm dependencies
+        working-directory: deca-extension
+        run: |
+          echo "### 📦 Dependency Audit" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          
+          # Run npm audit and capture output
+          npm audit --audit-level=high 2>&1 | tee audit-output.txt || true
+          
+          # Check for high/critical vulnerabilities
+          if grep -q "high\|critical" audit-output.txt; then
+            echo "⚠️ High or critical vulnerabilities found in dependencies" >> $GITHUB_STEP_SUMMARY
+            cat audit-output.txt >> $GITHUB_STEP_SUMMARY
+          else
+            echo "✅ No high or critical vulnerabilities in dependencies" >> $GITHUB_STEP_SUMMARY
+          fi
+EOF
+```
 </details>
 </tool-use>
 
 ---
 
-
+<think><details><summary>Thought Process</summary>
+Good, the command completed successfully. Let me verify the file was written correctly.</details></think>
 
 ---
 
-
+Let me verify the fix was applied:
 
 ---
 
 <tool-use data-tool-type="shell" data-tool-name="run_terminal_cmd">
-<details><summary>Tool use: **run_terminal_cmd**</summary>
+<details><summary>Tool use: **run_terminal_cmd** • Run command: cat "/Users/alejandroaaguilarp/Library/Mobile Documents/com~apple~CloudDocs/Projects/accounting-based-coding/.github/workflows/security-audit.yml"</summary>
 
+```bash
+cat "/Users/alejandroaaguilarp/Library/Mobile Documents/com~apple~CloudDocs/Projects/accounting-based-coding/.github/workflows/security-audit.yml"
+```
+
+```
+# Security Audit Workflow
+# Runs DECA security audit on every push and PR
+# Fails if critical vulnerabilities are found
+
+name: Security Audit
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+    branches: [main, develop]
+  # Allow manual trigger
+  workflow_dispatch:
+
+jobs:
+  security-audit:
+    name: DECA Security Audit
+    runs-on: ubuntu-latest
+    
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+        
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+          cache-dependency-path: deca-extension/package-lock.json
+          
+      - name: Install dependencies
+        working-directory: deca-extension
+        run: npm ci
+        
+      - name: Run security regression tests
+        working-directory: deca-extension
+        run: npm test -- --testPathPattern="security-regression"
+        
+      - name: Run DECA audit
+        id: audit
+        working-directory: deca-extension
+        run: |
+          # Run audit and capture exit code
+          AUDIT_EXIT=0
+          npx ts-node src/cli.ts audit --format json --output audit-report.json || AUDIT_EXIT=$?
+          
+          # Check if report was generated
+          if [ ! -f audit-report.json ]; then
+            echo "audit_failed=true" &gt;&gt; $GITHUB_OUTPUT
+            echo "critical=-1" &gt;&gt; $GITHUB_OUTPUT
+            echo "risk_level=AUDIT_FAILED" &gt;&gt; $GITHUB_OUTPUT
+            echo "### ❌ DECA Security Audit Failed" &gt;&gt; $GITHUB_STEP_SUMMARY
+            echo "" &gt;&gt; $GITHUB_STEP_SUMMARY
+            echo "Audit command failed to produce a report (exit code: $AUDIT_EXIT)" &gt;&gt; $GITHUB_STEP_SUMMARY
+            exit 0  # Don't fail here, handle in later step
+          fi
+          
+          # Parse results
+          CRITICAL=$(cat audit-report.json | jq '.summary.critical // 0')
+          RISK_LEVEL=$(cat audit-report.json | jq -r '.summary.riskLevel // "UNKNOWN"')
+          
+          echo "audit_failed=false" &gt;&gt; $GITHUB_OUTPUT
+          echo "critical=$CRITICAL" &gt;&gt; $GITHUB_OUTPUT
+          echo "risk_level=$RISK_LEVEL" &gt;&gt; $GITHUB_OUTPUT
+          
+          # Output summary
+          echo "### 🔒 DECA Security Audit Results" &gt;&gt; $GITHUB_STEP_SUMMARY
+          echo "" &gt;&gt; $GITHUB_STEP_SUMMARY
+          echo "| Metric | Value |" &gt;&gt; $GITHUB_STEP_SUMMARY
+          echo "|--------|-------|" &gt;&gt; $GITHUB_STEP_SUMMARY
+          echo "| Critical | $CRITICAL |" &gt;&gt; $GITHUB_STEP_SUMMARY
+          echo "| Risk Level | $RISK_LEVEL |" &gt;&gt; $GITHUB_STEP_SUMMARY
+          
+      - name: Upload audit report
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: security-audit-report
+          path: deca-extension/audit-report.json
+          retention-days: 30
+          
+      - name: Fail on audit error
+        if: steps.audit.outputs.audit_failed == 'true'
+        run: |
+          echo "❌ Security audit failed to complete"
+          exit 1
+          
+      - name: Fail on critical vulnerabilities
+        if: steps.audit.outputs.audit_failed != 'true' &amp;&amp; steps.audit.outputs.critical &gt; 0
+        run: |
+          echo "❌ Found ${{ steps.audit.outputs.critical }} critical vulnerability(s)"
+          echo "Risk Level: ${{ steps.audit.outputs.risk_level }}"
+          exit 1
+          
+      - name: Security check passed
+        if: steps.audit.outputs.audit_failed != 'true' &amp;&amp; steps.audit.outputs.critical == 0
+        run: |
+          echo "✅ No critical vulnerabilities found"
+          echo "Risk Level: ${{ steps.audit.outputs.risk_level }}"
+
+  dependency-audit:
+    name: Dependency Audit
+    runs-on: ubuntu-latest
+    
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+        
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          
+      - name: Audit npm dependencies
+        working-directory: deca-extension
+        run: |
+          echo "### 📦 Dependency Audit" &gt;&gt; $GITHUB_STEP_SUMMARY
+          echo "" &gt;&gt; $GITHUB_STEP_SUMMARY
+          
+          # Run npm audit and capture output
+          npm audit --audit-level=high 2&gt;&amp;1 | tee audit-output.txt || true
+          
+          # Check for high/critical vulnerabilities
+          if grep -q "high\|critical" audit-output.txt; then
+            echo "⚠️ High or critical vulnerabilities found in dependencies" &gt;&gt; $GITHUB_STEP_SUMMARY
+            cat audit-output.txt &gt;&gt; $GITHUB_STEP_SUMMARY
+          else
+            echo "✅ No high or critical vulnerabilities in dependencies" &gt;&gt; $GITHUB_STEP_SUMMARY
+          fi
+
+```
 </details>
 </tool-use>
 
 ---
 
+<think><details><summary>Thought Process</summary>
+The fix has been applied successfully. Let me summarize what was changed:
 
+1. **Run DECA audit step (lines 39-68):**
+   - Changed from `|| true` to capturing exit code in `AUDIT_EXIT`
+   - Added explicit check for file existence with `if [ ! -f audit-report.json ]`
+   - When audit fails: sets `audit_failed=true`, `critical=-1`, `risk_level=AUDIT_FAILED`
+   - When audit succeeds: sets `audit_failed=false` along with real values
+
+2. **New step "Fail on audit error" (lines 78-81):**
+   - Explicitly fails the workflow when `audit_failed == 'true'`
+   - Uses string comparison to avoid type coercion issues
+
+3. **Updated "Fail on critical vulnerabilities" step (lines 83-88):**
+   - Added condition `audit_failed != 'true'` to prevent running when audit failed
+   - Ensures this step only runs when we have valid audit data
+
+4. **Updated "Security check passed" step (lines 90-94):**
+   - Added condition `audit_failed != 'true'` to prevent false positive
+   - Only reports success when we have verified data
+
+The fix is complete!</details></think>
 
 ---
 
+Fix applied successfully! ✅
 
+## Summary of Changes
+
+### 1. **Run DECA audit step** (lines 42-68)
+- Replaced `|| true` with exit code capture: `AUDIT_EXIT=0` → `|| AUDIT_EXIT=$?`
+- Added explicit file existence check
+- **When audit fails:** Sets `audit_failed=true`, `critical=-1`, `risk_level=AUDIT_FAILED`
+- **When audit succeeds:** Sets `audit_failed=false` with real values
+
+### 2. **New "Fail on audit error" step** (lines 78-81)
+- Explicitly fails workflow when `audit_failed == 'true'`
+- Uses **string comparison** (`'true'`) to avoid type coercion issues
+
+### 3. **Updated conditional steps** (lines 83-94)
+- Both "Fail on critical vulnerabilities" and "Security check passed" now check `audit_failed != 'true'` first
+- Prevents false positives from type coercion
+
+## Behavior Now
+
+| Scenario | Before (Bug) | After (Fixed) |
+|----------|-------------|---------------|
+| Audit command fails | "No critical vulnerabilities found" ❌ | "Security audit failed to complete" + `exit 1` ✅ |
+| Audit produces no file | Silent false positive | Explicit failure with exit code ✅ |
+| Audit succeeds with 0 critical | "No critical vulnerabilities found" | "No critical vulnerabilities found" ✅ |
+| Audit succeeds with >0 critical | Workflow fails | Workflow fails ✅ |
 
 ---
 
