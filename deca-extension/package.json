@@ -1,7 +1,7 @@
 {
-  "name": "@deca-dev/cli",
+  "name": "@double-entry-coding-architecture/cli",
   "description": "Zero-trust AI verification for codebases using accounting-based principles. Like double-entry bookkeeping for code.",
-  "version": "0.8.0",
+  "version": "0.9.0",
   "author": {
     "name": "DECA Dev",
     "url": "https://github.com/aleaguilar"
@@ -35,7 +35,7 @@
     "node": ">=18.0.0"
   },
   "publishConfig": {
-    "access": "public"
+    "access": "restricted"
   },
   "keywords": [
     "ai",
