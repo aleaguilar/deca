@@ -244,8 +244,6 @@ export async function install(
     fs.writeFileSync(depCruiserConfig, GeneratorUtils.getDepCruiserConfig(existingRoots));
   }
 
-  await GeneratorUtils.installGitHooks(workspacePath);
-
   const sessionSnapshotPath = path.join(workspacePath, '.deca_session.json');
   if (fs.existsSync(sessionSnapshotPath)) {
     try {

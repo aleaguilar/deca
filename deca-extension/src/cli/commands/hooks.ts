@@ -39,7 +39,7 @@ elif [ -f "node_modules/.bin/deca" ]; then
   ./node_modules/.bin/deca reconcile --strict
 else
   echo "⚠️  DECA CLI not found. Skipping local reconcile."
-  echo "   Install: npm install -D @deca-dev/cli"
+  echo "   Install: npm install -D @double-entry-coding-architecture/cli"
   exit 0
 fi
 
