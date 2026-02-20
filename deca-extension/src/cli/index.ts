@@ -42,7 +42,9 @@ import {
   runRecipeCommand,
   runLedgerCommand,
   runFrameworkCommand,
-  runSystemMap
+  runSystemMap,
+  runLearnCommand,
+  runAgentCommand
 } from './commands';
 
 // Import update checker for deca start notification
@@ -348,6 +350,19 @@ async function main(): Promise<void> {
     case 'system-map':
     case 'map': {
       await runSystemMap(workspacePath, args.slice(1));
+      break;
+    }
+
+    // ========== Learning System (v0.9.1) ==========
+    case 'learn': {
+      await runLearnCommand(workspacePath, args.slice(1));
+      break;
+    }
+
+    // ========== Agent Orchestrator (v0.9.1) ==========
+    case 'agent': {
+      const subCommand = args[1] || 'help';
+      await runAgentCommand(workspacePath, subCommand, args.slice(2));
       break;
     }
     

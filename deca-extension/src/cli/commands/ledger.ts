@@ -12,8 +12,10 @@ import * as path from 'path';
 import { colors, log, logSuccess, logError, logWarning } from '../utils';
 import { getCurrentSession } from '../io/session-store';
 import { getCurrentWorkItem, setCurrentWorkItem } from '../io/work-item-store';
-import { createWorkItemLedger, writeLedger, readLedger, validateLedger, deferWorkItem, updateLedger } from '../../engine/ledger';
+import { DecaEngine } from '../../DecaEngine';
 import type { LedgerWorkItemType, LedgerRepoRef } from '../../types';
+
+const engine = new DecaEngine();
 
 function detectRepo(workspacePath: string): LedgerRepoRef {
   // Minimal local-first detection.
@@ -44,7 +46,7 @@ export async function runLedgerCommand(
       }
 
       const repo = detectRepo(workspacePath);
-      const ledger = createWorkItemLedger(workspacePath, {
+      const ledger = engine.createWorkItemLedger(workspacePath, {
         sessionId: session.sessionId,
         repo,
         title,
@@ -57,7 +59,7 @@ export async function runLedgerCommand(
         },
       });
 
-      writeLedger(workspacePath, ledger);
+      engine.writeLedger(workspacePath, ledger);
       setCurrentWorkItem(workspacePath, ledger.workItem.id);
 
       logSuccess(`Work item created: ${ledger.workItem.id}`);
@@ -73,7 +75,7 @@ export async function runLedgerCommand(
         logError('Usage: deca ledger select <workItemId>');
         process.exit(1);
       }
-      const ledger = readLedger(workspacePath, id);
+      const ledger = engine.readLedger(workspacePath, id);
       if (!ledger) {
         logError(`Unknown work item: ${id}`);
         process.exit(1);
@@ -96,7 +98,7 @@ export async function runLedgerCommand(
         process.exit(1);
       }
 
-      const updated = deferWorkItem(workspacePath, current.workItemId, reason);
+      const updated = engine.deferWorkItem(workspacePath, current.workItemId, reason);
       if (!updated) {
         logError(`Failed to defer work item: ${current.workItemId}`);
         process.exit(1);
@@ -118,13 +120,13 @@ export async function runLedgerCommand(
         process.exit(1);
       }
 
-      const ledger = readLedger(workspacePath, current.workItemId);
+      const ledger = engine.readLedger(workspacePath, current.workItemId);
       if (!ledger) {
         logError(`Missing ledger for work item: ${current.workItemId}`);
         process.exit(1);
       }
 
-      const result = validateLedger(workspacePath, ledger, validationMode);
+      const result = engine.validateLedger(workspacePath, ledger, validationMode);
       if (!result.valid) {
         logError('LEDGER VALIDATION FAILED');
         for (const e of result.errors) log(`  • ${e}`, colors.red);
@@ -151,14 +153,14 @@ export async function runLedgerCommand(
         process.exit(1);
       }
       
-      const ledger = readLedger(workspacePath, current.workItemId);
+      const ledger = engine.readLedger(workspacePath, current.workItemId);
       if (!ledger) {
         logError(`Missing ledger for work item: ${current.workItemId}`);
         process.exit(1);
       }
-      
+
       const rest = args.slice(2);
-      
+
       if (action === 'pass') {
         // Optional artifact syntax: --artifact type:path
         const artifactIdx = rest.indexOf('--artifact');
@@ -166,7 +168,7 @@ export async function runLedgerCommand(
         const noteIdx = rest.indexOf('--note');
         const noteArg = noteIdx !== -1 ? rest[noteIdx + 1] : undefined;
         let foundStep = false;
-        updateLedger(workspacePath, current.workItemId, (l) => {
+        engine.updateLedger(workspacePath, current.workItemId, (l) => {
           const step = l.steps.find(s => s.id === stepId);
           if (!step) return;
           foundStep = true;
@@ -189,7 +191,7 @@ export async function runLedgerCommand(
       if (action === 'block') {
         const msg = rest.join(' ').trim() || 'Blocked';
         let foundStep = false;
-        updateLedger(workspacePath, current.workItemId, (l) => {
+        engine.updateLedger(workspacePath, current.workItemId, (l) => {
           const step = l.steps.find(s => s.id === stepId);
           if (!step) return;
           foundStep = true;
@@ -212,7 +214,7 @@ export async function runLedgerCommand(
           process.exit(1);
         }
         let foundStep = false;
-        updateLedger(workspacePath, current.workItemId, (l) => {
+        engine.updateLedger(workspacePath, current.workItemId, (l) => {
           const step = l.steps.find(s => s.id === stepId);
           if (!step) return;
           foundStep = true;

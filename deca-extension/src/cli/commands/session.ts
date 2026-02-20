@@ -20,6 +20,7 @@ import {
   type SessionContext
 } from '../io/session-store';
 import { printUpdateNotificationIfAvailable } from '../update-checker';
+import { validateHooksInstalled, installGitHooks } from './hooks';
 
 const engine = new DecaEngine();
 
@@ -58,8 +59,16 @@ export async function runStart(workspacePath: string, options: StartOptions = {}
   const { description, sandbox = false, sessionTag } = options;
   
   log('\nStarting DECA session...', colors.cyan);
-  
+
   try {
+    // Validate git hooks are installed (v0.9.1)
+    const hookStatus = validateHooksInstalled(workspacePath);
+    if (!hookStatus.installed) {
+      logWarning('DECA git hooks not installed. Installing now...');
+      installGitHooks(workspacePath);
+      logSuccess('Git hooks installed (core.hooksPath → .deca/hooks/)');
+    }
+
     // Load config with v0.8.0 defaults
     const config = loadConfigWithDefaults(workspacePath);
     

@@ -1,5 +1,5 @@
 /**
- * Evidence Ledger Engine (v0.9.0)
+ * Evidence Ledger Engine (v0.9.2)
  *
  * Local-first, deterministic verification of process completion.
  * Stores ledgers and evidence artifacts under `.deca/ledger/`.
@@ -161,7 +161,7 @@ function nextWorkItemId(workspacePath: string): string {
 }
 
 // -----------------------------------------------------------------------------
-// Step templates (maps to your 1–15 framework)
+// Step templates (maps to your 1–18 framework, v0.9.2)
 // -----------------------------------------------------------------------------
 
 function step(id: string, name: string, required: boolean, status: LedgerStepStatus): LedgerStep {
@@ -174,21 +174,24 @@ function buildDefaultSteps(type: LedgerWorkItemType, prdRequired: boolean): Ledg
   const prdStepStatus: LedgerStepStatus = prdStepRequired ? 'pending' : 'skipped';
 
   return [
-    step('step-01-prd', 'PRD', prdStepRequired, prdStepStatus),
-    step('step-02-taskmaster', 'Taskmaster parse + expand', true, 'pending'),
-    step('step-03-deca-sequence', 'DECA command sequence', true, 'pending'),
-    step('step-04-simplifier', 'Code simplifier (suggest-only)', true, 'pending'),
-    step('step-05-refactor-hints', 'Refactor hints + justification', true, 'pending'),
-    step('step-06-ai-review', 'AI Review loop (Cursor/CodeRabbit/Sourcery/Sentry)', true, 'pending'),
-    step('step-07-eslint', 'ESLint', true, 'pending'),
-    step('step-08-playwright', 'Playwright', true, 'pending'),
-    step('step-09-tests-coverage', 'Automated tests + touched coverage', true, 'pending'),
-    step('step-10-user-led-tests', 'User-led tests (AI-authored, user-confirmed)', true, 'pending'),
-    step('step-11-reverse-debug', 'Reverse-debug', true, 'pending'),
-    step('step-12-confirm', 'User confirmation', true, 'pending'),
-    step('step-13-reconcile-strict', 'DECA reconcile (strict)', true, 'pending'),
-    step('step-14-deploy', 'Deploy (CI-only)', true, 'pending'),
-    step('step-15-devlog', 'DEV_LOG entry', true, 'pending'),
+    step('step-01-prd',              'PRD',                                                  prdStepRequired, prdStepStatus),
+    step('step-02-taskmaster',       'Taskmaster parse + expand',                             true, 'pending'),
+    step('step-03-deca-sequence',    'DECA command sequence',                                 true, 'pending'),
+    step('step-04-simplifier',       'Code simplifier (suggest-only)',                        true, 'pending'),
+    step('step-05-refactor-hints',   'Refactor hints + justification',                       true, 'pending'),
+    step('step-06-dip-verification', 'DIP verification (no facade bypass)',                   true, 'pending'),
+    step('step-07-ai-review',        'AI Review loop (Cursor/CodeRabbit/Sourcery/Sentry)',   true, 'pending'),
+    step('step-08-eslint',           'ESLint',                                               true, 'pending'),
+    step('step-09-playwright',       'Playwright',                                           true, 'pending'),
+    step('step-10-tests-coverage',   'Automated tests + touched coverage',                   true, 'pending'),
+    step('step-11-user-led-tests',   'User-led tests (AI-authored, user-confirmed)',         true, 'pending'),
+    step('step-12-reverse-debug',    'Reverse-debug',                                        true, 'pending'),
+    step('step-13-confirm',          'User confirmation',                                    true, 'pending'),
+    step('step-14-reconcile-strict', 'DECA reconcile (strict)',                              true, 'pending'),
+    step('step-15-learn',            'Learn — extract + apply lessons',                      true, 'pending'),
+    step('step-16-deploy',           'Deploy (CI-only)',                                     true, 'pending'),
+    step('step-17-devlog',           'DEV_LOG entry',                                        true, 'pending'),
+    step('step-18-user-acceptance',  'User acceptance tests (post-deploy)',                  true, 'pending'),
   ];
 }
 
@@ -301,7 +304,8 @@ export function validateLedger(
   // deploy: blocks deploy completion; requires deploy evidence too.
   const allowPendingStepIds = new Set<string>();
   if (mode === 'merge' || mode === 'end') {
-    allowPendingStepIds.add('step-14-deploy');
+    allowPendingStepIds.add('step-16-deploy');
+    allowPendingStepIds.add('step-18-user-acceptance');
   }
 
   for (const s of ledger.steps ?? []) {

@@ -40,8 +40,11 @@ jobs:
         id: audit
         working-directory: deca-extension
         run: |
-          npx ts-node src/cli.ts audit --format json --output audit-report.json || true
-          
+          # Run audit; capture exit code but don't fail yet (we check outputs below)
+          AUDIT_EXIT=0
+          npx ts-node src/cli/index.ts audit --format json --output audit-report.json || AUDIT_EXIT=$?
+          echo "audit_exit=$AUDIT_EXIT" >> $GITHUB_OUTPUT
+
           # Parse results
           if [ -f audit-report.json ]; then
             CRITICAL=$(cat audit-report.json | jq '.summary.critical // 0')
@@ -99,13 +102,16 @@ jobs:
           echo "### 📦 Dependency Audit" >> $GITHUB_STEP_SUMMARY
           echo "" >> $GITHUB_STEP_SUMMARY
           
-          # Run npm audit and capture output
-          npm audit --audit-level=high 2>&1 | tee audit-output.txt || true
-          
-          # Check for high/critical vulnerabilities
-          if grep -q "high\|critical" audit-output.txt; then
-            echo "⚠️ High or critical vulnerabilities found in dependencies" >> $GITHUB_STEP_SUMMARY
-            cat audit-output.txt >> $GITHUB_STEP_SUMMARY
+          # Run npm audit — fail the step on high/critical vulnerabilities
+          npm audit --audit-level=high 2>&1 | tee audit-output.txt
+          AUDIT_EXIT=$?
+
+          if [ $AUDIT_EXIT -ne 0 ]; then
+            echo "❌ High or critical vulnerabilities found in dependencies" >> $GITHUB_STEP_SUMMARY
+            echo '```' >> $GITHUB_STEP_SUMMARY
+            head -50 audit-output.txt >> $GITHUB_STEP_SUMMARY
+            echo '```' >> $GITHUB_STEP_SUMMARY
+            exit 1
           else
             echo "✅ No high or critical vulnerabilities in dependencies" >> $GITHUB_STEP_SUMMARY
           fi

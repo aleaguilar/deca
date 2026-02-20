@@ -1,6 +1,5 @@
 {
   "name": "@deca-dev/cli",
-  "displayName": "DECA - Double-Entry Coding Architecture",
   "description": "Zero-trust AI verification for codebases using accounting-based principles. Like double-entry bookkeeping for code.",
   "version": "0.8.0",
   "author": {
@@ -16,7 +15,6 @@
   "bugs": {
     "url": "https://github.com/aleaguilar/accounting-based-coding/issues"
   },
-  "publisher": "deca-dev",
   "bin": {
     "deca": "./dist/cli/index.js"
   },
@@ -34,13 +32,11 @@
     "README.md"
   ],
   "engines": {
-    "vscode": "^1.85.0",
     "node": ">=18.0.0"
   },
-  "categories": [
-    "Other",
-    "Linters"
-  ],
+  "publishConfig": {
+    "access": "public"
+  },
   "keywords": [
     "ai",
     "verification",
@@ -57,91 +53,30 @@
     "ai-safety",
     "llm"
   ],
-  "activationEvents": [
-    "onStartupFinished"
-  ],
-  "main": "./dist/extension.js",
-  "contributes": {
-    "viewsContainers": {
-      "activitybar": [
-        {
-          "id": "deca-sidebar",
-          "title": "DECA",
-          "icon": "$(graph)"
-        }
-      ]
-    },
-    "views": {
-      "deca-sidebar": [
-        {
-          "type": "webview",
-          "id": "deca.sidebarView",
-          "name": "DECA Control Panel"
-        }
-      ]
-    },
-    "commands": [
-      {
-        "command": "deca.install",
-        "title": "DECA: Install"
-      },
-      {
-        "command": "deca.startSession",
-        "title": "DECA: Start AI Session"
-      },
-      {
-        "command": "deca.endSession",
-        "title": "DECA: End AI Session"
-      },
-      {
-        "command": "deca.reconcile",
-        "title": "DECA: Reconcile Manifests"
-      },
-      {
-        "command": "deca.verify",
-        "title": "DECA: Verify Architecture"
-      },
-      {
-        "command": "deca.generateWorkflow",
-        "title": "DECA: Generate Workflow Diagram"
-      },
-      {
-        "command": "deca.rescan",
-        "title": "DECA: Re-scan Baseline"
-      },
-      {
-        "command": "deca.uninstall",
-        "title": "DECA: Uninstall from Project"
-      }
-    ]
-  },
   "scripts": {
     "postinstall": "node scripts/postinstall.js || true",
-    "vscode:prepublish": "npm run compile",
     "compile": "tsc -p ./",
     "watch": "tsc -watch -p ./",
     "test": "jest",
     "test:coverage": "jest --coverage",
     "test:watch": "jest --watch",
-    "package": "vsce package --allow-missing-repository",
-    "cli": "ts-node src/cli/index.ts",
-    "cli:build": "tsc -p ./ && chmod +x dist/cli/index.js",
-    "deca": "ts-node src/cli/index.ts",
-    "deca:init": "ts-node src/cli/index.ts init",
-    "deca:status": "ts-node src/cli/index.ts status",
-    "deca:reconcile": "ts-node src/cli/index.ts reconcile",
-    "deca:start": "ts-node src/cli/index.ts start",
-    "deca:end": "ts-node src/cli/index.ts end"
+    "cli": "tsx src/cli/index.ts",
+    "cli:build": "tsc -p ./ && node -e \"const f='dist/cli/index.js',c=require('fs').readFileSync(f,'utf-8');if(!c.startsWith('#!'))require('fs').writeFileSync(f,'#!/usr/bin/env node\\n'+c)\" && chmod +x dist/cli/index.js",
+    "prepublishOnly": "npm run test -- --forceExit --no-coverage && npm run cli:build",
+    "deca": "tsx src/cli/index.ts",
+    "deca:init": "tsx src/cli/index.ts init",
+    "deca:status": "tsx src/cli/index.ts status",
+    "deca:reconcile": "tsx src/cli/index.ts reconcile",
+    "deca:start": "tsx src/cli/index.ts start",
+    "deca:end": "tsx src/cli/index.ts end"
   },
   "devDependencies": {
     "@types/jest": "^29.5.11",
     "@types/node": "^20.10.0",
     "@types/picomatch": "^4.0.2",
-    "@types/vscode": "^1.85.0",
-    "@vscode/vsce": "^2.22.0",
     "jest": "^29.7.0",
     "ts-jest": "^29.1.1",
-    "ts-node": "^10.9.2",
+    "tsx": "^4.21.0",
     "typescript": "^5.3.0"
   },
   "dependencies": {

@@ -235,12 +235,34 @@ modules:
       internal:
         - ./manifest
       external: []
+  - path: src/types/learning.ts
+    type: module
+    exports:
+      types:
+        - name: LessonCategory
+          kind: type
+        - name: LessonSeverity
+          kind: type
+        - name: Lesson
+          kind: interface
+        - name: LessonsDatabase
+          kind: interface
+        - name: LessonExtraction
+          kind: interface
+        - name: AgentFileTarget
+          kind: type
+        - name: AgentFileUpdate
+          kind: interface
+    dependencies:
+      internal: []
+      external: []
 permissions:
   allowed_to_modify:
     - src/types/baseline.ts
     - src/types/config.ts
     - src/types/devlog.ts
     - src/types/index.ts
+    - src/types/learning.ts
     - src/types/manifest.ts
     - src/types/module.ts
     - src/types/reconcile.ts

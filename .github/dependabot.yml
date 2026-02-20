@@ -1,0 +1,41 @@
+version: 2
+
+updates:
+  # Root package.json (dev scripts)
+  - package-ecosystem: "npm"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    open-pull-requests-limit: 5
+    labels:
+      - "dependencies"
+
+  # DECA CLI / Extension
+  - package-ecosystem: "npm"
+    directory: "/deca-extension"
+    schedule:
+      interval: "weekly"
+    open-pull-requests-limit: 10
+    labels:
+      - "dependencies"
+      - "deca-extension"
+
+  # MCP Server
+  - package-ecosystem: "npm"
+    directory: "/mcp-servers/deca-watcher"
+    schedule:
+      interval: "weekly"
+    open-pull-requests-limit: 5
+    labels:
+      - "dependencies"
+      - "mcp-server"
+
+  # GitHub Actions
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    open-pull-requests-limit: 5
+    labels:
+      - "dependencies"
+      - "github-actions"

@@ -23,7 +23,7 @@ export type LedgerWorkItemStatus =
   | 'deferred'
   | 'done';
 
-export type LedgerStepStatus = 'pending' | 'running' | 'passed' | 'blocked' | 'skipped' | 'deferred';
+export type LedgerStepStatus = 'pending' | 'running' | 'passed' | 'failed' | 'blocked' | 'skipped' | 'deferred';
 
 export interface LedgerRepoRef {
   provider: 'github' | 'git' | 'unknown';

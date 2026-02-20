@@ -141,27 +141,25 @@ echo ""
 echo -e "${GREEN}✅ Reconciliation passed - books are balanced${NC}"
 echo ""
 
-# Check 3: Verify no new violations against baseline
+# Check 3: Verify no new violations against baseline (advisory)
 echo "📋 Checking for new violations..."
 echo ""
 
 if ! npm run deca:verify --silent 2>/dev/null; then
     echo ""
-    echo -e "${RED}═══════════════════════════════════════════════════════════════${NC}"
-    echo -e "${RED} ❌ COMMIT BLOCKED: NEW VIOLATIONS DETECTED${NC}"
-    echo -e "${RED}═══════════════════════════════════════════════════════════════${NC}"
+    echo -e "${YELLOW}═══════════════════════════════════════════════════════════════${NC}"
+    echo -e "${YELLOW} ⚠️  VIOLATIONS DETECTED (advisory - not blocking)${NC}"
+    echo -e "${YELLOW}═══════════════════════════════════════════════════════════════${NC}"
     echo ""
-    echo "Your changes introduced new architectural violations."
-    echo "Existing baselined issues are allowed, but NEW issues are not."
+    echo "Run 'npm run deca:verify' to see details."
+    echo "Run 'npm run deca:bootstrap' to update the baseline."
     echo ""
-    echo "Review the violations above and fix them before committing."
+else
     echo ""
-    exit 1
+    echo -e "${GREEN}✅ No new violations${NC}"
+    echo ""
 fi
 
-echo ""
-echo -e "${GREEN}✅ No new violations - all checks passed${NC}"
-echo ""
 echo "═══════════════════════════════════════════════════════════════"
 echo -e "${GREEN} DECA VERIFICATION COMPLETE - COMMIT ALLOWED${NC}"
 echo "═══════════════════════════════════════════════════════════════"

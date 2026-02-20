@@ -7,7 +7,6 @@ import * as path from 'path';
 import { DecaEngine } from '../../DecaEngine';
 import { colors, log, logSuccess, logError } from '../utils';
 import { getCurrentWorkItem } from '../io/work-item-store';
-import { readLedger, validateLedger } from '../../engine/ledger';
 
 /**
  * Generate GitHub Actions workflow file
@@ -110,12 +109,12 @@ export async function runCI(workspacePath: string): Promise<void> {
     logError('CI failed: No current work item selected (missing .deca/ledger/current-work-item.json)');
     process.exit(1);
   }
-  const ledger = readLedger(workspacePath, current.workItemId);
+  const ledger = engine.readLedger(workspacePath, current.workItemId);
   if (!ledger) {
     logError(`CI failed: Missing ledger for work item: ${current.workItemId}`);
     process.exit(1);
   }
-  const ledgerResult = validateLedger(workspacePath, ledger, 'merge');
+  const ledgerResult = engine.validateLedger(workspacePath, ledger, 'merge');
   if (!ledgerResult.valid) {
     logError('CI failed: Evidence ledger invalid for merge gate');
     for (const e of ledgerResult.errors) {

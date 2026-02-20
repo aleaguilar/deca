@@ -493,7 +493,11 @@ function reconcileModule(modulePath: string, srcDir: string): ReconciliationResu
     manifestInternal = legacyState.internal;
     manifestExternal = legacyState.external;
     manifestFiles = legacyState.files;
-    manifestRoutes = new Set();
+    // Legacy manifests may still have a routes section at the top level
+    const legacyRoutesRaw = (manifest as any).routes?.consumes || [];
+    manifestRoutes = new Set(
+      Array.isArray(legacyRoutesRaw) ? legacyRoutesRaw : []
+    );
   } else {
     // Get manifest state (handle missing/empty arrays)
     const manifestInternalRaw = manifest.dependencies?.internal || [];
@@ -762,7 +766,7 @@ function generateHash(content: string): string {
 
 async function main() {
   const args = process.argv.slice(2);
-  let srcDir = './src';
+  let srcDir = './deca-extension/src';
   let fixMode = false;
   let targetModule: string | null = null;
   

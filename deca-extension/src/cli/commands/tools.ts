@@ -83,12 +83,18 @@ export async function runFullAnalysis(workspacePath: string): Promise<void> {
   
   try {
     const { modules, toolResults, toolsUsed } = await engine.scanModulesWithTools(workspacePath);
-    
+
     console.log('');
     log('📊 Analysis Results:', colors.bright);
     log(`  Tools used: ${toolsUsed.length > 0 ? toolsUsed.join(', ') : 'built-in only'}`, colors.dim);
     log(`  Modules scanned: ${modules.length}`, colors.dim);
-    
+
+    if (!toolResults) {
+      console.log('');
+      logWarning('No analysis tools available. Install tools for enhanced analysis.');
+      return;
+    }
+
     // Show orphans
     if (toolResults.orphans.length > 0) {
       console.log('');
@@ -100,7 +106,7 @@ export async function runFullAnalysis(workspacePath: string): Promise<void> {
         log(`  ... and ${toolResults.orphans.length - 10} more`, colors.dim);
       }
     }
-    
+
     // Show circular dependencies
     if (toolResults.circular.length > 0) {
       console.log('');
@@ -112,7 +118,7 @@ export async function runFullAnalysis(workspacePath: string): Promise<void> {
         log(`  ... and ${toolResults.circular.length - 5} more cycles`, colors.dim);
       }
     }
-    
+
     // Show unused exports
     if (toolResults.unusedExports.size > 0) {
       console.log('');
@@ -127,7 +133,7 @@ export async function runFullAnalysis(workspacePath: string): Promise<void> {
         log(`  ... and ${toolResults.unusedExports.size - 5} more files with unused exports`, colors.dim);
       }
     }
-    
+
     // Show violations
     if (toolResults.violations.length > 0) {
       console.log('');
@@ -139,10 +145,10 @@ export async function runFullAnalysis(workspacePath: string): Promise<void> {
         log(`  ... and ${toolResults.violations.length - 5} more violations`, colors.dim);
       }
     }
-    
+
     // Summary
     console.log('');
-    const issues = toolResults.orphans.length + toolResults.circular.length + 
+    const issues = toolResults.orphans.length + toolResults.circular.length +
                    toolResults.violations.length;
     if (issues === 0 && toolResults.unusedExports.size === 0) {
       logSuccess('No issues found! 🎉');

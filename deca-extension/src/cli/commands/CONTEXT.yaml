@@ -3,6 +3,22 @@ directory:
   type: directory
   scope: directory
 modules:
+  - path: src/cli/commands/agent.ts
+    type: module
+    exports:
+      functions:
+        - name: runAgentCommand
+          async: true
+    dependencies:
+      internal:
+        - ../../DecaEngine
+        - ../../engine/learning
+        - ../io/session-store
+        - ../io/work-item-store
+        - ../utils
+      external:
+        - child_process
+        - path
   - path: src/cli/commands/audit.ts
     type: module
     exports:
@@ -14,6 +30,7 @@ modules:
     dependencies:
       internal:
         - ../../audit
+        - ../../audit/AuditReport
         - ../utils
       external:
         - path
@@ -27,7 +44,6 @@ modules:
     dependencies:
       internal:
         - ../../DecaEngine
-        - ../../engine/ledger
         - ../io/work-item-store
         - ../utils
       external:
@@ -35,12 +51,21 @@ modules:
         - path
   - path: src/cli/commands/framework.ts
     type: module
+    exports:
+      functions:
+        - name: runFrameworkCommand
+          async: true
     dependencies:
       internal:
-        - ../../engine/ledger
+        - ../../DecaEngine
+        - ../../engine/learning
+        - ../io/session-store
         - ../io/work-item-store
         - ../utils
-      external: []
+      external:
+        - child_process
+        - fs
+        - path
   - path: src/cli/commands/hooks.ts
     type: module
     exports:
@@ -52,6 +77,7 @@ modules:
       internal:
         - ../utils
       external:
+        - child_process
         - fs
         - path
   - path: src/cli/commands/impact.ts
@@ -74,7 +100,27 @@ modules:
   - path: src/cli/commands/index.ts
     type: module
     dependencies:
-      internal: []
+      internal:
+        - ./agent
+        - ./audit
+        - ./ci
+        - ./framework
+        - ./hooks
+        - ./impact
+        - ./init
+        - ./install
+        - ./learn
+        - ./ledger
+        - ./log
+        - ./new
+        - ./recipe
+        - ./session
+        - ./status
+        - ./system-map
+        - ./task
+        - ./tools
+        - ./uninstall
+        - ./update
       external: []
   - path: src/cli/commands/init.ts
     type: module
@@ -106,11 +152,25 @@ modules:
         - ../../DecaEngine
         - ../utils
       external: []
+  - path: src/cli/commands/learn.ts
+    type: module
+    exports:
+      functions:
+        - name: runLearnCommand
+          async: true
+    dependencies:
+      internal:
+        - ../../DecaEngine
+        - ../../engine/learning
+        - ../io/session-store
+        - ../io/work-item-store
+        - ../utils
+      external: []
   - path: src/cli/commands/ledger.ts
     type: module
     dependencies:
       internal:
-        - ../../engine/ledger
+        - ../../DecaEngine
         - ../io/session-store
         - ../io/work-item-store
         - ../utils
@@ -208,6 +268,7 @@ modules:
         - ../io/session-store
         - ../update-checker
         - ../utils
+        - ./hooks
       external:
         - fs
         - path
@@ -308,23 +369,28 @@ permissions:
   allowed_to_modify:
     - src/cli/commands/audit.ts
     - src/cli/commands/ci.ts
+    - src/cli/commands/framework.ts
     - src/cli/commands/hooks.ts
     - src/cli/commands/impact.ts
     - src/cli/commands/index.ts
     - src/cli/commands/init.ts
     - src/cli/commands/install.ts
+    - src/cli/commands/ledger.ts
     - src/cli/commands/log.ts
     - src/cli/commands/new.ts
     - src/cli/commands/recipe.ts
     - src/cli/commands/session.ts
     - src/cli/commands/status.ts
+    - src/cli/commands/system-map.ts
     - src/cli/commands/task.ts
     - src/cli/commands/tools.ts
     - src/cli/commands/uninstall.ts
     - src/cli/commands/update.ts
+    - src/cli/commands/learn.ts
+    - src/cli/commands/agent.ts
   requires_approval:
     - new external imports
     - new files in directory
 constraints:
-  max_files: 20
+  max_files: 25
   forbidden_imports: []
