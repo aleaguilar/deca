@@ -519,10 +519,6 @@ export class DecaEngine {
     return GeneratorUtils.getDepCruiserConfig(sourceRoots);
   }
 
-  private async installGitHooks(workspacePath: string): Promise<void> {
-    return GeneratorUtils.installGitHooks(workspacePath);
-  }
-
   // --------------------------------------------------------------------------
   // SESSION (delegates to SessionUtils)
   // --------------------------------------------------------------------------

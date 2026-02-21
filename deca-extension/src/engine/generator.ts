@@ -9,7 +9,6 @@
  * - Agent markdown creation
  * - Cursor rules generation
  * - Dependency cruiser config
- * - Git hooks installation
  * - Workflow generation
  */
 
@@ -18,7 +17,6 @@ import * as path from 'path';
 
 import * as ScannerUtils from './scanner';
 import * as ManifestUtils from './manifest';
-import { safeTry } from '../utils/errors';
 
 import {
   ModuleInfo,
@@ -468,43 +466,6 @@ module.exports = {
   }
 };
 `;
-}
-
-// ============================================================================
-// GIT HOOKS
-// ============================================================================
-
-export async function installGitHooks(workspacePath: string): Promise<void> {
-  const gitDir = path.join(workspacePath, '.git');
-  if (!fs.existsSync(gitDir)) {
-    return;
-  }
-
-  const hooksDir = path.join(gitDir, 'hooks');
-  if (!fs.existsSync(hooksDir)) {
-    fs.mkdirSync(hooksDir, { recursive: true });
-  }
-
-  const preCommit = `#!/bin/bash
-# DECA Pre-commit Hook
-
-echo "🔍 DECA: Running pre-commit verification..."
-
-# Check if CONTEXT.yaml modified without baseline update
-status=$(git diff --cached --name-only)
-if echo "$status" | grep -q "CONTEXT.yaml"; then
-  if ! echo "$status" | grep -q "DECA_BASELINE.json"; then
-    echo "❌ CONTEXT.yaml modified without updating baseline"
-    echo "   Run: npm run deca:baseline"
-    exit 1
-  fi
-fi
-
-echo "✅ DECA: Pre-commit check passed"
-`;
-
-  fs.writeFileSync(path.join(hooksDir, 'pre-commit'), preCommit);
-  safeTry(() => fs.chmodSync(path.join(hooksDir, 'pre-commit'), '755'), 'chmod pre-commit');
 }
 
 // ============================================================================
