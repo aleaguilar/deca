@@ -48,6 +48,8 @@ describe('Installation Scenarios', () => {
     execSync('git init', { cwd: testDir, stdio: 'pipe' });
     execSync('git config user.email "test@test.com"', { cwd: testDir, stdio: 'pipe' });
     execSync('git config user.name "Test"', { cwd: testDir, stdio: 'pipe' });
+    // Disable commit signing so tests work in environments with global gpgsign=true
+    execSync('git config commit.gpgsign false', { cwd: testDir, stdio: 'pipe' });
   }
 
   // Helper to make a git commit (secure: uses spawnSync to prevent command injection)

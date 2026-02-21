@@ -29,6 +29,8 @@ describe('Sandbox Mode (F8)', () => {
       execSync('git init', { cwd: testDir, stdio: 'ignore' });
       execSync('git config user.email "test@test.com"', { cwd: testDir, stdio: 'ignore' });
       execSync('git config user.name "Test"', { cwd: testDir, stdio: 'ignore' });
+      // Disable commit signing so tests work in environments with global gpgsign=true
+      execSync('git config commit.gpgsign false', { cwd: testDir, stdio: 'ignore' });
       return true;
     } catch {
       return false;
