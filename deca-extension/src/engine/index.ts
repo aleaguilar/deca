@@ -25,6 +25,7 @@ export * as GeneratorUtils from './generator';
 export * as InstallerUtils from './installer';
 export * as ReconcilerUtils from './reconciler';
 export * as LearningUtils from './learning';
+export * as LibrarianUtils from './librarian';
 
 // Re-export tool integration
 export { ToolIntegration, checkToolsInstalled } from '../ToolIntegration';

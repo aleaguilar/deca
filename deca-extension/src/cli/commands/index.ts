@@ -50,3 +50,6 @@ export { runLearnCommand } from './learn';
 
 // Agent orchestrator (v0.9.1)
 export { runAgentCommand } from './agent';
+
+// Librarian (v0.9.2)
+export { runLibrarianCommand } from './librarian';

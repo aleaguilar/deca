@@ -17,6 +17,7 @@ import * as SessionUtils from './engine/session';
 import * as GeneratorUtils from './engine/generator';
 import * as InstallerUtils from './engine/installer';
 import * as ReconcilerUtils from './engine/reconciler';
+import * as LibrarianUtils from './engine/librarian';
 
 import {
   DecaConfig,
@@ -40,8 +41,15 @@ import {
   EvidenceLedger,
   LedgerWorkItemType,
   LedgerRepoRef,
+  LibrarianRegistry,
+  LibrarianQuery,
+  LibrarianResponse,
+  LibrarianConfig,
+  LibrarianStatus,
 } from './types';
 import type { CreateWorkItemOptions, LedgerValidationResult, LedgerValidationMode } from './engine/ledger';
+import type { ReserveBuildOptions } from './engine/librarian';
+import type { LibrarianReservation } from './types';
 import { ToolIntegration, checkToolsInstalled } from './ToolIntegration';
 
 // Re-export types for external use
@@ -690,5 +698,29 @@ export class DecaEngine {
 
   async generateWorkflow(workspacePath: string): Promise<WorkflowData> {
     return GeneratorUtils.generateWorkflow(workspacePath);
+  }
+
+  // --------------------------------------------------------------------------
+  // LIBRARIAN (delegates to LibrarianUtils) — v0.9.2
+  // --------------------------------------------------------------------------
+
+  buildLibrarianRegistry(workspacePath: string): LibrarianRegistry {
+    return LibrarianUtils.buildRegistry(workspacePath);
+  }
+
+  queryLibrarian(workspacePath: string, query: LibrarianQuery): LibrarianResponse {
+    return LibrarianUtils.queryRegistry(workspacePath, query);
+  }
+
+  reserveLibrarianBuild(workspacePath: string, opts: ReserveBuildOptions): LibrarianReservation {
+    return LibrarianUtils.reserveBuild(workspacePath, opts);
+  }
+
+  releaseLibrarianBuild(workspacePath: string, reservationId: string): LibrarianReservation | null {
+    return LibrarianUtils.releaseBuild(workspacePath, reservationId);
+  }
+
+  getLibrarianStatus(workspacePath: string, config?: Partial<LibrarianConfig>): LibrarianStatus {
+    return LibrarianUtils.getLibrarianStatus(workspacePath, config);
   }
 }

@@ -24,7 +24,14 @@ import { getCurrentSession } from '../io/session-store';
 import { getCurrentWorkItem, setCurrentWorkItem } from '../io/work-item-store';
 import { DecaEngine } from '../../DecaEngine';
 import { autoExtractLessons, addLesson, applyLessonsToAgentFiles } from '../../engine/learning';
-import type { LedgerWorkItemType, LedgerRepoRef, ReconcileResult } from '../../types';
+import {
+  getOrBuildRegistry,
+  queryRegistry,
+  reserveBuild,
+  releaseBuild,
+  abandonStale,
+} from '../../engine/librarian';
+import type { LedgerWorkItemType, LedgerRepoRef, ReconcileResult, LibrarianReservation } from '../../types';
 
 const engine = new DecaEngine();
 
@@ -147,6 +154,56 @@ async function runAgentPipeline(workspacePath: string, opts: AgentOptions): Prom
   log(`  Branch: ${branchName}`, colors.dim);
   console.log('');
 
+  // ━━━ Step 2.5: Librarian Check ━━━
+  log('━━━ Step 2.5/7: Librarian ━━━', colors.cyan);
+  log('  Checking existing code and reservations...', colors.dim);
+
+  const librarianReservations: LibrarianReservation[] = [];
+  try {
+    // Build/refresh the registry
+    const registry = getOrBuildRegistry(workspacePath);
+    log(`  Registry: ${registry.entries.length} artifacts indexed`, colors.dim);
+
+    // Abandon any stale reservations from previous runs
+    const stale = abandonStale(workspacePath);
+    if (stale.length > 0) {
+      logWarning(`  Abandoned ${stale.length} stale reservation(s)`);
+    }
+
+    // Query for task-related artifacts
+    const response = queryRegistry(workspacePath, {
+      need: task,
+      agentId: ledger.workItem.id,
+      sessionId,
+    });
+
+    if (response.found.length > 0) {
+      log(`  Found ${response.found.length} existing artifact(s) to REUSE:`, colors.dim);
+      for (const entry of response.found.slice(0, 5)) {
+        log(`    [${entry.category}] ${entry.name} — ${entry.file}`, colors.dim);
+      }
+      if (response.found.length > 5) {
+        log(`    ... and ${response.found.length - 5} more`, colors.dim);
+      }
+    }
+
+    if (response.reserved.length > 0) {
+      logWarning(`  ${response.reserved.length} artifact(s) reserved by other agents — coordinate before building`);
+      for (const res of response.reserved) {
+        log(`    [${res.category}] ${res.name} — ${res.agentId} (${res.id})`, colors.dim);
+      }
+    }
+
+    if (response.buildList.length > 0) {
+      log(`  ${response.buildList.length} artifact(s) to BUILD`, colors.dim);
+    }
+
+    logSuccess('Step 2.5: Librarian check — DONE');
+  } catch (err: any) {
+    logWarning(`Step 2.5: Librarian check skipped: ${err.message}`);
+  }
+  console.log('');
+
   // ━━━ Step 3: Framework (auto-runnable steps) ━━━
   log('━━━ Step 3/7: Verify ━━━', colors.cyan);
   log('  Running auto-runnable framework steps...', colors.dim);
@@ -200,6 +257,18 @@ async function runAgentPipeline(workspacePath: string, opts: AgentOptions): Prom
     else logWarning(`Step 14: Reconcile — ${reconcileResult.mismatches.length} mismatches`);
   } catch (err: any) {
     logWarning(`Step 14: Reconcile error: ${err.message}`);
+  }
+
+  // Release any librarian reservations
+  if (librarianReservations.length > 0) {
+    for (const res of librarianReservations) {
+      try {
+        releaseBuild(workspacePath, res.id);
+        log(`  Released reservation: ${res.id} ("${res.name}")`, colors.dim);
+      } catch {
+        // Non-fatal
+      }
+    }
   }
 
   console.log('');

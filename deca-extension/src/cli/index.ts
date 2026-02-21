@@ -44,7 +44,8 @@ import {
   runFrameworkCommand,
   runSystemMap,
   runLearnCommand,
-  runAgentCommand
+  runAgentCommand,
+  runLibrarianCommand
 } from './commands';
 
 // Import update checker for deca start notification
@@ -365,7 +366,15 @@ async function main(): Promise<void> {
       await runAgentCommand(workspacePath, subCommand, args.slice(2));
       break;
     }
-    
+
+    // ========== Librarian (v0.9.2) ==========
+    case 'librarian':
+    case 'lib': {
+      const subCommand = args[1] || 'help';
+      await runLibrarianCommand(workspacePath, subCommand, args.slice(2));
+      break;
+    }
+
     // ========== Checklist ==========
     case 'checklist':
       runChecklist(args.slice(1), __dirname);

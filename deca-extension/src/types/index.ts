@@ -35,3 +35,6 @@ export * from './ledger';
 
 // Learning system types (v0.9.1)
 export * from './learning';
+
+// Librarian types (v0.9.2)
+export * from './librarian';

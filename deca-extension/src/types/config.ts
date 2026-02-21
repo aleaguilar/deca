@@ -155,6 +155,9 @@ export interface DecaConfig {
   taskmaster?: TaskmasterConfig;
   /** Custom command recipes */
   recipes?: Record<string, RecipeConfig>;
+  // v0.9.2 - Librarian (code coordination)
+  /** Librarian configuration for parallel agent coordination */
+  librarian?: import('./librarian').LibrarianConfig;
 }
 
 // ============================================================================
