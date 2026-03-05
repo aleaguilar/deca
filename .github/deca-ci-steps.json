@@ -1,0 +1,141 @@
+{
+  "required": [
+    {
+      "id": "eslint",
+      "stepNumber": 7,
+      "name": "ESLint",
+      "workingDirectory": "deca-extension",
+      "command": "npm test -- --testPathPattern=cli",
+      "enforcement": "automated_required"
+    },
+    {
+      "id": "playwright-or-equivalent-e2e",
+      "stepNumber": 8,
+      "name": "Playwright / E2E where applicable",
+      "workingDirectory": "deca-extension",
+      "command": "npm test -- --testPathPattern=security-regression",
+      "enforcement": "automated_required"
+    },
+    {
+      "id": "tests-and-coverage",
+      "stepNumber": 9,
+      "name": "Automated tests + touched coverage",
+      "workingDirectory": "deca-extension",
+      "command": "npm test -- --coverage --watchAll=false",
+      "enforcement": "automated_required"
+    },
+    {
+      "id": "reconcile-strict",
+      "stepNumber": 13,
+      "name": "DECA reconcile (strict)",
+      "workingDirectory": "deca-extension",
+      "command": "npx ts-node src/cli/index.ts reconcile --strict",
+      "enforcement": "automated_required"
+    },
+    {
+      "id": "ledger-merge",
+      "stepNumber": 14,
+      "name": "Evidence Ledger (merge mode)",
+      "workingDirectory": "deca-extension",
+      "command": "npx ts-node src/cli/index.ts ledger validate --mode merge",
+      "enforcement": "automated_required"
+    },
+    {
+      "id": "security-audit",
+      "stepNumber": 15,
+      "name": "Security audit (high risk)",
+      "workingDirectory": "deca-extension",
+      "command": "npx ts-node src/cli/index.ts audit --fail-on high",
+      "enforcement": "automated_required"
+    }
+  ],
+  "advisory": [
+    {
+      "id": "codebase-xray",
+      "stepNumber": 16,
+      "name": "Codebase X-Ray (full analysis)",
+      "workingDirectory": "deca-extension",
+      "command": "npx ts-node src/cli/index.ts analyze",
+      "enforcement": "automated_advisory"
+    }
+  ],
+  "manualRequired": [
+    {
+      "id": "prd",
+      "stepNumber": 1,
+      "name": "PRD created (when required)",
+      "attestationToken": "deca:step-01-prd",
+      "enforcement": "manual_required"
+    },
+    {
+      "id": "taskmaster-parse-expand",
+      "stepNumber": 2,
+      "name": "Taskmaster parse + expand",
+      "attestationToken": "deca:step-02-taskmaster",
+      "enforcement": "manual_required"
+    },
+    {
+      "id": "run-deca-in-order",
+      "stepNumber": 3,
+      "name": "Run DECA in order",
+      "attestationToken": "deca:step-03-order",
+      "enforcement": "manual_required"
+    },
+    {
+      "id": "code-simplifier",
+      "stepNumber": 4,
+      "name": "Code simplifier pass",
+      "attestationToken": "deca:step-04-simplifier",
+      "enforcement": "manual_required"
+    },
+    {
+      "id": "refactor-policy",
+      "stepNumber": 5,
+      "name": "Refactor policy review",
+      "attestationToken": "deca:step-05-refactor",
+      "enforcement": "manual_required"
+    },
+    {
+      "id": "ai-review-loop",
+      "stepNumber": 6,
+      "name": "AI review loop + triage",
+      "attestationToken": "deca:step-06-ai-review",
+      "enforcement": "manual_required"
+    },
+    {
+      "id": "user-led-tests",
+      "stepNumber": 10,
+      "name": "User-led tests executed",
+      "attestationToken": "deca:step-10-user-tests",
+      "enforcement": "manual_required"
+    },
+    {
+      "id": "reverse-debug",
+      "stepNumber": 11,
+      "name": "Reverse-debug narrative",
+      "attestationToken": "deca:step-11-reverse-debug",
+      "enforcement": "manual_required"
+    },
+    {
+      "id": "confirm",
+      "stepNumber": 12,
+      "name": "User confirmation",
+      "attestationToken": "deca:step-12-confirm",
+      "enforcement": "manual_required"
+    },
+    {
+      "id": "deploy-health",
+      "stepNumber": 17,
+      "name": "Deploy + health verification",
+      "attestationToken": "deca:step-17-deploy",
+      "enforcement": "manual_required"
+    },
+    {
+      "id": "devlog",
+      "stepNumber": 18,
+      "name": "DEV_LOG documentation completed",
+      "attestationToken": "deca:step-18-devlog",
+      "enforcement": "manual_required"
+    }
+  ]
+}
