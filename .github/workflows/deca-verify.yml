@@ -1,14 +1,10 @@
-# DECA Verification Workflow
-# Hard gate: blocks PRs if reconciliation or ledger validation fails.
-# Consolidates deca-enforcement.yml + deca.yml into one strict pipeline.
+# Legacy workflow retained for forensic/manual reruns only.
+# Active merge-gate enforcement is now in: .github/workflows/deca-enforcement.yml
 
-name: DECA Verify
+name: DECA Verify (Legacy Manual)
 
 on:
-  push:
-    branches: [main, develop]
-  pull_request:
-    branches: [main, develop]
+  workflow_dispatch:
 
 permissions:
   pull-requests: write
@@ -16,7 +12,7 @@ permissions:
 
 jobs:
   deca-verify:
-    name: Verify Architecture
+    name: Verify Architecture (legacy)
     runs-on: ubuntu-latest
 
     steps:
@@ -40,125 +36,24 @@ jobs:
         run: npm run cli:build
         working-directory: deca-extension
 
-      # ── Hard gate 1: Reconcile (strict) ──────────────────────────
       - name: DECA Reconcile (Strict)
         id: reconcile
         working-directory: deca-extension
         run: npx ts-node src/cli/index.ts reconcile --strict 2>&1 | tee /tmp/reconcile-output.txt
 
-      # ── Hard gate 2: Evidence Ledger ─────────────────────────────
       - name: DECA Ledger Validate (Merge Gate)
         id: ledger
         working-directory: deca-extension
         run: npx ts-node src/cli/index.ts ledger validate --mode merge 2>&1 | tee /tmp/ledger-output.txt
-        # Ledger gate is advisory until projects adopt the ledger workflow.
-        # Remove continue-on-error once ledger is mandatory.
-        continue-on-error: true
 
-      # ── Hard gate 3: Verify (new violations) ────────────────────
       - name: DECA Verify (No New Violations)
         id: verify
         working-directory: deca-extension
         run: npx ts-node src/cli/index.ts ci 2>&1 | tee /tmp/verify-output.txt
-        # CI command runs reconcile + ledger + verify in sequence.
-        # If reconcile already passed above, this is the verify check.
-        continue-on-error: true
 
-      # ── Protected file warning ───────────────────────────────────
-      - name: Check for protected file changes
-        if: github.event_name == 'pull_request'
-        run: |
-          PROTECTED=$(git diff --name-only ${{ github.event.pull_request.base.sha }}..HEAD 2>/dev/null | grep -E "(DECA_BASELINE\.json|CONTEXT\.yaml)" || true)
-          if [ -n "$PROTECTED" ]; then
-            echo "::warning::Protected DECA files modified: $PROTECTED"
-            echo "PROTECTED_FILES=$PROTECTED" >> $GITHUB_ENV
-          fi
-
-      # ── --no-verify detection ────────────────────────────────────
-      - name: Check for commits missing DECA trailers
-        if: github.event_name == 'pull_request'
-        run: |
-          MISSING_TRAILER=0
-          for sha in $(git log --format='%H' ${{ github.event.pull_request.base.sha }}..HEAD); do
-            MSG=$(git log -1 --format='%B' $sha)
-            if ! echo "$MSG" | grep -q "DECA session:"; then
-              echo "::warning::Commit $sha is missing DECA session trailer (possible --no-verify)"
-              MISSING_TRAILER=1
-            fi
-          done
-          echo "MISSING_TRAILER=$MISSING_TRAILER" >> $GITHUB_ENV
-
-      # ── PR Comment with results ──────────────────────────────────
-      - name: Post PR Comment
-        if: always() && github.event_name == 'pull_request'
-        uses: actions/github-script@v7
-        with:
-          script: |
-            const fs = require('fs');
-
-            function readSafe(path) {
-              try { return fs.readFileSync(path, 'utf-8').trim(); } catch { return '(not available)'; }
-            }
-
-            const reconcileOut = readSafe('/tmp/reconcile-output.txt');
-            const ledgerOut = readSafe('/tmp/ledger-output.txt');
-
-            const reconcileOk = '${{ steps.reconcile.outcome }}' === 'success';
-            const ledgerOk = '${{ steps.ledger.outcome }}' === 'success';
-            const verifyOk = '${{ steps.verify.outcome }}' === 'success';
-            const protectedFiles = process.env.PROTECTED_FILES || '';
-            const missingTrailer = process.env.MISSING_TRAILER === '1';
-
-            const icon = (ok) => ok ? '✅' : '❌';
-            let body = `## DECA Verification Results\n\n`;
-            body += `| Gate | Status |\n|------|--------|\n`;
-            body += `| Reconcile (strict) | ${icon(reconcileOk)} |\n`;
-            body += `| Evidence Ledger (merge) | ${icon(ledgerOk)} |\n`;
-            body += `| Verify (no new violations) | ${icon(verifyOk)} |\n\n`;
-
-            if (protectedFiles) {
-              body += `> **Warning:** Protected DECA files modified: \`${protectedFiles}\`\n\n`;
-            }
-            if (missingTrailer) {
-              body += `> **Warning:** Some commits are missing \`DECA session:\` trailer (possible \`--no-verify\`)\n\n`;
-            }
-
-            if (!reconcileOk) {
-              body += `<details><summary>Reconcile output</summary>\n\n\`\`\`\n${reconcileOut.slice(0, 3000)}\n\`\`\`\n</details>\n\n`;
-            }
-
-            // Find existing DECA comment to update (avoid spam)
-            const { data: comments } = await github.rest.issues.listComments({
-              owner: context.repo.owner,
-              repo: context.repo.repo,
-              issue_number: context.issue.number,
-            });
-            const existing = comments.find(c => c.body?.startsWith('## DECA Verification Results'));
-
-            if (existing) {
-              await github.rest.issues.updateComment({
-                owner: context.repo.owner,
-                repo: context.repo.repo,
-                comment_id: existing.id,
-                body,
-              });
-            } else {
-              await github.rest.issues.createComment({
-                owner: context.repo.owner,
-                repo: context.repo.repo,
-                issue_number: context.issue.number,
-                body,
-              });
-            }
-
-      # ── Summary ──────────────────────────────────────────────────
       - name: Summary
         if: always()
         run: |
-          echo "## DECA Verification Results" >> $GITHUB_STEP_SUMMARY
+          echo "## DECA Verification Results (Legacy Manual)" >> $GITHUB_STEP_SUMMARY
           echo "" >> $GITHUB_STEP_SUMMARY
-          echo "| Gate | Status |" >> $GITHUB_STEP_SUMMARY
-          echo "|------|--------|" >> $GITHUB_STEP_SUMMARY
-          echo "| Reconcile | ${{ steps.reconcile.outcome }} |" >> $GITHUB_STEP_SUMMARY
-          echo "| Ledger | ${{ steps.ledger.outcome }} |" >> $GITHUB_STEP_SUMMARY
-          echo "| Verify | ${{ steps.verify.outcome }} |" >> $GITHUB_STEP_SUMMARY
+          echo "Use DECA Enforcement Pipeline for PR gating." >> $GITHUB_STEP_SUMMARY
