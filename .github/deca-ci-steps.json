@@ -1,0 +1,48 @@
+{
+  "required": [
+    {
+      "id": "reconcile-strict",
+      "name": "Reconcile (strict)",
+      "workingDirectory": "deca-extension",
+      "command": "npx ts-node src/cli/index.ts reconcile --strict"
+    },
+    {
+      "id": "ledger-merge",
+      "name": "Evidence Ledger (merge mode)",
+      "workingDirectory": "deca-extension",
+      "command": "npx ts-node src/cli/index.ts ledger validate --mode merge"
+    },
+    {
+      "id": "verify-no-new-violations",
+      "name": "Verify (CI)",
+      "workingDirectory": "deca-extension",
+      "command": "npx ts-node src/cli/index.ts ci"
+    },
+    {
+      "id": "security-audit",
+      "name": "Security audit (high risk)",
+      "workingDirectory": "deca-extension",
+      "command": "npx ts-node src/cli/index.ts audit --fail-on high"
+    }
+  ],
+  "advisory": [
+    {
+      "id": "codebase-xray",
+      "name": "Codebase X-Ray (full analysis)",
+      "workingDirectory": "deca-extension",
+      "command": "npx ts-node src/cli/index.ts analyze"
+    },
+    {
+      "id": "workflow-discovery",
+      "name": "Workflow discovery",
+      "workingDirectory": "deca-extension",
+      "command": "npx ts-node src/cli/index.ts workflow discover"
+    },
+    {
+      "id": "db-impact-report",
+      "name": "Database impact report",
+      "workingDirectory": "deca-extension",
+      "command": "npx ts-node src/cli/index.ts impact --report"
+    }
+  ]
+}
