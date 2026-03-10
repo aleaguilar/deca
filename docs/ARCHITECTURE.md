@@ -196,7 +196,7 @@ your-project/
 │   ├── .deca_audit.log          # Append-only forensic trail
 │   ├── .deca_sessions.log       # Session history
 │   ├── deca.config.json         # Configuration (optional)
-│   ├── AGENT.md                 # AI agent instructions
+│   ├── AGENTS.md                 # AI agent instructions
 │   └── .cursorrules             # Cursor-specific rules
 │
 ├── SOURCE DIRECTORIES (Auto-detected)

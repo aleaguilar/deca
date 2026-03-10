@@ -14,7 +14,7 @@ DECA provides a structured framework for AI agents (Claude, Cursor, Copilot, etc
 ├─────────────────────────────────────────────────────────────────┤
 │                                                                 │
 │  1. BEFORE (Context Loading)                                    │
-│     ├── Agent reads AGENT.md (instructions)                     │
+│     ├── Agent reads AGENTS.md (instructions)                     │
 │     ├── Agent reads CONTEXT.yaml (boundaries)                   │
 │     ├── Agent reads DEV_LOG.yaml (previous context)             │
 │     └── Agent acknowledges session ID                           │
@@ -117,7 +117,7 @@ Waiting for approval before proceeding.
 
 ## File Types AI Should Read
 
-### AGENT.md (Instructions)
+### AGENTS.md (Instructions)
 
 ```markdown
 # DECA Agent Instructions
@@ -376,7 +376,7 @@ deca impact users.email
 
 ### "AI keeps ignoring DECA"
 
-1. Make sure `.cursorrules` or `AGENT.md` is in project root
+1. Make sure `.cursorrules` or `AGENTS.md` is in project root
 2. Explicitly paste the session prompt at conversation start
 3. Ask AI to acknowledge before proceeding
 

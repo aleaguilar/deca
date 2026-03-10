@@ -5,37 +5,37 @@ const file = process.argv[2] || '.github/deca-ci-steps.json';
 const raw = fs.readFileSync(file, 'utf8');
 const parsed = JSON.parse(raw);
 
-function normalizeCommands(steps = []) {
+function normalize(steps = []) {
   return steps.map((step) => ({
     id: step.id,
-    stepNumber: step.stepNumber,
+    number: step.number ?? null,
     name: step.name,
     command: step.command,
-    enforcement: step.enforcement,
+    tier: step.tier || 'advisory',
     workingDirectory: step.workingDirectory || '.',
   }));
 }
 
-function normalizeManual(steps = []) {
-  return steps.map((step) => ({
-    id: step.id,
-    stepNumber: step.stepNumber,
-    name: step.name,
-    attestationToken: step.attestationToken,
-    enforcement: step.enforcement,
-  }));
-}
+const explicitSteps = Array.isArray(parsed.steps) ? parsed.steps : null;
+const requiredLegacy = Array.isArray(parsed.required) ? parsed.required : [];
+const advisoryLegacy = Array.isArray(parsed.advisory) ? parsed.advisory : [];
 
-const required = normalizeCommands(parsed.required || []);
-const advisory = normalizeCommands(parsed.advisory || []);
-const manualRequired = normalizeManual(parsed.manualRequired || []);
+const steps = explicitSteps
+  ? normalize(explicitSteps)
+  : [
+      ...normalize(requiredLegacy).map((step) => ({ ...step, tier: 'required' })),
+      ...normalize(advisoryLegacy).map((step) => ({ ...step, tier: 'advisory' })),
+    ];
+
+const required = steps.filter((step) => step.tier === 'required');
+const advisory = steps.filter((step) => step.tier !== 'required');
 
 const outPath = process.env.GITHUB_OUTPUT;
 if (!outPath) {
-  console.log(JSON.stringify({ required, advisory, manualRequired }, null, 2));
+  console.log(JSON.stringify({ steps, required, advisory }, null, 2));
   process.exit(0);
 }
 
+fs.appendFileSync(outPath, `steps=${JSON.stringify(steps)}\n`);
 fs.appendFileSync(outPath, `required=${JSON.stringify(required)}\n`);
 fs.appendFileSync(outPath, `advisory=${JSON.stringify(advisory)}\n`);
-fs.appendFileSync(outPath, `manual_required=${JSON.stringify(manualRequired)}\n`);

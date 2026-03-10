@@ -16,23 +16,24 @@ jobs:
     name: Build DECA step matrix
     runs-on: ubuntu-latest
     outputs:
+      steps: ${{ steps.matrix.outputs.steps }}
       required: ${{ steps.matrix.outputs.required }}
       advisory: ${{ steps.matrix.outputs.advisory }}
-      manual_required: ${{ steps.matrix.outputs.manual_required }}
     steps:
       - uses: actions/checkout@v4
       - name: Resolve DECA matrix
         id: matrix
         run: node .github/scripts/resolve-deca-matrix.js
 
-  required-checks:
-    name: DECA Required / Step ${{ matrix.step.stepNumber }} / ${{ matrix.step.name }}
+  deca-steps:
+    name: DECA ${{ matrix.step.tier == 'required' && 'Required' || 'Advisory' }} / Step ${{ matrix.step.number }} / ${{ matrix.step.name }}
     runs-on: ubuntu-latest
     needs: build-matrix
+    continue-on-error: ${{ matrix.step.tier != 'required' }}
     strategy:
       fail-fast: false
       matrix:
-        step: ${{ fromJSON(needs.build-matrix.outputs.required) }}
+        step: ${{ fromJSON(needs.build-matrix.outputs.steps) }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -45,81 +46,19 @@ jobs:
       - name: Install dependencies
         working-directory: deca-extension
         run: npm ci
-      - name: Run required DECA step
+      - name: Run DECA mapped step
         working-directory: ${{ matrix.step.workingDirectory }}
         run: ${{ matrix.step.command }}
-
-  advisory-checks:
-    name: DECA Advisory / Step ${{ matrix.step.stepNumber }} / ${{ matrix.step.name }}
-    runs-on: ubuntu-latest
-    needs: build-matrix
-    continue-on-error: true
-    strategy:
-      fail-fast: false
-      matrix:
-        step: ${{ fromJSON(needs.build-matrix.outputs.advisory) }}
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '20'
-          cache: 'npm'
-          cache-dependency-path: deca-extension/package-lock.json
-      - name: Install dependencies
-        working-directory: deca-extension
-        run: npm ci
-      - name: Run advisory DECA step
-        working-directory: ${{ matrix.step.workingDirectory }}
-        run: ${{ matrix.step.command }}
-
-  manual-attestations:
-    name: DECA Manual Attestations (required)
-    runs-on: ubuntu-latest
-    needs: build-matrix
-    steps:
-      - name: Skip attestation check outside PRs
-        if: github.event_name != 'pull_request'
-        run: echo "Manual attestation gate only applies to pull_request events."
-
-      - name: Validate attested manual DECA steps
-        if: github.event_name == 'pull_request'
-        uses: actions/github-script@v7
-        env:
-          MANUAL_REQUIRED: ${{ needs.build-matrix.outputs.manual_required }}
-        with:
-          script: |
-            const body = (context.payload.pull_request?.body || '').toLowerCase();
-            const steps = JSON.parse(process.env.MANUAL_REQUIRED || '[]');
-
-            const escapeRegex = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-            const missing = [];
-
-            for (const step of steps) {
-              const token = String(step.attestationToken || '').toLowerCase();
-              const pattern = new RegExp(`\\[x\\]\\s*${escapeRegex(token)}`);
-              if (!pattern.test(body)) {
-                missing.push(`Step ${step.stepNumber}: ${step.name} (token: ${step.attestationToken})`);
-              }
-            }
-
-            if (missing.length > 0) {
-              core.setFailed(
-                `Missing manual DECA attestations in PR body:\n- ${missing.join('\n- ')}\n\n` +
-                'Add checklist entries like: - [x] deca:step-01-prd'
-              );
-            }
 
   publish-summary:
     name: Publish DECA summary
     if: always()
     runs-on: ubuntu-latest
-    needs: [required-checks, advisory-checks, manual-attestations]
+    needs: [build-matrix, deca-steps]
     steps:
       - name: DECA summary
         run: |
           echo "## DECA Enforcement Pipeline" >> $GITHUB_STEP_SUMMARY
           echo "" >> $GITHUB_STEP_SUMMARY
-          echo "18-step workflow mapping enabled:" >> $GITHUB_STEP_SUMMARY
-          echo "- Automated required checks run as hard merge gates." >> $GITHUB_STEP_SUMMARY
-          echo "- Automated advisory checks run as non-blocking signal." >> $GITHUB_STEP_SUMMARY
-          echo "- Manual steps are enforced via PR-body attestations." >> $GITHUB_STEP_SUMMARY
+          echo "All DECA workflow steps are mapped in CI via the matrix in .github/deca-ci-steps.json." >> $GITHUB_STEP_SUMMARY
+          echo "Required checks remain hard merge-gates. Advisory checks surface evidence and workflow signals without blocking." >> $GITHUB_STEP_SUMMARY

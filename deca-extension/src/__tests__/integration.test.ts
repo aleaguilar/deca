@@ -254,7 +254,11 @@ permissions:
 
       // Verify files exist
       expect(fs.existsSync(path.join(testDir, 'DECA_BASELINE.json'))).toBe(true);
-      expect(fs.existsSync(path.join(testDir, 'AGENT.md'))).toBe(true);
+      const agentsPath = path.join(testDir, 'AGENTS.md');
+      const agentCompatPath = path.join(testDir, 'AGENT.md');
+      expect(fs.existsSync(agentsPath)).toBe(true);
+      expect(fs.existsSync(agentCompatPath)).toBe(true);
+      expect(fs.readFileSync(agentCompatPath, 'utf-8')).toContain('AGENTS.md');
       expect(fs.existsSync(path.join(testDir, 'src', 'CONTEXT.yaml'))).toBe(true);
 
       // Uninstall
@@ -262,6 +266,7 @@ permissions:
 
       // Verify files removed
       expect(fs.existsSync(path.join(testDir, 'DECA_BASELINE.json'))).toBe(false);
+      expect(fs.existsSync(path.join(testDir, 'AGENTS.md'))).toBe(false);
       expect(fs.existsSync(path.join(testDir, 'AGENT.md'))).toBe(false);
       expect(fs.existsSync(path.join(testDir, 'src', 'CONTEXT.yaml'))).toBe(false);
 
@@ -270,6 +275,7 @@ permissions:
 
       // Verify removed list
       expect(result.removed).toContain('DECA_BASELINE.json');
+      expect(result.removed).toContain('AGENTS.md');
       expect(result.removed).toContain('AGENT.md');
     });
   });

@@ -1,70 +1,68 @@
-# DECA as GitHub-Native Enforcement (18-Step Mapping)
+# DECA as GitHub-Native Enforcement (Blueprint)
 
-DECA enforcement is centralized in one active workflow:
+DECA enforcement is now centralized in **one active PR/push workflow**:
 
 - `.github/workflows/deca-enforcement.yml`
 
-This workflow reads policy from `.github/deca-ci-steps.json` and enforces all 18 workflow steps using a hybrid model:
+Legacy workflows are retained as **manual-only** forensic reruns:
 
-- **automated_required**: hard CI merge gate
-- **automated_advisory**: non-blocking CI signal
-- **manual_required**: hard gate via PR-body checklist attestation tokens
+- `.github/workflows/deca-verify.yml` (`workflow_dispatch` only)
+- `.github/workflows/security-audit.yml` (`workflow_dispatch` only)
 
-## 18-step process map (documented + enforced)
+## Active enforcement model
 
-| Step | Process | Enforcement |
-|---|---|---|
-| 1 | PRD created (when required) | manual_required (`deca:step-01-prd`) |
-| 2 | Taskmaster parse + expand | manual_required (`deca:step-02-taskmaster`) |
-| 3 | Run DECA in order | manual_required (`deca:step-03-order`) |
-| 4 | Code simplifier pass | manual_required (`deca:step-04-simplifier`) |
-| 5 | Refactor policy review | manual_required (`deca:step-05-refactor`) |
-| 6 | AI review loop + triage | manual_required (`deca:step-06-ai-review`) |
-| 7 | ESLint | automated_required |
-| 8 | Playwright / E2E where applicable | automated_required |
-| 9 | Automated tests + touched coverage | automated_required |
-| 10 | User-led tests executed | manual_required (`deca:step-10-user-tests`) |
-| 11 | Reverse-debug narrative | manual_required (`deca:step-11-reverse-debug`) |
-| 12 | User confirmation | manual_required (`deca:step-12-confirm`) |
-| 13 | DECA reconcile (strict) | automated_required |
-| 14 | Evidence Ledger (merge mode) | automated_required |
-| 15 | Security audit (high risk) | automated_required |
-| 16 | Codebase X-Ray (full analysis) | automated_advisory |
-| 17 | Deploy + health verification | manual_required (`deca:step-17-deploy`) |
-| 18 | DEV_LOG documentation completed | manual_required (`deca:step-18-devlog`) |
+The active workflow reads DECA policy from `.github/deca-ci-steps.json`.
 
-## Required branch-protection checks
+- `steps` = full CI mapping (Step 1 through Step 18 + platform gates)
+- `tier: required` = hard merge gate
+- `tier: advisory` = non-blocking evidence/signal check
 
-Require these checks in GitHub branch protection:
+### 18-step CI mapping
 
-- `DECA Required / Step 7 / ESLint`
-- `DECA Required / Step 8 / Playwright / E2E where applicable`
-- `DECA Required / Step 9 / Automated tests + touched coverage`
-- `DECA Required / Step 13 / DECA reconcile (strict)`
-- `DECA Required / Step 14 / Evidence Ledger (merge mode)`
-- `DECA Required / Step 15 / Security audit (high risk)`
-- `DECA Manual Attestations (required)`
+The matrix explicitly maps every DECA workflow step:
 
-Optional (non-blocking) signal:
+1. PRD (when required)
+2. Taskmaster parse + expand
+3. DECA command sequence
+4. Code simplifier (suggest-only)
+5. Refactor hints + justification
+6. DIP verification (no facade bypass)
+7. AI review loop (Cursor/CodeRabbit/Sourcery/Sentry)
+8. ESLint
+9. Playwright
+10. Automated tests + touched coverage
+11. User-led tests (AI-authored, user-confirmed)
+12. Reverse-debug
+13. User confirmation
+14. DECA reconcile (strict)
+15. Learn — extract + apply lessons
+16. Deploy (CI-only)
+17. DEV_LOG entry
+18. User acceptance tests (post-deploy)
 
-- `DECA Advisory / Step 16 / Codebase X-Ray (full analysis)`
+Additional CI gates remain mapped as required:
 
-## PR checklist format for manual steps
+- Evidence Ledger (merge mode)
+- Verify (CI)
+- Security audit (high risk)
 
-For PRs, include attestation tokens in the body as checked boxes:
+## Branch protection setup
 
-```md
-- [x] deca:step-01-prd
-- [x] deca:step-02-taskmaster
-- [x] deca:step-03-order
-- [x] deca:step-04-simplifier
-- [x] deca:step-05-refactor
-- [x] deca:step-06-ai-review
-- [x] deca:step-10-user-tests
-- [x] deca:step-11-reverse-debug
-- [x] deca:step-12-confirm
-- [x] deca:step-17-deploy
-- [x] deca:step-18-devlog
-```
+In GitHub branch protection, require checks that start with:
 
-If any required token is missing, `DECA Manual Attestations (required)` fails.
+- `DECA Required /`
+
+This captures required items while allowing advisory workflow-signal checks to stay non-blocking.
+
+## Why this resolves merge-block confusion
+
+- One authoritative enforcement pipeline for PRs.
+- Every DECA workflow step is represented in CI status checks.
+- Required vs advisory behavior is explicit at the matrix row level.
+- Legacy DECA workflows no longer auto-trigger on PR/push.
+
+## How to evolve
+
+- Promote advisory step mappings to required as signal quality improves.
+- Add branch-specific policy by generating a different matrix per branch.
+- Replace advisory `echo` mappings with concrete deterministic verifiers as step-specific hooks are added.
