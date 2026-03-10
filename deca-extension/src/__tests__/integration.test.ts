@@ -252,6 +252,7 @@ permissions:
 
       // Verify files exist
       expect(fs.existsSync(path.join(testDir, 'DECA_BASELINE.json'))).toBe(true);
+      expect(fs.existsSync(path.join(testDir, 'AGENTS.md'))).toBe(true);
       expect(fs.existsSync(path.join(testDir, 'AGENT.md'))).toBe(true);
       expect(fs.existsSync(path.join(testDir, 'src', 'CONTEXT.yaml'))).toBe(true);
 
@@ -260,6 +261,7 @@ permissions:
 
       // Verify files removed
       expect(fs.existsSync(path.join(testDir, 'DECA_BASELINE.json'))).toBe(false);
+      expect(fs.existsSync(path.join(testDir, 'AGENTS.md'))).toBe(false);
       expect(fs.existsSync(path.join(testDir, 'AGENT.md'))).toBe(false);
       expect(fs.existsSync(path.join(testDir, 'src', 'CONTEXT.yaml'))).toBe(false);
 
@@ -268,6 +270,7 @@ permissions:
 
       // Verify removed list
       expect(result.removed).toContain('DECA_BASELINE.json');
+      expect(result.removed).toContain('AGENTS.md');
       expect(result.removed).toContain('AGENT.md');
     });
   });

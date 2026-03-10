@@ -2229,8 +2229,8 @@ export class DecaEngine {
       }
     });
     
-    // Create AGENT.md
-    await this.createAgentMd(workspacePath);
+    // Create AGENTS.md / AGENT.md compatibility instructions
+    await this.createAgentInstructions(workspacePath);
     
     // Append to .cursorrules
     await this.appendCursorRules(workspacePath);
@@ -2859,7 +2859,7 @@ constraints:
     fs.writeFileSync(contextPath, yaml);
   }
 
-  private async createAgentMd(workspacePath: string): Promise<void> {
+  private async createAgentInstructions(workspacePath: string): Promise<void> {
     const content = `# DECA Agent Instructions
 
 ## Protocol
@@ -2906,6 +2906,9 @@ After completing work, request:
 2. \`deca.verify\` - Check for violations
 `;
     
+    // AGENTS.md is the standard filename used by cloud coding agents.
+    // AGENT.md is kept as a compatibility shim for existing local workflows.
+    fs.writeFileSync(path.join(workspacePath, 'AGENTS.md'), content);
     fs.writeFileSync(path.join(workspacePath, 'AGENT.md'), content);
   }
 
@@ -4301,6 +4304,7 @@ Example: \`[${sessionId}] feat: add user dashboard\`
     
     const filesToRemove = [
       'DECA_BASELINE.json',
+      'AGENTS.md',
       'AGENT.md',
       'DECA_SESSION_PROMPT.md',
       '.deca_session.json',

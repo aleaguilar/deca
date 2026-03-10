@@ -287,7 +287,7 @@ deca reconcile
 # - Update dependency declarations
 
 # 5. Commit DECA files
-git add DECA_BASELINE.json .cursorrules AGENT.md
+git add DECA_BASELINE.json .cursorrules AGENTS.md
 git add "**/CONTEXT.yaml"
 git commit -m "chore: Add DECA infrastructure"
 ```
