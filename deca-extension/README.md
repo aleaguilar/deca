@@ -227,7 +227,8 @@ your-project/
 ├── .deca_baseline.sha256    # Integrity hash (commit)
 ├── .deca_audit.log          # Forensic trail (gitignore)
 ├── .deca_sessions.log       # Session history (commit)
-├── AGENT.md                 # AI instructions (commit)
+├── AGENTS.md                # AI instructions (commit)
+├── AGENT.md                 # Legacy compatibility shim (commit)
 ├── .cursorrules             # Cursor rules (commit)
 ├── deca.config.json         # Configuration (commit)
 └── src/
