@@ -68,7 +68,7 @@ deca init
 2. ✅ Generates `CONTEXT.yaml` manifests with actual imports/exports
 3. ✅ Creates `DECA_BASELINE.json` (signed snapshot)
 4. ✅ Installs git hooks (pre-commit verification)
-5. ✅ Creates AI instruction files (`.cursorrules`, `AGENT.md`)
+5. ✅ Creates AI instruction files (`.cursorrules`, `AGENTS.md`)
 
 ### Daily Workflow
 
@@ -277,7 +277,7 @@ your-project/
 ├── DECA_BASELINE.json       # Signed codebase snapshot
 ├── .deca_baseline.sha256    # Integrity hash
 ├── .deca_audit.log          # Forensic trail
-├── AGENT.md                 # AI instructions
+├── AGENTS.md                 # AI instructions
 ├── .cursorrules             # Cursor AI rules
 ├── deca.config.json         # Configuration (optional)
 └── src/
