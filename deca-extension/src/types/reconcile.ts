@@ -28,7 +28,9 @@ export type MismatchType =
   // v0.6.0 - Full metadata verification
   | 'export_mismatch'
   | 'undeclared_export'
-  | 'undeclared_env_var';
+  | 'undeclared_env_var'
+  // v0.9.2 - Architecture enforcement
+  | 'dip_violation';
 
 export type MismatchSeverity = 'error' | 'warning';
 
@@ -53,6 +55,7 @@ export function getMismatchSeverity(type: MismatchType, strictMode: boolean = fa
     case 'export_mismatch':
     case 'undeclared_export':
     case 'undeclared_env_var':
+    case 'dip_violation':
       return strictMode ? 'error' : 'warning';
     
     // Usually warnings
@@ -84,7 +87,8 @@ export const MISMATCH_LABELS: Record<MismatchType, string> = {
   ssot_violation: 'SSOT Violation',
   export_mismatch: 'Export Mismatch',
   undeclared_export: 'Undeclared Export',
-  undeclared_env_var: 'Undeclared Env Var'
+  undeclared_env_var: 'Undeclared Env Var',
+  dip_violation: 'DIP Violation'
 };
 
 // ============================================================================

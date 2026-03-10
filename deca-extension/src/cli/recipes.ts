@@ -57,6 +57,11 @@ const BUILT_IN_RECIPES: Record<string, RecipeConfig> = {
   quick: {
     commands: ['status', 'reconcile'],
     description: 'Quick check: status and reconcile'
+  },
+  agent: {
+    commands: ['start --direct', 'reconcile --strict', 'learn --auto', 'learn --apply'],
+    description: 'Agent pipeline: start session, verify, extract lessons, update agent files',
+    continueOnError: false
   }
 };
 

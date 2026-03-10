@@ -78,7 +78,16 @@ modules:
   - path: src/utils/index.ts
     type: utility
     dependencies:
-      internal: []
+      internal:
+        - ./crypto
+        - ./errors
+        - ./git
+      external: []
+  - path: src/utils/panels.ts
+    type: module
+    dependencies:
+      internal:
+        - ../types
       external: []
 permissions:
   allowed_to_modify:

@@ -3,6 +3,16 @@ directory:
   type: directory
   scope: directory
 modules:
+  - path: src/engine/baseline.ts
+    type: module
+    dependencies:
+      internal:
+        - ../types
+        - ../utils/crypto
+        - ../utils/git
+      external:
+        - fs
+        - path
   - path: src/engine/config.ts
     type: module
     exports:
@@ -14,6 +24,48 @@ modules:
       internal:
         - ../types
       external:
+        - fs
+        - path
+  - path: src/engine/detection.ts
+    type: module
+    exports:
+      functions:
+        - name: detectBrokenImports
+        - name: detectOrphanedFiles
+        - name: extractDatabaseOperations
+        - name: buildDatabaseOperationsMap
+        - name: fileMatchesOwnership
+        - name: getResourceOwner
+        - name: detectSSOTViolations
+        - name: detectStaleManifests
+        - name: extractExternalApiCalls
+        - name: buildExternalApiCallsMap
+        - name: detectExternalApiSSOTViolations
+        - name: detectHotFiles
+        - name: detectDIPViolations
+    dependencies:
+      internal:
+        - ../constants
+        - ../types
+        - ../utils/git
+        - ./config
+        - ./imports
+        - ./manifest
+        - ./scanner
+      external:
+        - fs
+        - path
+        - picomatch
+  - path: src/engine/generator.ts
+    type: module
+    dependencies:
+      internal:
+        - ../types
+        - ../utils/errors
+        - ./manifest
+        - ./scanner
+      external:
+        - dependency-cruiser
         - fs
         - path
   - path: src/engine/imports.ts
@@ -35,8 +87,62 @@ modules:
   - path: src/engine/index.ts
     type: module
     dependencies:
-      internal: []
+      internal:
+        - ../DecaEngine
+        - ../ToolIntegration
+        - ../types
+        - ./baseline
+        - ./config
+        - ./detection
+        - ./generator
+        - ./imports
+        - ./installer
+        - ./learning
+        - ./ledger
+        - ./manifest
+        - ./reconciler
+        - ./scanner
+        - ./session
       external: []
+  - path: src/engine/installer.ts
+    type: module
+    dependencies:
+      internal:
+        - ../ToolIntegration
+        - ../constants
+        - ../types
+        - ../utils/crypto
+        - ../utils/errors
+        - ./baseline
+        - ./config
+        - ./generator
+        - ./imports
+        - ./manifest
+        - ./scanner
+      external:
+        - fs
+        - path
+  - path: src/engine/learning.ts
+    type: module
+    exports:
+      functions:
+        - name: getLessonsPath
+        - name: readLessons
+        - name: writeLessons
+        - name: addLesson
+        - name: pruneLessons
+        - name: extractFromReconcile
+        - name: extractFromLedger
+        - name: extractFromHotFiles
+        - name: autoExtractLessons
+        - name: generateLessonsMarkdown
+        - name: generateLessonsCursorRule
+        - name: applyLessonsToAgentFiles
+    dependencies:
+      internal: []
+      external:
+        - fs
+        - path
   - path: src/engine/ledger.ts
     type: module
     exports:
@@ -65,12 +171,74 @@ modules:
       external:
         - fs
         - path
+  - path: src/engine/manifest.ts
+    type: module
+    dependencies:
+      internal:
+        - ../types
+        - ../utils/errors
+        - ./config
+      external:
+        - fs
+        - path
+        - yaml
+  - path: src/engine/reconciler.ts
+    type: module
+    dependencies:
+      internal:
+        - ../constants
+        - ../types
+        - ../utils/crypto
+        - ../utils/errors
+        - ./baseline
+        - ./config
+        - ./detection
+        - ./imports
+        - ./manifest
+        - ./scanner
+      external:
+        - child_process
+        - fs
+        - path
+  - path: src/engine/scanner.ts
+    type: module
+    dependencies:
+      internal:
+        - ../types
+        - ./config
+      external:
+        - Y
+        - fs
+        - path
+        - typescript
+  - path: src/engine/session.ts
+    type: module
+    dependencies:
+      internal:
+        - ../constants
+        - ../types
+        - ../utils/crypto
+        - ../utils/errors
+        - ../utils/git
+        - ./baseline
+        - ./config
+        - ./manifest
+        - ./scanner
+      external:
+        - child_process
+        - fs
+        - path
+routes:
+  consumes:
+    - GET /api/routes
 permissions:
   allowed_to_modify:
     - src/engine/config.ts
+    - src/engine/detection.ts
     - src/engine/imports.ts
     - src/engine/index.ts
     - src/engine/ledger.ts
+    - src/engine/learning.ts
   requires_approval:
     - new external imports
     - new files in directory

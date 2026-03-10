@@ -32,3 +32,6 @@ export * from './devlog';
 
 // Evidence ledger types (v0.9.0)
 export * from './ledger';
+
+// Learning system types (v0.9.1)
+export * from './learning';

@@ -1,108 +1,356 @@
-# DECA Context Manifest (v0.5.3 Enhanced)
-# Generated: 2025-12-31T03:25:30.044Z
-# Scope: directory
-# Coverage: 6 files in src/
-#
-# Each file declares:
-#   - exports: what it provides (functions, components, hooks, types)
-#   - dependencies: what it uses (imports)
-#   - endpoints: API routes it defines
-#   - database: tables/RPCs it accesses
-#   - env_vars: environment variables it uses
-#   - external_apis: third-party APIs it calls
-
 directory:
   path: src/
   type: directory
   scope: directory
-
 modules:
-  - path: "src/DecaEngine.ts"
-    type: module
-    exports:
-      types:
-        - { name: "DecaEngine", kind: "class" }
-    dependencies:
-      internal: 
-        - "./ToolIntegration"
-        - "./constants"
-        - "./engine/config"
-        - "./engine/imports"
-        - "./types"
-        - "./utils/crypto"
-        - "./utils/errors"
-        - "./utils/git"
-      external: 
-        - "child_process"
-        - "fs"
-        - "path"
-        - "picomatch"
-        - "typescript"
-        - "yaml"
-    env_vars:
-      - { name: "VAR_NAME", required: true }
-      - { name: "VITE_", required: true }
-
-  - path: "src/DevLog.ts"
-    type: module
-    exports:
-      functions:
-        - name: "createDevLogManager"
-        - name: "devLogExists"
-        - name: "getDevLogContext"
-      types:
-        - { name: "DevLogManager", kind: "class" }
-      constants: ["DEVLOG_FILENAME"]
-    dependencies:
-      internal: 
-        - "./types"
-      external: 
-        - "fs"
-        - "path"
-        - "yaml"
-
-  - path: "src/ToolIntegration.ts"
+  - path: src/__tests__/backward-compatibility.test.ts
     type: module
     dependencies:
-      internal: 
-        - "./tools"
-        - "./tools"
+      internal:
+        - ../DecaEngine
+        - ../types
+      external:
+        - fs
+        - lodash
+        - path
+  - path: src/__tests__/broken-imports.test.ts
+    type: module
+    dependencies:
+      internal:
+        - ../DecaEngine
+        - ../missing
+        - ./broken
+        - ./config.json
+        - ./does-not-exist
+        - ./dynamic-missing
+        - ./helper
+        - ./lib
+        - ./missing
+        - ./missing-a
+        - ./missing-b
+        - ./missing-c
+        - ./missing-module
+        - ./nonexistent
+        - ./utils
+        - ./valid
+        - "@/nonexistent/module"
+        - "@/utils/helper"
+      external:
+        - express
+        - fs
+        - lodash
+        - os
+        - path
+        - react
+  - path: src/__tests__/database-tracking.test.ts
+    type: module
+    dependencies:
+      internal:
+        - ../DecaEngine
+        - ../types
+      external:
+        - fs
+        - os
+        - path
+  - path: src/__tests__/DecaEngine.test.ts
+    type: module
+    dependencies:
+      internal:
+        - ../DecaEngine
+        - ../components/Button
+        - ../lib/utils
+        - ../types
+        - ./Button
+        - ./another
+        - ./components/Button
+        - ./dynamic
+        - ./other
+        - ./utils
+        - "@/components/Button"
+        - "@/lib/utils"
+        - ~/lib/utils
+      external:
+        - fs
+        - lodash
+        - os
+        - path
+        - react
+  - path: src/__tests__/enhanced-reconcile.test.ts
+    type: module
+    dependencies:
+      internal:
+        - ../DecaEngine
+        - ../types
+        - ./helper
+        - ./nonexistent
+      external:
+        - fs
+        - os
+        - path
+  - path: src/__tests__/external-api-tracking.test.ts
+    type: module
+    dependencies:
+      internal:
+        - ../DecaEngine
+        - ../types
+      external:
+        - fs
+        - os
+        - path
+  - path: src/__tests__/hot-files.test.ts
+    type: module
+    dependencies:
+      internal:
+        - ../DecaEngine
+        - ./a
+        - ./core
+        - ./less-hot
+        - ./more-hot
+        - ./shared
+        - ./utils
+      external:
+        - fs
+        - os
+        - path
+  - path: src/__tests__/installation-scenarios.test.ts
+    type: module
+    dependencies:
+      internal:
+        - ../DecaEngine
+        - ../types
+        - ./newmodule
+        - ./utils
+      external:
+        - child_process
+        - fs
+        - os
+        - path
+  - path: src/__tests__/integration.test.ts
+    type: module
+    dependencies:
+      internal:
+        - ../DecaEngine
+      external:
+        - axios
+        - fs
+        - jsonwebtoken
+        - os
+        - path
+        - react
+  - path: src/__tests__/multifile-manifest.test.ts
+    type: module
+    dependencies:
+      internal:
+        - ../DecaEngine
+        - ../types
+        - ./useAuth
+      external:
+        - axios
+        - fs
+        - os
+        - path
+        - react
+  - path: src/__tests__/orphan-detection.test.ts
+    type: module
+    dependencies:
+      internal:
+        - ../DecaEngine
+        - ./helper
+        - ./used
+      external:
+        - fs
+        - os
+        - path
+  - path: src/__tests__/reverse-dependency.test.ts
+    type: module
+    dependencies:
+      internal:
+        - ../DecaEngine
+        - ./A
+        - ./B
+        - ./C
+        - ./a
+        - ./b
+        - ./core
+        - ./helper
+        - ./helpers
+        - ./utils
+      external:
+        - fs
+        - os
+        - path
+        - react
+  - path: src/__tests__/sandbox-mode.test.ts
+    type: module
+    dependencies:
+      internal:
+        - ../DecaEngine
+      external:
+        - child_process
+        - fs
+        - os
+        - path
+  - path: src/__tests__/security-regression.test.ts
+    type: module
+    dependencies:
+      internal:
+        - ../audit
+      external:
+        - child_process
+        - cors
+        - fs
+        - os
+        - path
+  - path: src/__tests__/security.test.ts
+    type: module
+    dependencies:
+      internal:
+        - ../DecaEngine
+        - ./bar
+        - ./foo
+      external:
+        - axios
+        - fs
+        - lodash
+        - path
+        - react
+  - path: src/__tests__/stale-manifests.test.ts
+    type: module
+    dependencies:
+      internal:
+        - ../DecaEngine
+      external:
+        - fs
+        - os
+        - path
+  - path: src/__tests__/types.test.ts
+    type: module
+    dependencies:
+      internal:
+        - ../types
       external: []
-
-  - path: "src/constants.ts"
+  - path: src/constants.ts
     type: module
     exports:
-      constants: ["EXEC_MAX_BUFFER", "EXEC_MAX_BUFFER_LARGE", "DEFAULT_MAX_MANIFEST_AGE_HOURS", "DEFAULT_CHANGE_WINDOW_DAYS", "MS_PER_HOUR", "MS_PER_DAY", "DEFAULT_HOT_FILE_THRESHOLD", "MAX_FILE_LINES", "MAX_FUNCTION_LINES", "MAX_IMPORTS_PER_FILE", "MAX_NESTING_DEPTH", "MAX_NESTING_FINDINGS_PER_FILE", "MAX_MAGIC_NUMBER_FINDINGS_PER_FILE", "DEFAULT_MAX_FINDINGS_PER_RULE", "MANIFEST_MAX_IMPORTS", "MANIFEST_MAX_FILES", "MANIFEST_MAX_MULTIFILE", "MANIFEST_MAX_MINIMAL_IMPORTS", "CODE_PREVIEW_MAX_LENGTH", "CODE_SNIPPET_MAX_LENGTH", "PATTERN_CONTEXT_BEFORE", "PATTERN_CONTEXT_AFTER", "PROPS_CONTEXT_BEFORE", "FUNCTION_BODY_SCAN_RANGE", "FUNCTION_BODY_PREVIEW_LENGTH", "MAX_OWNERSHIP_PATTERN_LENGTH", "HMAC_SIGNATURE_LENGTH", "RANDOM_ID_START", "RANDOM_ID_END", "SEVERITY_WEIGHTS", "RISK_SCORE_THRESHOLDS", "EXIT_CODES", "ALLOWED_MAGIC_NUMBERS", "MAGIC_NUMBER_FLAG_THRESHOLD", "EXECUTABLE_PERMISSION"]
+      constants:
+        - EXEC_MAX_BUFFER
+        - EXEC_MAX_BUFFER_LARGE
+        - DEFAULT_MAX_MANIFEST_AGE_HOURS
+        - DEFAULT_CHANGE_WINDOW_DAYS
+        - MS_PER_HOUR
+        - MS_PER_DAY
+        - DEFAULT_HOT_FILE_THRESHOLD
+        - MAX_FILE_LINES
+        - MAX_FUNCTION_LINES
+        - MAX_IMPORTS_PER_FILE
+        - MAX_NESTING_DEPTH
+        - MAX_NESTING_FINDINGS_PER_FILE
+        - MAX_MAGIC_NUMBER_FINDINGS_PER_FILE
+        - DEFAULT_MAX_FINDINGS_PER_RULE
+        - MANIFEST_MAX_IMPORTS
+        - MANIFEST_MAX_FILES
+        - MANIFEST_MAX_MULTIFILE
+        - MANIFEST_MAX_MINIMAL_IMPORTS
+        - CODE_PREVIEW_MAX_LENGTH
+        - CODE_SNIPPET_MAX_LENGTH
+        - PATTERN_CONTEXT_BEFORE
+        - PATTERN_CONTEXT_AFTER
+        - PROPS_CONTEXT_BEFORE
+        - FUNCTION_BODY_SCAN_RANGE
+        - FUNCTION_BODY_PREVIEW_LENGTH
+        - MAX_OWNERSHIP_PATTERN_LENGTH
+        - HMAC_SIGNATURE_LENGTH
+        - RANDOM_ID_START
+        - RANDOM_ID_END
+        - SEVERITY_WEIGHTS
+        - RISK_SCORE_THRESHOLDS
+        - EXIT_CODES
+        - ALLOWED_MAGIC_NUMBERS
+        - MAGIC_NUMBER_FLAG_THRESHOLD
+        - EXECUTABLE_PERMISSION
     dependencies:
       internal: []
       external: []
-
-  - path: "src/extension.ts"
+  - path: src/DecaEngine.ts
+    type: module
+    exports:
+      types:
+        - name: DecaEngine
+          kind: class
+    dependencies:
+      internal:
+        - ./ToolIntegration
+        - ./engine/baseline
+        - ./engine/config
+        - ./engine/detection
+        - ./engine/generator
+        - ./engine/imports
+        - ./engine/installer
+        - ./engine/ledger
+        - ./engine/manifest
+        - ./engine/reconciler
+        - ./engine/scanner
+        - ./engine/session
+        - ./tools/depcruiser
+        - ./types
+        - ./utils/crypto
+        - ./utils/errors
+        - ./utils/git
+      external:
+        - fs
+        - path
+    env_vars:
+      - name: VAR_NAME
+        required: true
+      - name: VITE_
+        required: true
+  - path: src/DevLog.ts
+    type: module
+    exports:
+      functions:
+        - name: createDevLogManager
+        - name: devLogExists
+        - name: getDevLogContext
+      types:
+        - name: DevLogManager
+          kind: class
+      constants:
+        - DEVLOG_FILENAME
+    dependencies:
+      internal:
+        - ./types
+      external:
+        - fs
+        - path
+        - yaml
+  - path: src/ToolIntegration.ts
     type: module
     dependencies:
-      internal: 
-        - "./extension/index"
+      internal:
+        - ./tools
       external: []
-
-  - path: "src/types.ts"
+  - path: src/types.ts
     type: module
     dependencies:
-      internal: 
-        - "./types/index"
+      internal:
+        - ./types
+        - ./types/index
       external: []
-
+routes:
+  consumes:
+    - GET /api/routes
+    - SUPABASE posts
+    - SUPABASE users
 permissions:
   allowed_to_modify:
-    - "src/DecaEngine.ts"
-    - "src/DevLog.ts"
-    - "src/ToolIntegration.ts"
-    - "src/constants.ts"
-    - "src/extension.ts"
-    - "src/types.ts"
+    - src/DecaEngine.ts
+    - src/DevLog.ts
+    - src/ToolIntegration.ts
+    - src/constants.ts
+    - src/types.ts
   requires_approval:
-    - "new external imports"
-    - "new files in directory"
-
+    - new external imports
+    - new files in directory
 constraints:
   max_files: 20
   forbidden_imports: []

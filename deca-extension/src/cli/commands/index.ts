@@ -44,3 +44,9 @@ export { runFrameworkCommand } from './framework';
 
 // System Map generator (DECA repo only)
 export { runSystemMap } from './system-map';
+
+// Learning system (v0.9.1)
+export { runLearnCommand } from './learn';
+
+// Agent orchestrator (v0.9.1)
+export { runAgentCommand } from './agent';

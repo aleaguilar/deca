@@ -201,8 +201,11 @@ dependencies:
         JSON.stringify({ name: 'test' })
       );
 
-      // Create manifest directly with unused declaration (lodash)
-      // v0.5.2: New per-file format
+      // Install first to create baseline and auto-generated manifests
+      await engine.install(testDir);
+
+      // Now overwrite manifest with an unused declaration (lodash)
+      // This simulates a manifest that claims lodash is a dep but code doesn't use it
       const contextPath = path.join(testDir, 'src', 'CONTEXT.yaml');
       const manifestContent = `# DECA Context Manifest
 directory:
@@ -225,8 +228,7 @@ permissions:
 `;
       fs.writeFileSync(contextPath, manifestContent);
 
-      // Install to create baseline with this manifest
-      await engine.install(testDir);
+      // Start session AFTER writing the tampered manifest so it snapshots the new hash
       await engine.startSession(testDir);
 
       // Reconcile should detect unused declaration (lodash not actually imported)

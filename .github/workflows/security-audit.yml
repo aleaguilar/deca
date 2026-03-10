@@ -1,111 +1,71 @@
-# Security Audit Workflow
-# Runs DECA security audit on every push and PR
-# Fails if critical vulnerabilities are found
+# Legacy workflow retained for manual deep audit reruns.
+# Active PR merge enforcement for DECA audit now runs in deca-enforcement.yml.
 
-name: Security Audit
+name: Security Audit (Legacy Manual)
 
 on:
-  push:
-    branches: [main, develop]
-  pull_request:
-    branches: [main, develop]
-  # Allow manual trigger
   workflow_dispatch:
 
 jobs:
   security-audit:
-    name: DECA Security Audit
+    name: DECA Security Audit (legacy)
     runs-on: ubuntu-latest
-    
+
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
-        
+
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
           node-version: '20'
           cache: 'npm'
           cache-dependency-path: deca-extension/package-lock.json
-          
+
       - name: Install dependencies
         working-directory: deca-extension
         run: npm ci
-        
+
       - name: Run security regression tests
         working-directory: deca-extension
         run: npm test -- --testPathPattern="security-regression"
-        
+
       - name: Run DECA audit
         id: audit
         working-directory: deca-extension
         run: |
-          npx ts-node src/cli.ts audit --format json --output audit-report.json || true
-          
-          # Parse results
+          AUDIT_EXIT=0
+          npx ts-node src/cli/index.ts audit --format json --output audit-report.json || AUDIT_EXIT=$?
+          echo "audit_exit=$AUDIT_EXIT" >> $GITHUB_OUTPUT
+
           if [ -f audit-report.json ]; then
             CRITICAL=$(cat audit-report.json | jq '.summary.critical // 0')
             RISK_LEVEL=$(cat audit-report.json | jq -r '.summary.riskLevel // "UNKNOWN"')
-            
             echo "critical=$CRITICAL" >> $GITHUB_OUTPUT
             echo "risk_level=$RISK_LEVEL" >> $GITHUB_OUTPUT
-            
-            # Output summary
-            echo "### 🔒 DECA Security Audit Results" >> $GITHUB_STEP_SUMMARY
-            echo "" >> $GITHUB_STEP_SUMMARY
-            echo "| Metric | Value |" >> $GITHUB_STEP_SUMMARY
-            echo "|--------|-------|" >> $GITHUB_STEP_SUMMARY
-            echo "| Critical | $CRITICAL |" >> $GITHUB_STEP_SUMMARY
-            echo "| Risk Level | $RISK_LEVEL |" >> $GITHUB_STEP_SUMMARY
           fi
-          
+
       - name: Upload audit report
         uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: security-audit-report
+          name: security-audit-report-legacy
           path: deca-extension/audit-report.json
           retention-days: 30
-          
-      - name: Fail on critical vulnerabilities
-        if: steps.audit.outputs.critical > 0
-        run: |
-          echo "❌ Found ${{ steps.audit.outputs.critical }} critical vulnerability(s)"
-          echo "Risk Level: ${{ steps.audit.outputs.risk_level }}"
-          exit 1
-          
-      - name: Security check passed
-        if: steps.audit.outputs.critical == 0
-        run: |
-          echo "✅ No critical vulnerabilities found"
-          echo "Risk Level: ${{ steps.audit.outputs.risk_level }}"
 
   dependency-audit:
-    name: Dependency Audit
+    name: Dependency Audit (legacy)
     runs-on: ubuntu-latest
-    
+
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
-        
+
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
           node-version: '20'
-          
+
       - name: Audit npm dependencies
         working-directory: deca-extension
-        run: |
-          echo "### 📦 Dependency Audit" >> $GITHUB_STEP_SUMMARY
-          echo "" >> $GITHUB_STEP_SUMMARY
-          
-          # Run npm audit and capture output
-          npm audit --audit-level=high 2>&1 | tee audit-output.txt || true
-          
-          # Check for high/critical vulnerabilities
-          if grep -q "high\|critical" audit-output.txt; then
-            echo "⚠️ High or critical vulnerabilities found in dependencies" >> $GITHUB_STEP_SUMMARY
-            cat audit-output.txt >> $GITHUB_STEP_SUMMARY
-          else
-            echo "✅ No high or critical vulnerabilities in dependencies" >> $GITHUB_STEP_SUMMARY
-          fi
+        run: npm audit --audit-level=high

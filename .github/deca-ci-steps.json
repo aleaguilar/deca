@@ -1,0 +1,172 @@
+{
+  "steps": [
+    {
+      "id": "step-01-prd",
+      "number": 1,
+      "name": "PRD (when required)",
+      "tier": "advisory",
+      "workingDirectory": "deca-extension",
+      "command": "echo 'Step 01 mapped in CI: PRD evidence is tracked in the DECA ledger and validated at merge gate.'"
+    },
+    {
+      "id": "step-02-taskmaster",
+      "number": 2,
+      "name": "Taskmaster parse + expand",
+      "tier": "advisory",
+      "workingDirectory": "deca-extension",
+      "command": "echo 'Step 02 mapped in CI: Taskmaster evidence is tracked in the DECA ledger and validated at merge gate.'"
+    },
+    {
+      "id": "step-03-deca-sequence",
+      "number": 3,
+      "name": "DECA command sequence",
+      "tier": "advisory",
+      "workingDirectory": "deca-extension",
+      "command": "echo 'Step 03 mapped in CI: DECA sequencing evidence is tracked in the DECA ledger and validated at merge gate.'"
+    },
+    {
+      "id": "step-04-simplifier",
+      "number": 4,
+      "name": "Code simplifier (suggest-only)",
+      "tier": "advisory",
+      "workingDirectory": "deca-extension",
+      "command": "echo 'Step 04 mapped in CI: simplifier evidence is tracked in the DECA ledger and validated at merge gate.'"
+    },
+    {
+      "id": "step-05-refactor-hints",
+      "number": 5,
+      "name": "Refactor hints + justification",
+      "tier": "advisory",
+      "workingDirectory": "deca-extension",
+      "command": "echo 'Step 05 mapped in CI: refactor justification evidence is tracked in the DECA ledger and validated at merge gate.'"
+    },
+    {
+      "id": "step-06-dip-verification",
+      "number": 6,
+      "name": "DIP verification (no facade bypass)",
+      "tier": "advisory",
+      "workingDirectory": "deca-extension",
+      "command": "echo 'Step 06 mapped in CI: DIP verification evidence is tracked in the DECA ledger and validated at merge gate.'"
+    },
+    {
+      "id": "step-07-ai-review",
+      "number": 7,
+      "name": "AI Review loop (Cursor/CodeRabbit/Sourcery/Sentry)",
+      "tier": "advisory",
+      "workingDirectory": "deca-extension",
+      "command": "echo 'Step 07 mapped in CI: AI review evidence is tracked in the DECA ledger and validated at merge gate.'"
+    },
+    {
+      "id": "step-08-eslint",
+      "number": 8,
+      "name": "ESLint",
+      "tier": "advisory",
+      "workingDirectory": "deca-extension",
+      "command": "echo 'Step 08 mapped in CI: ESLint evidence is tracked in the DECA ledger and validated at merge gate.'"
+    },
+    {
+      "id": "step-09-playwright",
+      "number": 9,
+      "name": "Playwright",
+      "tier": "advisory",
+      "workingDirectory": "deca-extension",
+      "command": "echo 'Step 09 mapped in CI: Playwright evidence is tracked in the DECA ledger and validated at merge gate.'"
+    },
+    {
+      "id": "step-10-tests-coverage",
+      "number": 10,
+      "name": "Automated tests + touched coverage",
+      "tier": "advisory",
+      "workingDirectory": "deca-extension",
+      "command": "echo 'Step 10 mapped in CI: tests and coverage evidence is tracked in the DECA ledger and validated at merge gate.'"
+    },
+    {
+      "id": "step-11-user-led-tests",
+      "number": 11,
+      "name": "User-led tests (AI-authored, user-confirmed)",
+      "tier": "advisory",
+      "workingDirectory": "deca-extension",
+      "command": "echo 'Step 11 mapped in CI: user-led test evidence is tracked in the DECA ledger and validated at merge gate.'"
+    },
+    {
+      "id": "step-12-reverse-debug",
+      "number": 12,
+      "name": "Reverse-debug",
+      "tier": "advisory",
+      "workingDirectory": "deca-extension",
+      "command": "echo 'Step 12 mapped in CI: reverse-debug evidence is tracked in the DECA ledger and validated at merge gate.'"
+    },
+    {
+      "id": "step-13-confirm",
+      "number": 13,
+      "name": "User confirmation",
+      "tier": "advisory",
+      "workingDirectory": "deca-extension",
+      "command": "echo 'Step 13 mapped in CI: user confirmation evidence is tracked in the DECA ledger and validated at merge gate.'"
+    },
+    {
+      "id": "step-14-reconcile-strict",
+      "number": 14,
+      "name": "DECA reconcile (strict)",
+      "tier": "required",
+      "workingDirectory": "deca-extension",
+      "command": "npx ts-node src/cli/index.ts reconcile --strict"
+    },
+    {
+      "id": "step-15-learn",
+      "number": 15,
+      "name": "Learn — extract + apply lessons",
+      "tier": "advisory",
+      "workingDirectory": "deca-extension",
+      "command": "echo 'Step 15 mapped in CI: learning-system evidence is tracked in the DECA ledger and validated at merge gate.'"
+    },
+    {
+      "id": "step-16-deploy",
+      "number": 16,
+      "name": "Deploy (CI-only)",
+      "tier": "advisory",
+      "workingDirectory": "deca-extension",
+      "command": "echo 'Step 16 mapped in CI: deploy-stage evidence is tracked in the DECA ledger and validated at deploy gate.'"
+    },
+    {
+      "id": "step-17-devlog",
+      "number": 17,
+      "name": "DEV_LOG entry",
+      "tier": "advisory",
+      "workingDirectory": "deca-extension",
+      "command": "echo 'Step 17 mapped in CI: DEV_LOG evidence is tracked in the DECA ledger and validated at merge gate.'"
+    },
+    {
+      "id": "step-18-user-acceptance",
+      "number": 18,
+      "name": "User acceptance tests (post-deploy)",
+      "tier": "advisory",
+      "workingDirectory": "deca-extension",
+      "command": "echo 'Step 18 mapped in CI: post-deploy acceptance evidence is tracked in the DECA ledger and validated at deploy gate.'"
+    },
+    {
+      "id": "ledger-merge",
+      "number": 19,
+      "name": "Evidence Ledger (merge mode)",
+      "tier": "required",
+      "workingDirectory": "deca-extension",
+      "command": "npx ts-node src/cli/index.ts ledger validate --mode merge"
+    },
+    {
+      "id": "verify-no-new-violations",
+      "number": 20,
+      "name": "Verify (CI)",
+      "tier": "required",
+      "workingDirectory": "deca-extension",
+      "command": "npx ts-node src/cli/index.ts ci"
+    },
+    {
+      "id": "security-audit",
+      "number": 21,
+      "name": "Security audit (high risk)",
+      "tier": "required",
+      "workingDirectory": "deca-extension",
+      "command": "npx ts-node src/cli/index.ts audit --fail-on high"
+    }
+  ]
+}

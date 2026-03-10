@@ -3,12 +3,17 @@ node_modules/
 
 # Build outputs
 dist/
-*.vsix
 
-# DECA runtime files
+# DECA runtime artifacts (auto-generated, never commit)
 .deca_session.json
 .deca_audit.json
 .deca/audits/
+.deca/session/
+.deca/ledger/
+DECA_SESSION_PROMPT.md
+DECA_FINDINGS.md
+DECA_SYSTEM_MAP.md
+.deca_sandbox_session.json
 
 # OS files
 .DS_Store
@@ -22,8 +27,8 @@ Thumbs.db
 *.log
 npm-debug.log*
 
-# SpecStory history (contains tool output)
-.specstory/history/
+# SpecStory (tool-generated conversation history)
+.specstory/
 
 # Secrets & API Keys
 .env

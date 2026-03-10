@@ -218,6 +218,115 @@ DECA requires a DEV_LOG entry summarizing:
 - what was hard,
 - what was deferred and why.
 
+
+## Step-by-Step: Use DECA on a Brand-New Repository
+
+Use this when you are setting up DECA in a repository for the first time.
+
+### 1) Prepare your repository
+
+- Create your repo and make sure it builds/runs normally before adding DECA.
+- Ensure Git is initialized and you can make commits.
+
+### 2) Install DECA tooling
+
+From the repo root, install dependencies and initialize DECA:
+
+```bash
+npm install
+npx deca init
+```
+
+What this does:
+
+- creates DECA metadata folders/files,
+- prepares baseline artifacts,
+- enables deterministic checks in this repository.
+
+### 3) Install local enforcement hooks
+
+Set up local mirrors of CI gates so you catch issues before opening a PR:
+
+```bash
+bash scripts/install-hooks.sh
+```
+
+### 4) Create your first DECA session
+
+Start a session so all work is tied to a tracked timeline:
+
+```bash
+npx deca session start
+```
+
+### 5) Create your first work item
+
+Create a work item (feature/fix) before coding so evidence can be attached correctly:
+
+```bash
+npx deca task create
+```
+
+### 6) Decide if a PRD is required
+
+- For non-trivial work, create the PRD first.
+- For minor fixes, follow your policy for minor classification.
+
+If needed:
+
+```bash
+npx deca task prd
+```
+
+### 7) Implement the change
+
+Do your work normally (human + AI is fine), while keeping evidence-producing steps in order:
+
+- linting and tests,
+- AI review loop,
+- user-led testing notes,
+- documentation updates.
+
+### 8) Reconcile before commit/PR
+
+Run strict reconciliation to verify declarations and codebase reality are consistent:
+
+```bash
+npx deca reconcile --strict
+```
+
+### 9) Validate merge gate locally
+
+Run the same class of checks CI will enforce:
+
+```bash
+npx deca ledger validate --gate merge
+```
+
+### 10) Open PR and pass CI
+
+Push your branch and open a PR. CI should confirm:
+
+- reconcile checks pass,
+- ledger gate passes,
+- required artifacts exist.
+
+### 11) Confirm user-led acceptance
+
+Before marking done, complete user-led validation and capture proof in artifacts/DEV_LOG.
+
+### 12) End session and document
+
+Close the session and ensure a clear DEV_LOG entry exists for traceability:
+
+```bash
+npx deca session end
+```
+
+If these 12 steps pass, your new repo is operating in DECA mode with non-skippable evidence gates.
+
+---
+
 ---
 
 ## Where DECA Stores Evidence (What to Look For)

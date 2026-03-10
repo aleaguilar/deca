@@ -1,0 +1,59 @@
+# Legacy workflow retained for forensic/manual reruns only.
+# Active merge-gate enforcement is now in: .github/workflows/deca-enforcement.yml
+
+name: DECA Verify (Legacy Manual)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  pull-requests: write
+  contents: read
+
+jobs:
+  deca-verify:
+    name: Verify Architecture (legacy)
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+          cache-dependency-path: deca-extension/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+        working-directory: deca-extension
+
+      - name: Build DECA CLI
+        run: npm run cli:build
+        working-directory: deca-extension
+
+      - name: DECA Reconcile (Strict)
+        id: reconcile
+        working-directory: deca-extension
+        run: npx ts-node src/cli/index.ts reconcile --strict 2>&1 | tee /tmp/reconcile-output.txt
+
+      - name: DECA Ledger Validate (Merge Gate)
+        id: ledger
+        working-directory: deca-extension
+        run: npx ts-node src/cli/index.ts ledger validate --mode merge 2>&1 | tee /tmp/ledger-output.txt
+
+      - name: DECA Verify (No New Violations)
+        id: verify
+        working-directory: deca-extension
+        run: npx ts-node src/cli/index.ts ci 2>&1 | tee /tmp/verify-output.txt
+
+      - name: Summary
+        if: always()
+        run: |
+          echo "## DECA Verification Results (Legacy Manual)" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "Use DECA Enforcement Pipeline for PR gating." >> $GITHUB_STEP_SUMMARY

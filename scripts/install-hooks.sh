@@ -4,13 +4,13 @@
 #
 # Installs git hooks that enforce DECA automatically.
 # The agent CANNOT bypass these - they run on every commit.
+# Supports both regular repos and git worktrees.
 
 set -e
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PROJECT_ROOT="$(dirname "$SCRIPT_DIR")"
 HOOKS_SOURCE="$PROJECT_ROOT/hooks"
-HOOKS_TARGET="$PROJECT_ROOT/.git/hooks"
 
 RED='\033[0;31m'
 GREEN='\033[0;32m'
@@ -23,8 +23,8 @@ echo " DECA Git Hooks Installer"
 echo "═══════════════════════════════════════════════════════════════"
 echo ""
 
-# Check if we're in a git repo
-if [ ! -d "$PROJECT_ROOT/.git" ]; then
+# Check if we're in a git repo (supports both regular repos and worktrees)
+if [ ! -d "$PROJECT_ROOT/.git" ] && [ ! -f "$PROJECT_ROOT/.git" ]; then
     echo -e "${RED}Error: Not a git repository${NC}"
     echo "Run 'git init' first, then run this script again."
     exit 1
@@ -37,26 +37,15 @@ if [ ! -d "$HOOKS_SOURCE" ]; then
     exit 1
 fi
 
-# Create hooks target if it doesn't exist
-mkdir -p "$HOOKS_TARGET"
+# Use core.hooksPath to point at the hooks/ directory in the repo.
+# This works for both regular repos and worktrees, and keeps hooks in version control.
+cd "$PROJECT_ROOT"
+git config core.hooksPath hooks
+chmod +x "$HOOKS_SOURCE/pre-commit" "$HOOKS_SOURCE/commit-msg" 2>/dev/null
 
-# Install pre-commit hook
-if [ -f "$HOOKS_SOURCE/pre-commit" ]; then
-    cp "$HOOKS_SOURCE/pre-commit" "$HOOKS_TARGET/pre-commit"
-    chmod +x "$HOOKS_TARGET/pre-commit"
-    echo -e "${GREEN}✓${NC} Installed pre-commit hook"
-else
-    echo -e "${YELLOW}⚠${NC} pre-commit hook not found, skipping"
-fi
-
-# Install commit-msg hook
-if [ -f "$HOOKS_SOURCE/commit-msg" ]; then
-    cp "$HOOKS_SOURCE/commit-msg" "$HOOKS_TARGET/commit-msg"
-    chmod +x "$HOOKS_TARGET/commit-msg"
-    echo -e "${GREEN}✓${NC} Installed commit-msg hook"
-else
-    echo -e "${YELLOW}⚠${NC} commit-msg hook not found, skipping"
-fi
+echo -e "${GREEN}✓${NC} Set core.hooksPath → hooks/"
+echo -e "${GREEN}✓${NC} pre-commit hook active"
+echo -e "${GREEN}✓${NC} commit-msg hook active"
 
 echo ""
 echo -e "${GREEN}═══════════════════════════════════════════════════════════════${NC}"
