@@ -26,7 +26,7 @@
     "yaml": "^2.3.4"
   },
   "devDependencies": {
-    "@types/node": "^20.19.26",
+    "@types/node": "^25.5.0",
     "dependency-cruiser": "^16.0.0",
     "knip": "^5.0.0",
     "madge": "^7.0.0",
