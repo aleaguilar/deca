@@ -20,7 +20,7 @@ jobs:
       required: ${{ steps.matrix.outputs.required }}
       advisory: ${{ steps.matrix.outputs.advisory }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
       - name: Resolve DECA matrix
         id: matrix
         run: node .github/scripts/resolve-deca-matrix.js
@@ -35,7 +35,7 @@ jobs:
       matrix:
         step: ${{ fromJSON(needs.build-matrix.outputs.steps) }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
           fetch-depth: 0
       - uses: actions/setup-node@v4
