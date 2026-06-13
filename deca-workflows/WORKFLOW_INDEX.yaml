@@ -1,8 +1,5 @@
 meta:
   generated_at: 2025-12-22T04:50:38.514Z
-  workflow_count: 1
-workflows:
-  - id: calculate-all-in-pricing
-    name: Calculate All-In Pricing
-    steps: 5
-    entry: computeAllInPrice
+  workflow_count: 0
+  note: calculate-all-in-pricing moved to tekenopm (docs/workflows/calculate-all-in-pricing/, tekenopm#25)
+workflows: []
